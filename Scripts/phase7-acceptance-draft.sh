@@ -18,6 +18,14 @@ function usage() {
     print "Run Scripts/phase7-preflight.sh first; this helper does not claim real system acceptance."
 }
 
+function match_regex() {
+    if command -v rg >/dev/null 2>&1; then
+        rg "$@"
+    else
+        grep -E "$@"
+    fi
+}
+
 function current_file_count() {
     find . -path './.git' -prune -o -path './.build' -prune -o -type f -print | wc -l | tr -d ' '
 }
@@ -72,7 +80,7 @@ function run_self_test() {
     local output
     output="$(print_local_simulation_draft)"
 
-    if ! print -r -- "$output" | rg '本地模拟验收草稿|Scripts/phase7-preflight\.sh|不证明真实系统权限|权限、粘贴、录制、媒体兼容' >/dev/null; then
+    if ! print -r -- "$output" | match_regex '本地模拟验收草稿|Scripts/phase7-preflight\.sh|不证明真实系统权限|权限、粘贴、录制、媒体兼容' >/dev/null; then
         print "error: draft output does not include the required local-simulation guidance" >&2
         print "$output" >&2
         return 2
@@ -82,7 +90,7 @@ function run_self_test() {
     local old_acceptance_word="acceptance"
     local old_chinese_acceptance="真实可见人工""验收"
     local old_section_phrase="第 2-7 ""节"
-    if print -r -- "$output" | rg "${old_chinese_acceptance}|${old_section_phrase}|${old_manual_word}[[:space:]]+${old_acceptance_word}" >/dev/null; then
+    if print -r -- "$output" | match_regex "${old_chinese_acceptance}|${old_section_phrase}|${old_manual_word}[[:space:]]+${old_acceptance_word}" >/dev/null; then
         print "error: draft output still points at the old external acceptance flow" >&2
         print "$output" >&2
         return 2

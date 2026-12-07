@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build-and-test:
+    name: Build, Test & Verify (macOS)
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          swift --version
+          xcodebuild -version || true
+
+      - name: Verify test boundary and acceptance scripts
+        shell: zsh {0}
+        run: |
+          set -euo pipefail
+          Scripts/verify-test-boundary.sh
+          Scripts/verify-acceptance-record.sh --self-test
+          Scripts/verify-acceptance-record.sh ACCEPTANCE.md
+          Scripts/phase7-acceptance-draft.sh --self-test
+          Scripts/phase7-preflight.sh --self-test
+          Scripts/audit-install-surface.sh --self-test
+
+      - name: Verify localization catalog, AppKit literals, and plists
+        shell: zsh {0}
+        run: |
+          set -euo pipefail
+          locales=(zh-Hans zh-Hant ja ko de fr es-ES es-419 pt-BR)
+          locale_args=()
+          for locale in "${locales[@]}"; do
+            locale_args+=(--locale "$locale")
+          done
+          python3 Scripts/build-localization-catalog.py "${locale_args[@]}"
+          git diff --exit-code Sources/ZoomItMacCore/Resources/Localizable.xcstrings
+          python3 Scripts/audit-appkit-localization.py Sources/ZoomItMacCore
+          for locale in en "${locales[@]}"; do
+            plutil -lint "Sources/ZoomItMacCore/Resources/$locale.lproj/InfoPlist.strings"
+          done
+          plutil -lint ZoomItInfo.plist
+          plutil -lint AppStore/Info.plist
+
+      - name: Verify zero external SwiftPM dependencies
+        shell: zsh {0}
+        run: |
+          set -euo pipefail
+          deps="$(swift package show-dependencies --format text)"
+          print "$deps"
+          [[ "$deps" == "No external dependencies found" ]]
+
+      - name: Build and run simulated test suite
+        shell: zsh {0}
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+          .build/debug/ZoomItMacSelfTest
+
+      - name: Build and audit ad-hoc dev app bundle
+        shell: zsh {0}
+        run: |
+          set -euo pipefail
+          ZOOMIT_ARCHS="" Scripts/build-app.sh debug
+          app=".build/DoraZoom Dev.app"
+          [[ -d "$app" ]]
+          codesign --verify --deep --strict --verbose=2 "$app"
+          [[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == "com.duola.dorazoom.dev" ]]
+          [[ "$(plutil -extract CFBundleDisplayName raw "$app/Contents/Info.plist")" == "DoraZoom (Dev)" ]]
+          [[ "$(plutil -extract LSUIElement raw "$app/Contents/Info.plist")" == "true" ]]
+          [[ "$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")" == "14.0" ]]
+
+      - name: Whitespace check
+        run: git diff --check

@@ -17,6 +17,14 @@ function usage() {
     print "Runs local-simulation acceptance checks for Phase 7."
 }
 
+function match_regex() {
+    if command -v rg >/dev/null 2>&1; then
+        rg "$@"
+    else
+        grep -E "$@"
+    fi
+}
+
 function print_local_simulation_result() {
     print ""
     print "Phase 7 local-simulation acceptance passed."
@@ -41,12 +49,12 @@ function run_preflight() {
 function run_self_test() {
     local script_path="Scripts/phase7-preflight.sh"
 
-    if ! rg -n 'Scripts/verify-delivery\.sh|Scripts/verify-acceptance-record\.sh ACCEPTANCE\.md|Phase 7 local-simulation acceptance passed' "$script_path" >/dev/null; then
+    if ! match_regex -n 'Scripts/verify-delivery\.sh|Scripts/verify-acceptance-record\.sh ACCEPTANCE\.md|Phase 7 local-simulation acceptance passed' "$script_path" >/dev/null; then
         print "error: preflight script does not compose the required local-simulation checks" >&2
         return 2
     fi
 
-    if ! rg -n 'does not[[:space:]]+install|request TCC|real pasteboard|capture screen/audio/camera|No real install' "$script_path" >/dev/null; then
+    if ! match_regex -n 'does not[[:space:]]+install|request TCC|real pasteboard|capture screen/audio/camera|No real install' "$script_path" >/dev/null; then
         print "error: preflight script does not state the local-simulation boundary clearly" >&2
         return 2
     fi
@@ -56,7 +64,7 @@ function run_self_test() {
     local old_steps_word="steps"
     local applications_word="Applications"
     local old_pattern="Next[[:space:]]+${old_manual_word}[[:space:]]+${old_steps_word}|${old_manual_word}[[:space:]]+${old_acceptance_word}|/${applications_word}.*manually"
-    if rg -n "$old_pattern" "$script_path" >/dev/null; then
+    if match_regex -n "$old_pattern" "$script_path" >/dev/null; then
         print "error: preflight script still points at the old external acceptance flow" >&2
         return 2
     fi

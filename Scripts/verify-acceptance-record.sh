@@ -14,6 +14,14 @@ function usage() {
     print "       Scripts/verify-acceptance-record.sh --self-test"
 }
 
+function match_regex() {
+    if command -v rg >/dev/null 2>&1; then
+        rg "$@"
+    else
+        grep -E "$@"
+    fi
+}
+
 function verify_markdown_record() {
     local record_path="$1"
 
@@ -218,7 +226,7 @@ function run_self_test() {
         return 2
     fi
 
-    if ! print -r -- "$blank_output" | rg "blank required acceptance cell '结果'|final conclusion checkbox is not selected" >/dev/null; then
+    if ! print -r -- "$blank_output" | match_regex "blank required acceptance cell '结果'|final conclusion checkbox is not selected" >/dev/null; then
         print "error: self-test blank failure did not explain the missing acceptance result" >&2
         print "$blank_output" >&2
         return 2

@@ -27,6 +27,14 @@ function usage() {
     print "Default APP candidates are read-only checks under /Applications."
 }
 
+function match_regex() {
+    if command -v rg >/dev/null 2>&1; then
+        rg "$@"
+    else
+        grep -E "$@"
+    fi
+}
+
 function plist_value() {
     local plist_path="$1"
     local key="$2"
@@ -176,7 +184,7 @@ function run_self_test() {
         return 2
     fi
 
-    if ! print -r -- "$conflict_output" | rg 'old ZoomIt-named app|stale DoraZoom dev name' >/dev/null; then
+    if ! print -r -- "$conflict_output" | match_regex 'old ZoomIt-named app|stale DoraZoom dev name' >/dev/null; then
         print "error: self-test conflict output did not identify stale install surfaces" >&2
         print "$conflict_output" >&2
         return 2
