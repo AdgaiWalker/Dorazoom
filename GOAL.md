@@ -390,4 +390,4 @@ git diff --check
 
 ## First Execution Step
 
-下一步是用户可见的真机验收。启动前先明确开发版路径 `/Users/happy/Desktop/zoomit/.build/DoraZoom Dev.app`、Bundle ID `com.duola.dorazoom.dev` 和版本 `1.0`；未经用户确认不自动启动、不安装、不重置 TCC。用户结果写回 `ACCEPTANCE.md`，失败项立即回到 TDD；全部通过后仍需单独的发布授权。
+下一步是用户可见的真机验收。启动前先明确开发版路径 `.build/DoraZoom Dev.app`、Bundle ID `com.duola.dorazoom.dev` 和版本 `1.0`；未经用户确认不自动启动、不安装、不重置 TCC。用户结果写回 `ACCEPTANCE.md`，失败项立即回到 TDD；全部通过后仍需单独的发布授权。

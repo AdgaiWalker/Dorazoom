@@ -1,19 +1,28 @@
 # DoraZoom
 
-DoraZoom 是哆啦个人版的 macOS 屏幕讲解工具，目标是尽量还原 Windows ZoomIt 的高频体验：快速缩放、圈画、白板/黑板、截图到剪贴板、OCR、录屏、摄像头画中画和滚动长截图。
+[![CI](https://github.com/AdgaiWalker/Dorazoom/actions/workflows/ci.yml/badge.svg)](https://github.com/AdgaiWalker/Dorazoom/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/AdgaiWalker/Dorazoom)](https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.0.0)
+[![Platform](https://img.shields.io/badge/macOS-14%2B-black)](Package.swift)
+[![Swift](https://img.shields.io/badge/Swift-6.0-F05138)](Package.swift)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-本项目基于 Microsoft Sysinternals ZoomIt for Mac 官方源码改造，锁定上游提交为 `b03e43da91cd84eeb8f691fa65095e0304c3e660`。上游 MIT 许可证与归属保留在仓库中；DoraZoom 的产品裁决以 [PRD.md](/Users/happy/Desktop/zoomit/PRD.md) 为准。
+DoraZoom 是面向 macOS 14+ 的屏幕讲解与标注工具，目标是尽量还原 Windows ZoomIt 的高频体验：快速缩放、圈画、白板/黑板、截图到剪贴板、OCR、录屏、摄像头画中画和滚动长截图。
+
+- 官网与在线圈画体验：[https://dorazoom.iwalk.pro/](https://dorazoom.iwalk.pro/)（源码与静态站点说明见 [website/README.md](website/README.md)）
+- 法律与支持页面：[隐私政策](https://dorazoom.iwalk.pro/privacy/) · [使用条款](https://dorazoom.iwalk.pro/terms/) · [技术支持](https://dorazoom.iwalk.pro/support/)
+
+本项目基于 Microsoft Sysinternals ZoomIt for Mac 官方源码改造，锁定上游提交为 `b03e43da91cd84eeb8f691fa65095e0304c3e660`。上游 MIT 许可证与归属保留在仓库中（见 [LICENSE](LICENSE)）；DoraZoom 的产品裁决以 [PRD.md](PRD.md) 为准。
 
 ## 当前交付状态
 
 DoraZoom `1.0.0`（build 6）已上传并提交 Mac App Store 审核。当前设置为审核通过后手动发布；正式上架时间以 Apple 审核结果为准。对应的 GitHub 正式版本为 [v1.0.0](https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.0.0)。
 
 - Phase 1–6 的自动化证明已完成。
-- 最新全量回归为 219 项本地模拟 XCTest；功能覆盖表 `gaps == []`。
+- 最新全量本地模拟 XCTest 为 279 项（零外部 SwiftPM 依赖）；功能覆盖表 `gaps == []`。
 - 自动化测试全部走模拟层/测试替身：不碰真实 TCC、全局键盘、真实屏幕、麦克风、摄像头、真实剪贴板、真实目标 App 或真实用户输出文件；这里的“模拟器”指 DoraZoom 进程内模拟边界，不是 iOS Simulator。
-- 非侵入交付门禁已收敛到 `Scripts/verify-delivery.sh`。
-- 已生成 `.build/DoraZoom Dev.app`、`.build/DoraZoom.app` 和 `.build/DoraZoom.zip`；这不代表真实系统体验已经验收。
-- Phase 7 本地模拟验收已通过：模拟测试、测试替身、确定性事件回放、产物元数据和验收记录校验全部 PASS；记录见 [ACCEPTANCE.md](/Users/happy/Desktop/zoomit/ACCEPTANCE.md)。真实输入法、缩放手感、双粘贴、声音和播放器仍需用户可见的真机验收。
+- 非侵入交付门禁已收敛到 `Scripts/verify-delivery.sh`；CI 安全检查已接入 [.github/workflows/ci.yml](.github/workflows/ci.yml)。
+- 本地可生成 `.build/DoraZoom Dev.app`、`.build/DoraZoom.app` 和 `.build/DoraZoom.zip`；这不代表真实系统体验已经验收。
+- Phase 7 本地模拟验收已通过：模拟测试、测试替身、确定性事件回放、产物元数据和验收记录校验全部 PASS；记录见 [ACCEPTANCE.md](ACCEPTANCE.md)。真实输入法、缩放手感、双粘贴、声音和播放器仍需用户可见的真机验收。
 
 ## 产品身份
 
@@ -58,15 +67,18 @@ DoraZoom `1.0.0`（build 6）已上传并提交 Mac App Store 审核。当前设
 
 ## 构建与验证
 
-常规开发验证：
+环境要求：macOS 14+、Swift 6.0+（Xcode 16+），项目零第三方 SwiftPM 运行时依赖。
+
+常规开发验证（GitHub Actions [.github/workflows/ci.yml](.github/workflows/ci.yml) 也会在 `macos-15` 上自动执行其中的非签名检查、测试与 ad-hoc 开发包校验）：
 
 ```sh
 swift build
 swift test
 .build/debug/ZoomItMacSelfTest
+Scripts/verify-test-boundary.sh
 ```
 
-交付前非侵入门禁：
+交付前非侵入门禁（构建日常签名版需要本机配置有效的 macOS 代码签名证书）：
 
 ```sh
 Scripts/verify-delivery.sh
@@ -141,9 +153,12 @@ Scripts/release-internal.sh
 
 ## 重要文档
 
-- [PRD.md](/Users/happy/Desktop/zoomit/PRD.md)：产品需求与验收标准。
-- [ARCHITECTURE.md](/Users/happy/Desktop/zoomit/ARCHITECTURE.md)：技术架构与边界。
-- [GOAL.md](/Users/happy/Desktop/zoomit/GOAL.md)：阶段目标、边界和剩余工作。
-- [VALIDATION.md](/Users/happy/Desktop/zoomit/VALIDATION.md)：自动化与交付门禁证据。
-- [ACCEPTANCE.md](/Users/happy/Desktop/zoomit/ACCEPTANCE.md)：Phase 7 本地模拟验收记录。
-- [docs/operations/README.md](/Users/happy/Desktop/zoomit/docs/operations/README.md)：发布、运营、设计审查和阶段执行计划。
+- [PRD.md](PRD.md)：产品需求与验收标准。
+- [ARCHITECTURE.md](ARCHITECTURE.md)：技术架构与边界。
+- [GOAL.md](GOAL.md)：阶段目标、边界和剩余工作。
+- [VALIDATION.md](VALIDATION.md)：自动化与交付门禁证据。
+- [ACCEPTANCE.md](ACCEPTANCE.md)：Phase 7 本地模拟验收记录。
+- [CHANGELOG.md](CHANGELOG.md)：版本变更记录。
+- [SECURITY.md](SECURITY.md)：安全披露说明。
+- [docs/operations/README.md](docs/operations/README.md)：发布、运营、设计审查和阶段执行计划。
+- [website/README.md](website/README.md)：官网源码、交互说明与部署方式。

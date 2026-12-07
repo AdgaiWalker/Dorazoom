@@ -1919,20 +1919,20 @@ Running `Scripts/build-app.sh debug` without overriding `ZOOMIT_APP_NAME` should
 ### RED
 
 - **Test added**: shell assertion run directly against `Scripts/build-app.sh debug`.
-- **Behavior asserted**: the last output path from the default debug build equals `/Users/happy/Desktop/zoomit/.build/DoraZoom Dev.app`.
+- **Behavior asserted**: the last output path from the default debug build equals `<repo-root>/.build/DoraZoom Dev.app`.
 - **Command**:
-  - `OUTPUT="$(ZOOMIT_ARCHS='' Scripts/build-app.sh debug 2>/tmp/dorazoom-build-default.stderr)"; EXPECTED="/Users/happy/Desktop/zoomit/.build/DoraZoom Dev.app"; [[ "$OUTPUT" == "$EXPECTED" ]]`
-- **Observed failure**: command failed because the script produced `/Users/happy/Desktop/zoomit/.build/DoraZoom (Dev).app`.
+  - `OUTPUT="$(ZOOMIT_ARCHS='' Scripts/build-app.sh debug 2>/tmp/dorazoom-build-default.stderr)"; EXPECTED="<repo-root>/.build/DoraZoom Dev.app"; [[ "$OUTPUT" == "$EXPECTED" ]]`
+- **Observed failure**: command failed because the script produced `<repo-root>/.build/DoraZoom (Dev).app`.
 - **Failure is correct because**: the build script's default `.app` file name disagreed with the documented and verified dev app path, so a manual tester could look for the wrong bundle.
 
 ### GREEN
 
 - **Minimal implementation**: changed `Scripts/build-app.sh` to keep a stable default app file name independent from display name: `DoraZoom Dev.app` for ad-hoc development builds and `DoraZoom.app` for signed daily builds. Updated `Scripts/reset-first-run.sh` to target `DoraZoom Dev.app` by default.
 - **Command**:
-  - `OUTPUT="$(ZOOMIT_ARCHS='' Scripts/build-app.sh debug | tail -n 1)"; EXPECTED="/Users/happy/Desktop/zoomit/.build/DoraZoom Dev.app"; [[ "$OUTPUT" == "$EXPECTED" ]]`
+  - `OUTPUT="$(ZOOMIT_ARCHS='' Scripts/build-app.sh debug | tail -n 1)"; EXPECTED="<repo-root>/.build/DoraZoom Dev.app"; [[ "$OUTPUT" == "$EXPECTED" ]]`
   - `plutil -extract CFBundleIdentifier raw ".build/DoraZoom Dev.app/Contents/Info.plist"`
   - `plutil -extract CFBundleDisplayName raw ".build/DoraZoom Dev.app/Contents/Info.plist"`
-- **Observed pass**: default debug output path was `/Users/happy/Desktop/zoomit/.build/DoraZoom Dev.app`; bundle id was `com.duola.dorazoom.dev`; display name was `DoraZoom (Dev)`.
+- **Observed pass**: default debug output path was `<repo-root>/.build/DoraZoom Dev.app`; bundle id was `com.duola.dorazoom.dev`; display name was `DoraZoom (Dev)`.
 
 ### REFACTOR
 

@@ -124,7 +124,7 @@ Scripts/verify-acceptance-record.sh ACCEPTANCE.md
 
 ## 7. 用户真机验收状态
 
-以下项目不能由模拟层替代。开发版路径为 `/Users/happy/Desktop/zoomit/.build/DoraZoom Dev.app`，Bundle ID 为 `com.duola.dorazoom.dev`，版本为 `1.0`；只有用户确认后才启动，不重置 TCC、不静默安装。
+以下项目不能由模拟层替代。开发版路径为 `.build/DoraZoom Dev.app`，Bundle ID 为 `com.duola.dorazoom.dev`，版本为 `1.0`；只有用户确认后才启动，不重置 TCC、不静默安装。
 
 | 场景 | 结果 | 备注 |
 | --- | --- | --- |

@@ -2,13 +2,13 @@
 
 > 当前基线：真实三维世界，2026-09-05。本地概念场景图已移除，不作运行时或回退背景。
 > 本轮范围：眼前谷地 → 蓝图峡谷空间小样；并非四区域终稿。
-> 需求：[PRD](/Users/happy/Desktop/zoomit/docs/website-3d-experience/PRD.md)
-> 旧混合方案：[v0.2 归档](/Users/happy/Desktop/zoomit/docs/website-3d-experience/plan-v0.2-hybrid-archive.md)，不再作为执行依据。
+> 需求：`docs/website-3d-experience/PRD.md`（历史 3D 原型目录，未纳入本仓库）
+> 旧混合方案：`docs/website-3d-experience/plan-v0.2-hybrid-archive.md`（v0.2 归档，未纳入本仓库），不再作为执行依据。
 
 ## 已实现
 
 - [x] 真实连续地形、河面、植被和有厚度的玻璃片进入同一个 Three.js 场景。
-- [x] 复用 /Users/happy/Desktop/image3d 的原始纸飞机工厂，不修改其模型文件。
+- [x] 复用独立资产项目 `image3d` 的原始纸飞机工厂，不修改其模型文件。
 - [x] 镜头与飞机独立路径、世界坐标姿态、确定性尾迹；不依赖图片切换。
 - [x] 滚动推进与倒放、探索空间/转动视角、进度滑块、回放入口。
 - [x] 去掉运行页的大卡片堆叠，用留白和少量叙事文字让三维世界成为主体。
@@ -41,8 +41,10 @@
 
 ## 调整入口
 
-- 路径、缩放、FOV、指针影响：[worldConfig.ts](/Users/happy/Desktop/zoomit/docs/website-3d-experience/prototype/src/world/worldConfig.ts)
-- 地形、河道、实例布局：[createWorld.ts](/Users/happy/Desktop/zoomit/docs/website-3d-experience/prototype/src/world/createWorld.ts)
-- 模型规格：[object-sculpt-spec.json](/Users/happy/Desktop/zoomit/docs/website-3d-experience/world-3d/glass-outcrop/object-sculpt-spec.json)
+以下历史 3D 原型文件位于独立原型目录（未纳入本仓库）：
+
+- 路径、缩放、FOV、指针影响：`docs/website-3d-experience/prototype/src/world/worldConfig.ts`
+- 地形、河道、实例布局：`docs/website-3d-experience/prototype/src/world/createWorld.ts`
+- 模型规格：`docs/website-3d-experience/world-3d/glass-outcrop/object-sculpt-spec.json`
 
 旧 App.tsx、JourneyCanvas.tsx、flightConfig.ts、styles.css 保留但不再被运行入口引用；另有 archive/hybrid-v02 备份。

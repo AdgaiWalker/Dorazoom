@@ -89,29 +89,29 @@
 ## 审查步骤及截图
 
 1. **桌面首屏：视觉层级清楚，下载状态不明确。** 大标题、红色圈线、主动作识别清楚；辅助文案较浅。
-   ![01 桌面首屏](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/01-desktop-start.png)
+   ![01 桌面首屏](./01-desktop-start.png)
 2. **进入圈画：可操作，有示例价格和对比度风险。** 点击首屏动作后稳定停在顶部导航下方，没有把错误的滚动中间帧列为问题。
-   ![02 圈画体验](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/02-playground.png)
+   ![02 圈画体验](./02-playground.png)
 3. **生成并保存：通过。** 清空、加入示例、生成预览、保存 PNG 均成功；实际导出为 `exported-annotation.png`。另验证箭头拖绘、撤销、画布 Enter 示例和可见焦点。未验证操作系统剪贴板粘贴结果。
-   ![03 生成结果](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/03-generated.png)
+   ![03 生成结果](./03-generated.png)
 4. **查看场景：功能通过，非选中项偏浅。** 方向键依次切换 AI、讲解、录制，对应标题与选择状态更新。
-   ![04 使用场景](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/04-scenes.png)
+   ![04 使用场景](./04-scenes.png)
 5. **播放视频：通过，起播时间仍有测试缺口。** 录制场景按钮打开视频；观察到 readyState=4、paused=false、currentTime=29.23、duration=33.045。首次等待超时，后续观察确认播放成功；没有把起播等待误写成视频故障，也没有声称精确验证了 22.5 秒起播。Escape 关闭并把焦点还给 `scene-watch`。
-   ![05 视频播放](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/05-video.png)
+   ![05 视频播放](./05-video.png)
 6. **阅读教程：布局正常，截图步骤不完整。**
-   ![06 三步教程](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/06-workflow.png)
+   ![06 三步教程](./06-workflow.png)
 7. **寻找下载：无可执行获取入口。**
-   ![07 获取应用区](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/07-get-started.png)
+   ![07 获取应用区](./07-get-started.png)
 8. **打开下载 FAQ：展开正常，确认尚未开放。**
-   ![08 下载 FAQ](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/08-download-faq.png)
+   ![08 下载 FAQ](./08-download-faq.png)
 9. **390px 首屏：无页面横向溢出，文案有孤字换行。**
-   ![09 手机首屏](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/09-mobile-start.png)
+   ![09 手机首屏](./09-mobile-start.png)
 10. **390px 圈画：功能可用，画布文字过小。** 模拟视口下完成指针画箭头和生成；不等同于真机触控验证。
-    ![10 手机圈画](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/10-mobile-playground.png)
+    ![10 手机圈画](./10-mobile-playground.png)
 11. **320px 圈画：工具栏内部溢出。**
-    ![11 窄屏工具栏](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/11-mobile-320.png)
+    ![11 窄屏工具栏](./11-mobile-320.png)
 12. **390px 场景：单列布局正常，非选标签偏浅。** 等待入场动画稳定后重新截图；没有将入场动画中的空白判为页面缺陷。
-    ![12 手机场景](/Users/happy/Desktop/zoomit/website/audit/2026-09-14/12-mobile-scenes.png)
+    ![12 手机场景](./12-mobile-scenes.png)
 
 ## 五项必查表面
 

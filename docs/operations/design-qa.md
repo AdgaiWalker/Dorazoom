@@ -51,29 +51,29 @@
 
 ## 实际浏览器截图
 
-图片目录：`/Users/happy/Desktop/zoomit/website/audit/2026-09-14-fix/`。
+图片目录：`website/audit/2026-09-14-fix/`。
 
 ### 首屏与手机体验
 
-![手机首屏](/Users/happy/Desktop/zoomit/website/audit/2026-09-14-fix/mobile-390-hero.png)
+![手机首屏](../../website/audit/2026-09-14-fix/mobile-390-hero.png)
 
-![390px 圈画](/Users/happy/Desktop/zoomit/website/audit/2026-09-14-fix/mobile-390-playground.png)
+![390px 圈画](../../website/audit/2026-09-14-fix/mobile-390-playground.png)
 
-![320px 工具栏](/Users/happy/Desktop/zoomit/website/audit/2026-09-14-fix/playground-320.png)
+![320px 工具栏](../../website/audit/2026-09-14-fix/playground-320.png)
 
 ### 桌面体验、教程与发布状态
 
-![桌面圈画](/Users/happy/Desktop/zoomit/website/audit/2026-09-14-fix/playground-1440.png)
+![桌面圈画](../../website/audit/2026-09-14-fix/playground-1440.png)
 
-![教程](/Users/happy/Desktop/zoomit/website/audit/2026-09-14-fix/desktop-workflow.png)
+![教程](../../website/audit/2026-09-14-fix/desktop-workflow.png)
 
-![发布状态](/Users/happy/Desktop/zoomit/website/audit/2026-09-14-fix/desktop-release.png)
+![发布状态](../../website/audit/2026-09-14-fix/desktop-release.png)
 
-![场景标签](/Users/happy/Desktop/zoomit/website/audit/2026-09-14-fix/desktop-scenes.png)
+![场景标签](../../website/audit/2026-09-14-fix/desktop-scenes.png)
 
 ### 手机实际导出的完整画面
 
-![手机导出](/Users/happy/Desktop/zoomit/website/audit/2026-09-14-fix/mobile-export.png)
+![手机导出](../../website/audit/2026-09-14-fix/mobile-export.png)
 
 ## Comparison history / 证据限制
 
