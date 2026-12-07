@@ -56,7 +56,10 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
         let seekPosition: Double
     }
 
-    private struct ClipSegment {
+    /// `AVURLAsset` is `Sendable`, while `AVAssetTrack` lacks a `Sendable`
+    /// conformance in the macOS 15 SDK. `load(asset:)` constructs a fresh
+    /// `ClipSegment` and transfers sole ownership back to `@MainActor`.
+    private struct ClipSegment: @unchecked Sendable {
         var asset: AVURLAsset
         var range: CMTimeRange
         var videoTrack: AVAssetTrack?
