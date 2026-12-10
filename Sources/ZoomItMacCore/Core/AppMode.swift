@@ -9,3 +9,8 @@ enum AppMode: Equatable {
     case recording
     case breakTimer
 }
+
+enum AutomationPlatformBoundary: Equatable, Sendable {
+    case simulatedOnly
+    case requiresRealMac
+}

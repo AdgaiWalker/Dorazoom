@@ -1,22 +1,10 @@
 import Foundation
 
-enum RegionSelectionPurpose: Equatable, Sendable {
-    case screenshotToClipboard
-    case screenshotToFile
-    case ocrToClipboard
-    case recording
-}
+enum RegionSelectionPurpose: Equatable, Sendable { case screenshotToClipboard, screenshotToFile, ocrToClipboard, recording }
 
 enum InteractionState: Equatable, Sendable {
-    case idle
-    case staticZoom
-    case liveZoom
-    case drawing(live: Bool)
-    case typing(rightAligned: Bool)
-    case regionSelection(RegionSelectionPurpose)
-    case panorama(save: Bool)
-    case demoType
-    case timer
+    case idle, staticZoom, liveZoom, drawing(live: Bool), typing(rightAligned: Bool)
+    case regionSelection(RegionSelectionPurpose), panorama(save: Bool), demoType, timer
 }
 
 enum RecordingTarget: Equatable, Sendable {
@@ -27,157 +15,60 @@ enum RecordingTarget: Equatable, Sendable {
 
 enum RecordingState: Equatable, Sendable {
     case idle
-    case recording(
-        target: RecordingTarget,
-        elapsedSeconds: Int,
-        includesSystemAudio: Bool,
-        includesMicrophone: Bool,
-        includesWebcam: Bool
-    )
-
-    var isRecording: Bool {
-        if case .recording = self { return true }
-        return false
-    }
-
-    var includesWebcam: Bool {
-        guard case let .recording(_, _, _, _, includesWebcam) = self else { return false }
-        return includesWebcam
-    }
-
-    var elapsedSeconds: Int? {
-        guard case let .recording(_, elapsedSeconds, _, _, _) = self else { return nil }
-        return elapsedSeconds
-    }
+    case recording(target: RecordingTarget, elapsedSeconds: Int, includesSystemAudio: Bool, includesMicrophone: Bool, includesWebcam: Bool)
+    var isRecording: Bool { if case .recording = self { true } else { false } }
+    var includesWebcam: Bool { if case let .recording(_, _, _, _, w) = self { w } else { false } }
+    var elapsedSeconds: Int? { if case let .recording(_, e, _, _, _) = self { e } else { nil } }
 }
 
-struct AnnotationState: Equatable, Sendable {
-    var tool: AnnotationTool
-    var color: AnnotationColor
-    var isHighlighter: Bool
-}
+struct AnnotationState: Equatable, Sendable { var tool: AnnotationTool; var color: AnnotationColor; var isHighlighter: Bool }
+enum CanvasBackgroundRenderFill: Equatable, Sendable { case none, white, black }
 
 enum CanvasBackground: Equatable, Sendable {
-    case transparent
-    case whiteboard
-    case blackboard
-
+    case transparent, whiteboard, blackboard
     var renderFill: CanvasBackgroundRenderFill {
-        switch self {
-        case .transparent:
-            return .none
-        case .whiteboard:
-            return .white
-        case .blackboard:
-            return .black
-        }
+        switch self { case .transparent: .none; case .whiteboard: .white; case .blackboard: .black }
     }
-
-    var isCompositedIntoExports: Bool {
-        self != .transparent
-    }
-}
-
-enum CanvasBackgroundRenderFill: Equatable, Sendable {
-    case none
-    case white
-    case black
+    var isCompositedIntoExports: Bool { self != .transparent }
 }
 
 struct AppSessionState: Equatable, Sendable {
-    var interaction: InteractionState
-    var recording: RecordingState
-    var annotation: AnnotationState
-    var canvas: CanvasBackground
-
+    var interaction: InteractionState; var recording: RecordingState
+    var annotation: AnnotationState; var canvas: CanvasBackground
     var isRecording: Bool { recording.isRecording }
 }
 
-enum PointerPurpose: Equatable, Sendable {
-    case zoom
-    case draw
-    case screenshot
-    case ocr
-    case recordingSelection
-    case panoramaSelection
-}
-
-enum PointerFeedback: Equatable, Sendable {
-    case system
-    case crosshair(purpose: PointerPurpose)
-    case pen
-    case text
-}
-
-enum RecordingStatusFeedback: Equatable, Sendable {
-    case hidden
-    case visible(elapsedSeconds: Int)
-}
-
-enum MenuBarFeedback: Equatable, Sendable {
-    case idle
-    case active
-    case recording
-}
-
-enum PaletteFeedback: Equatable, Sendable {
-    case hidden
-    case drawing(tool: AnnotationTool, color: AnnotationColor, canvas: CanvasBackground)
-}
+enum PointerPurpose: Equatable, Sendable { case zoom, draw, screenshot, ocr, recordingSelection, panoramaSelection }
+enum PointerFeedback: Equatable, Sendable { case system, crosshair(purpose: PointerPurpose), pen, text }
+enum RecordingStatusFeedback: Equatable, Sendable { case hidden, visible(elapsedSeconds: Int) }
+enum MenuBarFeedback: Equatable, Sendable { case idle, active, recording }
+enum PaletteFeedback: Equatable, Sendable { case hidden, drawing(tool: AnnotationTool, color: AnnotationColor, canvas: CanvasBackground) }
 
 struct InteractionPresentationSnapshot: Equatable, Sendable {
-    var pointer: PointerFeedback
-    var recordingStatus: RecordingStatusFeedback
-    var menuBar: MenuBarFeedback
-    var palette: PaletteFeedback
+    var pointer: PointerFeedback; var recordingStatus: RecordingStatusFeedback
+    var menuBar: MenuBarFeedback; var palette: PaletteFeedback
 
     static func derive(from state: AppSessionState) -> InteractionPresentationSnapshot {
-        InteractionPresentationSnapshot(
-            pointer: pointer(for: state),
-            recordingStatus: recordingStatus(for: state.recording),
-            menuBar: state.isRecording ? .recording : menuBar(for: state.interaction),
-            palette: palette(for: state)
+        let pointer: PointerFeedback = switch state.interaction {
+        case .idle: .system
+        case .staticZoom, .liveZoom: .crosshair(purpose: .zoom)
+        case .drawing: state.annotation.tool == .text ? .text : .pen
+        case .typing: .text
+        case .regionSelection(.screenshotToClipboard), .regionSelection(.screenshotToFile): .crosshair(purpose: .screenshot)
+        case .regionSelection(.ocrToClipboard): .crosshair(purpose: .ocr)
+        case .regionSelection(.recording): .crosshair(purpose: .recordingSelection)
+        case .panorama: .crosshair(purpose: .panoramaSelection)
+        case .demoType, .timer: .crosshair(purpose: .draw)
+        }
+        let palette: PaletteFeedback = switch state.interaction {
+        case .drawing, .typing: .drawing(tool: state.annotation.tool, color: state.annotation.color, canvas: state.canvas)
+        default: .hidden
+        }
+        return InteractionPresentationSnapshot(
+            pointer: pointer,
+            recordingStatus: state.recording.elapsedSeconds.map { .visible(elapsedSeconds: $0) } ?? .hidden,
+            menuBar: state.isRecording ? .recording : (state.interaction == .idle ? .idle : .active),
+            palette: palette
         )
-    }
-
-    private static func pointer(for state: AppSessionState) -> PointerFeedback {
-        switch state.interaction {
-        case .idle:
-            return .system
-        case .staticZoom, .liveZoom:
-            return .crosshair(purpose: .zoom)
-        case .drawing:
-            return state.annotation.tool == .text ? .text : .pen
-        case .typing:
-            return .text
-        case .regionSelection(.screenshotToClipboard), .regionSelection(.screenshotToFile):
-            return .crosshair(purpose: .screenshot)
-        case .regionSelection(.ocrToClipboard):
-            return .crosshair(purpose: .ocr)
-        case .regionSelection(.recording):
-            return .crosshair(purpose: .recordingSelection)
-        case .panorama:
-            return .crosshair(purpose: .panoramaSelection)
-        case .demoType, .timer:
-            return .crosshair(purpose: .draw)
-        }
-    }
-
-    private static func recordingStatus(for recording: RecordingState) -> RecordingStatusFeedback {
-        guard let elapsed = recording.elapsedSeconds else { return .hidden }
-        return .visible(elapsedSeconds: elapsed)
-    }
-
-    private static func menuBar(for interaction: InteractionState) -> MenuBarFeedback {
-        interaction == .idle ? .idle : .active
-    }
-
-    private static func palette(for state: AppSessionState) -> PaletteFeedback {
-        switch state.interaction {
-        case .drawing, .typing:
-            return .drawing(tool: state.annotation.tool, color: state.annotation.color, canvas: state.canvas)
-        default:
-            return .hidden
-        }
     }
 }

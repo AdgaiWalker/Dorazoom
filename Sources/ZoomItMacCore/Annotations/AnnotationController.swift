@@ -6,147 +6,77 @@ final class AnnotationController {
     var currentStyle: AnnotationStyle = .default
     private(set) var canvasBackground: CanvasBackground = .transparent
 
-    // Typing mode state, mirroring ZoomIt's font scaling and justification.
     static let defaultFontSize: CGFloat = 20
     var typingFontSize: CGFloat = AnnotationController.defaultFontSize
-    var typingRightAligned: Bool = false
-    /// PostScript/font family name used for typing mode. Empty means the
-    /// system font, matching the default appearance.
-    var typingFontName: String = ""
+    var typingRightAligned = false
+    var typingFontName = ""
 
-    private var annotations: [Annotation] = []
-    private var inProgress: Annotation?
-    private var textAnnotationIndex: Int?
-    private var insertionPoint: CGPoint = CGPoint(x: 120, y: 120)
+    private var annotations: [Annotation] = [] { didSet { cachedRenderPlan = nil } }
+    private var inProgress: Annotation? { didSet { cachedRenderPlan = nil } }
+    private var textAnnotationIndex: Int? { didSet { cachedRenderPlan = nil } }
+    private var insertionPoint = CGPoint(x: 120, y: 120)
     private var nextCalloutNumber = 1
-    var isTypingDraftPresentedByNativeEditor = false
+    private var cachedRenderPlan: [AnnotationRenderOperation]?
+    var isTypingDraftPresentedByNativeEditor = false { didSet { cachedRenderPlan = nil } }
 
-    var annotationSnapshot: [Annotation] {
-        annotations
-    }
-
-    var inProgressSnapshot: Annotation? {
-        inProgress
-    }
+    var annotationSnapshot: [Annotation] { annotations }
+    var inProgressSnapshot: Annotation? { inProgress }
 
     var renderPlanSnapshot: [AnnotationRenderOperation] {
-        AnnotationRenderPlan.operations(for: allAnnotationsForRendering)
+        if let cachedRenderPlan { return cachedRenderPlan }
+        let plan = AnnotationRenderPlan.operations(for: allAnnotationsForRendering)
+        cachedRenderPlan = plan; return plan
     }
 
-    var privacyRenderPlanSnapshot: [AnnotationRenderOperation] {
-        renderPlanSnapshot.filter(\.isPrivacy)
-    }
+    var privacyRenderPlanSnapshot: [AnnotationRenderOperation] { renderPlanSnapshot.filter(\.isPrivacy) }
 
-    /// Builds the typing-mode font for the given name and size, falling back to
-    /// the semibold system font when no custom font is configured or available.
     static func typingFont(named name: String, size: CGFloat) -> NSFont {
-        if !name.isEmpty, let font = NSFont(name: name, size: size) {
-            return font
-        }
-        return NSFont.systemFont(ofSize: size, weight: .regular)
+        (!name.isEmpty ? NSFont(name: name, size: size) : nil) ?? NSFont.systemFont(ofSize: size, weight: .regular)
     }
 
     func reset() {
-        annotations.removeAll()
-        inProgress = nil
-        textAnnotationIndex = nil
-        insertionPoint = CGPoint(x: 120, y: 120)
-        currentTool = .pen
-        currentStyle = .default
-        canvasBackground = .transparent
-        typingFontSize = AnnotationController.defaultFontSize
-        typingRightAligned = false
-        isTypingDraftPresentedByNativeEditor = false
-        nextCalloutNumber = 1
+        annotations.removeAll(); inProgress = nil; textAnnotationIndex = nil
+        insertionPoint = CGPoint(x: 120, y: 120); currentTool = .pen; currentStyle = .default
+        canvasBackground = .transparent; typingFontSize = Self.defaultFontSize
+        typingRightAligned = false; isTypingDraftPresentedByNativeEditor = false; nextCalloutNumber = 1
     }
 
-    func setCanvasBackground(_ background: CanvasBackground) {
-        canvasBackground = background
-    }
-
-    func setInsertionPoint(_ point: CGPoint) {
-        insertionPoint = point
-        textAnnotationIndex = nil
-    }
-
-    /// Starts a fresh typing session, matching ZoomIt's behaviour when entering
-    /// type mode (T enters left-justified, Shift+T right-justified).
-    func beginTypingSession(rightAligned: Bool) {
-        typingRightAligned = rightAligned
-        textAnnotationIndex = nil
-    }
-
-    func increaseFontSize() {
-        setTypingFontSize(typingFontSize * 1.1)
-    }
-
-    func decreaseFontSize() {
-        setTypingFontSize(typingFontSize / 1.1)
-    }
+    func setCanvasBackground(_ background: CanvasBackground) { canvasBackground = background }
+    func setInsertionPoint(_ point: CGPoint) { insertionPoint = point; textAnnotationIndex = nil }
+    func beginTypingSession(rightAligned: Bool) { typingRightAligned = rightAligned; textAnnotationIndex = nil }
+    func increaseFontSize() { setTypingFontSize(typingFontSize * 1.1) }
+    func decreaseFontSize() { setTypingFontSize(typingFontSize / 1.1) }
 
     private func setTypingFontSize(_ size: CGFloat) {
         typingFontSize = min(max(size, 10), 600)
-        // Live-resize the text currently being typed, like ZoomIt.
-        if let textAnnotationIndex, annotations.indices.contains(textAnnotationIndex),
-           annotations[textAnnotationIndex].tool == .text {
-            annotations[textAnnotationIndex].fontSize = typingFontSize
+        if let i = textAnnotationIndex, annotations.indices.contains(i), annotations[i].tool == .text {
+            annotations[i].fontSize = typingFontSize
         }
     }
 
-    /// Whether the typing caret is locked in place. ZoomIt lets the caret
-    /// follow the mouse until the first character is typed, then locks it.
     var isTypingLocked: Bool {
-        if let textAnnotationIndex, annotations.indices.contains(textAnnotationIndex),
-           annotations[textAnnotationIndex].tool == .text {
-            return true
-        }
+        if let i = textAnnotationIndex, annotations.indices.contains(i), annotations[i].tool == .text { return true }
         return false
     }
 
-    /// Returns the caret origin (top) and height in content space for the text
-    /// currently being typed, or the insertion point when no text exists yet.
     func typingCaret() -> (origin: CGPoint, height: CGFloat)? {
-        let activeAnnotation: Annotation?
-        if let textAnnotationIndex, annotations.indices.contains(textAnnotationIndex),
-           annotations[textAnnotationIndex].tool == .text {
-            activeAnnotation = annotations[textAnnotationIndex]
-        } else {
-            activeAnnotation = nil
-        }
-
-        let fontSize = activeAnnotation?.fontSize ?? typingFontSize
-        let fontName = activeAnnotation?.fontName ?? typingFontName
-        let font = Self.typingFont(named: fontName, size: fontSize)
-        let lineHeight = font.ascender - font.descender + font.leading
-
-        guard let annotation = activeAnnotation, let point = annotation.points.first else {
-            return (insertionPoint, lineHeight)
-        }
-
-        let lines = annotation.text.components(separatedBy: "\n")
-        let lastLine = lines.last ?? ""
-        let lastWidth = NSString(string: lastLine).size(withAttributes: [.font: font]).width
-        let y = point.y + CGFloat(lines.count - 1) * lineHeight
-        // Right-justified text grows to the left, so the caret stays at the
-        // insertion point's x; left-justified text trails the last line.
-        let x = annotation.rightAligned ? point.x : point.x + lastWidth
-        return (CGPoint(x: x, y: y), lineHeight)
+        let active: Annotation? = (textAnnotationIndex.flatMap { annotations.indices.contains($0) && annotations[$0].tool == .text ? annotations[$0] : nil })
+        let font = Self.typingFont(named: active?.fontName ?? typingFontName, size: active?.fontSize ?? typingFontSize)
+        let lineH = font.ascender - font.descender + font.leading
+        guard let ann = active, let pt = ann.points.first else { return (insertionPoint, lineH) }
+        let lines = ann.text.components(separatedBy: "\n")
+        let lastW = NSString(string: lines.last ?? "").size(withAttributes: [.font: font]).width
+        return (CGPoint(x: ann.rightAligned ? pt.x : pt.x + lastW, y: pt.y + CGFloat(lines.count - 1) * lineH), lineH)
     }
 
-    func begin(at point: CGPoint) {
-        inProgress = makeAnnotation(tool: currentTool, point: point)
-    }
-
+    func begin(at point: CGPoint) { begin(at: point, tool: currentTool) }
     func begin(at point: CGPoint, tool: AnnotationTool) {
-        inProgress = makeAnnotation(tool: tool, point: point)
+        inProgress = Annotation(tool: tool, points: [point], style: currentStyle, calloutNumber: tool == .numberedCallout ? nextCalloutNumber : nil)
     }
 
     func update(at point: CGPoint) {
         guard let tool = inProgress?.tool else { return }
-
-        if tool == .pen || tool == .highlighter || tool == .blur {
-            inProgress?.points.append(point)
-        } else if inProgress?.points.count == 1 {
+        if tool == .pen || tool == .highlighter || tool == .blur || inProgress?.points.count == 1 {
             inProgress?.points.append(point)
         } else {
             inProgress?.points[1] = point
@@ -155,265 +85,126 @@ final class AnnotationController {
 
     func end(at point: CGPoint) {
         update(at: point)
-        guard let annotation = inProgress else { return }
-        annotations.append(annotation)
-        if annotation.tool == .numberedCallout {
-            nextCalloutNumber += 1
+        guard var ann = inProgress else { return }
+        if ann.tool == .numberedCallout {
+            let existing = Set(annotations.compactMap(\.calloutNumber))
+            let num = ann.calloutNumber.flatMap { existing.contains($0) ? nil : $0 } ?? ((existing.max() ?? 0) + 1)
+            ann.calloutNumber = num; nextCalloutNumber = max(nextCalloutNumber, num + 1)
         }
-        inProgress = nil
+        annotations.append(ann); inProgress = nil
     }
 
     func undo() {
-        _ = annotations.popLast()
-        textAnnotationIndex = nil
-        nextCalloutNumber = (annotations.compactMap(\.calloutNumber).max() ?? 0) + 1
+        _ = annotations.popLast(); textAnnotationIndex = nil
+        nextCalloutNumber = max(annotations.compactMap(\.calloutNumber).max() ?? 0, inProgress?.calloutNumber ?? 0) + 1
     }
 
-    func clear() {
-        annotations.removeAll()
-        inProgress = nil
-        textAnnotationIndex = nil
-        nextCalloutNumber = 1
-    }
+    func clear() { annotations.removeAll(); inProgress = nil; textAnnotationIndex = nil; nextCalloutNumber = 1 }
 
-    /// Replaces the native text editor's current draft. Marked-text updates
-    /// replace the same annotation instead of being appended as raw key events.
     func replaceTypingText(_ text: String) {
-        if let textAnnotationIndex,
-           annotations.indices.contains(textAnnotationIndex),
-           annotations[textAnnotationIndex].tool == .text {
-            if text.isEmpty {
-                annotations.remove(at: textAnnotationIndex)
-                self.textAnnotationIndex = nil
-            } else {
-                annotations[textAnnotationIndex].text = text
-            }
+        if let i = textAnnotationIndex, annotations.indices.contains(i), annotations[i].tool == .text {
+            if text.isEmpty { annotations.remove(at: i); textAnnotationIndex = nil } else { annotations[i].text = text }
             return
         }
-
         guard !text.isEmpty else { return }
-        let annotation = Annotation(
-            tool: .text,
-            points: [insertionPoint],
-            style: currentStyle,
-            text: text,
-            fontSize: typingFontSize,
-            fontName: typingFontName,
-            rightAligned: typingRightAligned
-        )
-        annotations.append(annotation)
+        annotations.append(Annotation(tool: .text, points: [insertionPoint], style: currentStyle, text: text,
+                                      fontSize: typingFontSize, fontName: typingFontName, rightAligned: typingRightAligned))
         textAnnotationIndex = annotations.indices.last
     }
 
     private var allAnnotationsForRendering: [Annotation] {
-        let committedAnnotations: [Annotation]
-        if isTypingDraftPresentedByNativeEditor,
-           let textAnnotationIndex,
-           annotations.indices.contains(textAnnotationIndex) {
-            committedAnnotations = annotations.enumerated().compactMap { index, annotation in
-                index == textAnnotationIndex ? nil : annotation
-            }
-        } else {
-            committedAnnotations = annotations
-        }
-        return committedAnnotations + Array(inProgress.map { [$0] } ?? [])
-    }
-
-    private func makeAnnotation(tool: AnnotationTool, point: CGPoint) -> Annotation {
-        Annotation(
-            tool: tool,
-            points: [point],
-            style: currentStyle,
-            calloutNumber: tool == .numberedCallout ? nextCalloutNumber : nil
-        )
+        let committed = (isTypingDraftPresentedByNativeEditor && textAnnotationIndex.map { annotations.indices.contains($0) } == true)
+            ? annotations.enumerated().compactMap { $0.offset == textAnnotationIndex ? nil : $0.element }
+            : annotations
+        return committed + (inProgress.map { [$0] } ?? [])
     }
 
     func render(in context: CGContext, bounds: CGRect, includesPrivacyPreview: Bool) {
-        let operations = renderPlanSnapshot.filter { includesPrivacyPreview || !$0.isPrivacy }
-        let highlights = operations.filter(\.isHighlight)
-        let solids = operations.filter { !$0.isHighlight }
-
-        // Composite every highlight into a single transparency layer drawn at
-        // full opacity, then blend the whole layer once at the highlight alpha.
-        // This way overlapping highlight strokes (within or across annotations)
-        // paint the same opaque pixels and never accumulate, so going over a
-        // highlight again doesn't darken it. Highlights sit beneath solid ink.
+        let ops = renderPlanSnapshot.filter { includesPrivacyPreview || !$0.isPrivacy }
+        let highlights = ops.filter(\.isHighlight)
         if !highlights.isEmpty {
-            context.saveGState()
-            context.setAlpha(AnnotationStyle.highlightAlpha)
-            context.beginTransparencyLayer(auxiliaryInfo: nil)
-            for operation in highlights {
-                render(operation, in: context, forceOpaque: true)
-            }
-            context.endTransparencyLayer()
-            context.restoreGState()
+            context.saveGState(); context.setAlpha(AnnotationStyle.highlightAlpha); context.beginTransparencyLayer(auxiliaryInfo: nil)
+            for op in highlights { render(op, in: context, forceOpaque: true) }
+            context.endTransparencyLayer(); context.restoreGState()
         }
-
-        for operation in solids {
-            render(operation, in: context)
-        }
+        for op in ops where !op.isHighlight { render(op, in: context) }
     }
 
-    private func render(_ operation: AnnotationRenderOperation, in context: CGContext, forceOpaque: Bool = false) {
-        guard let first = operation.points.first else { return }
+    private func render(_ op: AnnotationRenderOperation, in ctx: CGContext, forceOpaque: Bool = false) {
+        guard let first = op.points.first else { return }
+        let color = op.style.color.nsColor.withAlphaComponent(forceOpaque ? 1 : op.style.alpha)
+        ctx.setStrokeColor(color.cgColor); ctx.setFillColor(color.cgColor)
+        ctx.setLineWidth(op.style.rootWidth); ctx.setLineCap(.round); ctx.setLineJoin(.round)
 
-        // Inside the highlight transparency layer everything is drawn opaque so
-        // overlaps don't accumulate; the layer applies the highlight alpha once.
-        let drawAlpha: CGFloat = forceOpaque ? 1 : operation.style.alpha
-        let color = operation.style.color.nsColor.withAlphaComponent(drawAlpha)
-        context.setStrokeColor(color.cgColor)
-        context.setFillColor(color.cgColor)
-        context.setLineWidth(operation.style.rootWidth)
-        context.setLineCap(.round)
-        context.setLineJoin(.round)
-
-        switch operation.kind {
+        switch op.kind {
         case .freehand, .highlightFreehand, .blurFreehand:
-            let path = CGMutablePath()
-            path.move(to: first)
-            for point in operation.points.dropFirst() {
-                path.addLine(to: point)
-            }
-            if operation.kind == .blurFreehand {
-                context.setStrokeColor(NSColor.systemGray.withAlphaComponent(0.55).cgColor)
-            }
-            context.addPath(path)
-            context.strokePath()
+            let path = CGMutablePath(); path.move(to: first); op.points.dropFirst().forEach { path.addLine(to: $0) }
+            if op.kind == .blurFreehand { ctx.setStrokeColor(NSColor.systemGray.withAlphaComponent(0.55).cgColor) }
+            ctx.addPath(path); ctx.strokePath()
         case .line, .arrow:
-            guard let last = operation.points.last else { return }
-            // Only draw the arrowhead once the shaft is long enough to make the
-            // direction unambiguous; until then show a plain line without a tip.
-            let shaftLength = hypot(last.x - first.x, last.y - first.y)
-            let headLength = operation.style.rootWidth * 3.5
-            if operation.kind == .arrow && operation.points.count >= 2 && shaftLength >= headLength {
-                // ZoomIt anchors the arrowhead at the start point (where the
-                // drag began) and trails the shaft out to the current cursor.
-                drawArrow(tail: last, tip: first, width: operation.style.rootWidth, color: color, in: context)
-            } else {
-                context.move(to: first)
-                context.addLine(to: last)
-                context.strokePath()
-            }
+            guard let last = op.points.last else { return }
+            if op.kind == .arrow, op.points.count >= 2, hypot(last.x - first.x, last.y - first.y) >= op.style.rootWidth * 3.5 {
+                drawArrow(tail: last, tip: first, width: op.style.rootWidth, color: color, in: ctx)
+            } else { ctx.move(to: first); ctx.addLine(to: last); ctx.strokePath() }
         case .rectangleOutline, .rectangleFill:
-            guard let last = operation.points.last else { return }
-            let rect = CGRect(origin: first, size: CGSize(width: last.x - first.x, height: last.y - first.y)).standardized
-            // In highlight mode shapes are filled so they read as a highlight
-            // swatch; otherwise they're outlined.
-            if operation.kind == .rectangleFill {
-                context.fill(rect)
-            } else {
-                context.stroke(rect)
-            }
+            guard let last = op.points.last else { return }
+            let r = CGRect(origin: first, size: CGSize(width: last.x - first.x, height: last.y - first.y)).standardized
+            op.kind == .rectangleFill ? ctx.fill(r) : ctx.stroke(r)
         case .ellipseOutline, .ellipseFill:
-            guard let last = operation.points.last else { return }
-            let rect = CGRect(origin: first, size: CGSize(width: last.x - first.x, height: last.y - first.y)).standardized
-            if operation.kind == .ellipseFill {
-                context.fillEllipse(in: rect)
-            } else {
-                context.strokeEllipse(in: rect)
-            }
+            guard let last = op.points.last else { return }
+            let r = CGRect(origin: first, size: CGSize(width: last.x - first.x, height: last.y - first.y)).standardized
+            op.kind == .ellipseFill ? ctx.fillEllipse(in: r) : ctx.strokeEllipse(in: r)
         case .redactionFill:
-            guard let last = operation.points.last else { return }
-            let rect = CGRect(
-                origin: first,
-                size: CGSize(width: last.x - first.x, height: last.y - first.y)
-            ).standardized
-            context.setAlpha(1)
-            context.fill(rect)
-        case .numberedCallout:
-            drawNumberedCallout(operation, in: context)
-        case .text:
-            drawText(operation)
+            guard let last = op.points.last else { return }
+            ctx.saveGState(); ctx.setAlpha(1)
+            ctx.fill(CGRect(origin: first, size: CGSize(width: last.x - first.x, height: last.y - first.y)).standardized)
+            ctx.restoreGState()
+        case .numberedCallout: drawNumberedCallout(op, in: ctx)
+        case .text: drawText(op, in: ctx)
         }
     }
 
-    private func drawText(_ operation: AnnotationRenderOperation) {
-        guard let point = operation.points.first else { return }
+    private func withFlippedNSContext(_ ctx: CGContext, _ body: () -> Void) {
+        let prev = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
+        defer { NSGraphicsContext.current = prev }
+        body()
+    }
 
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = operation.rightAligned ? .right : .left
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: Self.typingFont(named: operation.fontName, size: operation.fontSize),
-            .foregroundColor: operation.style.color.nsColor.withAlphaComponent(operation.style.alpha),
-            .paragraphStyle: paragraph
+    private func drawText(_ op: AnnotationRenderOperation, in ctx: CGContext) {
+        guard let pt = op.points.first else { return }
+        let p = NSMutableParagraphStyle(); p.alignment = op.rightAligned ? .right : .left
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: Self.typingFont(named: op.fontName, size: op.fontSize),
+            .foregroundColor: op.style.color.nsColor.withAlphaComponent(op.style.alpha), .paragraphStyle: p
         ]
-        let string = NSString(string: operation.text)
-        if operation.rightAligned {
-            // Anchor the right edge of the text at the insertion point so the
-            // text grows to the left as ZoomIt's right-justified mode does.
-            let size = string.size(withAttributes: attributes)
-            let rect = CGRect(x: point.x - size.width, y: point.y, width: size.width, height: size.height)
-            string.draw(in: rect, withAttributes: attributes)
-        } else {
-            string.draw(at: point, withAttributes: attributes)
+        let str = NSString(string: op.text)
+        withFlippedNSContext(ctx) {
+            if op.rightAligned {
+                let sz = str.size(withAttributes: attrs)
+                str.draw(in: CGRect(x: pt.x - sz.width, y: pt.y, width: sz.width, height: sz.height), withAttributes: attrs)
+            } else { str.draw(at: pt, withAttributes: attrs) }
         }
     }
 
-    private func drawNumberedCallout(_ operation: AnnotationRenderOperation, in context: CGContext) {
-        guard let center = operation.points.last, let number = operation.calloutNumber else { return }
-        let radius = max(12, operation.style.rootWidth * 2.4)
-        let circle = CGRect(
-            x: center.x - radius,
-            y: center.y - radius,
-            width: radius * 2,
-            height: radius * 2
-        )
-        context.saveGState()
-        context.setAlpha(1)
-        context.setFillColor(operation.style.color.nsColor.cgColor)
-        context.fillEllipse(in: circle)
-        context.restoreGState()
-
-        let font = NSFont.monospacedDigitSystemFont(ofSize: radius, weight: .bold)
-        let string = NSString(string: String(number))
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: NSColor.white
-        ]
-        let size = string.size(withAttributes: attributes)
-        let previousContext = NSGraphicsContext.current
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-        defer { NSGraphicsContext.current = previousContext }
-        string.draw(
-            at: CGPoint(x: circle.midX - size.width / 2, y: circle.midY - size.height / 2),
-            withAttributes: attributes
-        )
+    private func drawNumberedCallout(_ op: AnnotationRenderOperation, in ctx: CGContext) {
+        guard let center = op.points.last, let num = op.calloutNumber else { return }
+        let r = max(12, op.style.rootWidth * 2.4)
+        let circle = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
+        ctx.saveGState(); ctx.setAlpha(1); ctx.setFillColor(op.style.color.nsColor.cgColor); ctx.fillEllipse(in: circle); ctx.restoreGState()
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: r, weight: .bold), .foregroundColor: NSColor.white]
+        let str = NSString(string: String(num)), sz = str.size(withAttributes: attrs)
+        withFlippedNSContext(ctx) { str.draw(at: CGPoint(x: circle.midX - sz.width / 2, y: circle.midY - sz.height / 2), withAttributes: attrs) }
     }
 
-    private func drawArrow(tail: CGPoint, tip: CGPoint, width: CGFloat, color: NSColor, in context: CGContext) {
-        let dx = tip.x - tail.x
-        let dy = tip.y - tail.y
-        let length = hypot(dx, dy)
-        let ux: CGFloat = length > 0 ? dx / length : 1
-        let uy: CGFloat = length > 0 ? dy / length : 0
-
-        // Slightly larger than ZoomIt's head (penWidth * 2.5 / 1.5) for a more
-        // visible arrowhead.
-        let headLength = width * 3.5
-        let headHalfWidth = width * 2.0
-
-        // Base midpoint, backed off from the tip along the shaft.
-        let baseX = tip.x - ux * headLength
-        let baseY = tip.y - uy * headLength
-        // Wings perpendicular to the shaft.
-        let left = CGPoint(x: baseX - uy * headHalfWidth, y: baseY + ux * headHalfWidth)
-        let right = CGPoint(x: baseX + uy * headHalfWidth, y: baseY - ux * headHalfWidth)
-        // Indented base center for a concave (nicer) arrowhead.
-        let mid = CGPoint(x: tip.x - ux * headLength / 2, y: tip.y - uy * headLength / 2)
-
-        // Shaft runs from the tail to the indented base of the head.
-        context.move(to: tail)
-        context.addLine(to: mid)
-        context.strokePath()
-
-        // Filled arrowhead: tip -> left wing -> indented mid -> right wing.
-        context.setFillColor(color.cgColor)
-        context.beginPath()
-        context.move(to: tip)
-        context.addLine(to: left)
-        context.addLine(to: mid)
-        context.addLine(to: right)
-        context.closePath()
-        context.fillPath()
+    private func drawArrow(tail: CGPoint, tip: CGPoint, width: CGFloat, color: NSColor, in ctx: CGContext) {
+        let dx = tip.x - tail.x, dy = tip.y - tail.y, len = hypot(dx, dy)
+        let ux: CGFloat = len > 0 ? dx / len : 1, uy: CGFloat = len > 0 ? dy / len : 0
+        let headLen = width * 3.5, halfW = width * 2
+        let bx = tip.x - ux * headLen, by = tip.y - uy * headLen
+        let left = CGPoint(x: bx - uy * halfW, y: by + ux * halfW), right = CGPoint(x: bx + uy * halfW, y: by - ux * halfW)
+        let mid = CGPoint(x: tip.x - ux * headLen / 2, y: tip.y - uy * headLen / 2)
+        ctx.move(to: tail); ctx.addLine(to: mid); ctx.strokePath()
+        ctx.setFillColor(color.cgColor); ctx.beginPath(); ctx.move(to: tip); ctx.addLine(to: left); ctx.addLine(to: mid); ctx.addLine(to: right); ctx.closePath(); ctx.fillPath()
     }
 }

@@ -3,16 +3,11 @@ import AVFoundation
 import CoreGraphics
 
 enum PermissionCenterPlatformAction: Equatable, Sendable {
-    case requestScreenCapture
-    case requestInputPosting
-    case requestInputListening
-    case requestMicrophone
-    case requestCamera
+    case requestScreenCapture, requestInputPosting, requestInputListening, requestMicrophone, requestCamera
     case openSettings(PermissionCenterKind)
 }
 
-@MainActor
-protocol PermissionCenterPlatformAccess: AnyObject {
+@MainActor protocol PermissionCenterPlatformAccess: AnyObject {
     func isScreenCaptureGranted() -> Bool
     func currentInputAccess() -> KeyboardEventAccess
     func microphoneStatus() -> MicrophonePermission
@@ -25,29 +20,15 @@ protocol PermissionCenterPlatformAccess: AnyObject {
     func openSystemSettings(for kind: PermissionCenterKind)
 }
 
-@MainActor
-protocol PermissionCenterRestarting: AnyObject {
-    func restart()
-}
+@MainActor protocol PermissionCenterRestarting: AnyObject { func restart() }
 
 @MainActor
 final class PermissionCenterRestartIntent: PermissionCenterRestarting {
     private let terminate: () -> Void
     private(set) var isRequested = false
-
-    init(terminate: @escaping () -> Void = { NSApplication.shared.terminate(nil) }) {
-        self.terminate = terminate
-    }
-
-    func restart() {
-        isRequested = true
-        terminate()
-    }
-
-    func consume() -> Bool {
-        defer { isRequested = false }
-        return isRequested
-    }
+    init(terminate: @escaping () -> Void = { NSApplication.shared.terminate(nil) }) { self.terminate = terminate }
+    func restart() { isRequested = true; terminate() }
+    func consume() -> Bool { defer { isRequested = false }; return isRequested }
 }
 
 @MainActor
@@ -60,102 +41,55 @@ final class PermissionCenterSystemAdapter {
     private var requestedKinds: Set<PermissionCenterKind> = []
     private var relaunchKinds: Set<PermissionCenterKind> = []
 
-    init(
-        platformAccess: PermissionCenterPlatformAccess,
-        restarter: PermissionCenterRestarting,
-        settingsProvider: @escaping () -> AppSettings,
-        inputListeningFallbackNeeded: @escaping () -> Bool,
-        onStateChanged: @escaping () -> Void = {}
-    ) {
-        self.platformAccess = platformAccess
-        self.restarter = restarter
-        self.settingsProvider = settingsProvider
-        self.inputListeningFallbackNeeded = inputListeningFallbackNeeded
+    init(platformAccess: PermissionCenterPlatformAccess, restarter: PermissionCenterRestarting,
+         settingsProvider: @escaping () -> AppSettings, inputListeningFallbackNeeded: @escaping () -> Bool,
+         onStateChanged: @escaping () -> Void = {}) {
+        self.platformAccess = platformAccess; self.restarter = restarter
+        self.settingsProvider = settingsProvider; self.inputListeningFallbackNeeded = inputListeningFallbackNeeded
         self.onStateChanged = onStateChanged
     }
 
     func plan() -> PermissionCenterPlan {
-        let settings = settingsProvider()
-        let inputAccess = platformAccess.currentInputAccess()
-        let controlVPasteEnabled = true
+        let s = settingsProvider(), input = platformAccess.currentInputAccess()
         return PermissionCenterModel.plan(for: PermissionCenterInput(
-            screenCapture: grantState(
-                kind: .screenCapture,
-                isGranted: platformAccess.isScreenCaptureGranted()
-            ),
-            inputPosting: grantState(kind: .inputPosting, isGranted: inputAccess.canPost),
-            inputListeningFallback: grantState(
-                kind: .inputListeningFallback,
-                isGranted: inputAccess.canListen
-            ),
-            microphone: mediaGrantState(kind: .microphone, status: platformAccess.microphoneStatus()),
-            camera: mediaGrantState(kind: .camera, status: platformAccess.cameraStatus()),
-            controlVPasteEnabled: controlVPasteEnabled,
-            inputListeningFallbackNeeded: inputListeningFallbackNeeded(),
-            microphoneEnabled: settings.recordMicrophone,
-            cameraEnabled: settings.webcamEnabled
+            screenCapture: grantState(.screenCapture, granted: platformAccess.isScreenCaptureGranted()),
+            inputPosting: grantState(.inputPosting, granted: input.canPost),
+            inputListeningFallback: grantState(.inputListeningFallback, granted: input.canListen),
+            microphone: mediaGrantState(.microphone, status: platformAccess.microphoneStatus()),
+            camera: mediaGrantState(.camera, status: platformAccess.cameraStatus()),
+            controlVPasteEnabled: true, inputListeningFallbackNeeded: inputListeningFallbackNeeded(),
+            microphoneEnabled: s.recordMicrophone, cameraEnabled: s.webcamEnabled
         ))
     }
 
     func perform(_ kind: PermissionCenterKind, action: PermissionCenterAction) {
         switch action {
-        case .none:
-            return
-        case .openSystemSettings:
-            platformAccess.openSystemSettings(for: kind)
-        case .restartApp:
-            restarter.restart()
+        case .none: return
+        case .openSystemSettings: platformAccess.openSystemSettings(for: kind)
+        case .restartApp: restarter.restart()
         case .requestPermission:
-            request(kind)
-        }
-    }
-
-    private func request(_ kind: PermissionCenterKind) {
-        requestedKinds.insert(kind)
-        switch kind {
-        case .screenCapture:
-            if platformAccess.requestScreenCapture() {
-                relaunchKinds.insert(kind)
-            }
-            onStateChanged()
-        case .inputPosting:
-            if platformAccess.requestInputPosting() {
-                relaunchKinds.insert(kind)
-            }
-            onStateChanged()
-        case .inputListeningFallback:
-            if platformAccess.requestInputListening() {
-                relaunchKinds.insert(kind)
-            }
-            onStateChanged()
-        case .microphone:
-            platformAccess.requestMicrophone { [weak self] in
-                self?.onStateChanged()
-            }
-        case .camera:
-            platformAccess.requestCamera { [weak self] in
-                self?.onStateChanged()
+            requestedKinds.insert(kind)
+            switch kind {
+            case .screenCapture: if platformAccess.requestScreenCapture() { relaunchKinds.insert(kind) }; onStateChanged()
+            case .inputPosting: if platformAccess.requestInputPosting() { relaunchKinds.insert(kind) }; onStateChanged()
+            case .inputListeningFallback: if platformAccess.requestInputListening() { relaunchKinds.insert(kind) }; onStateChanged()
+            case .microphone: platformAccess.requestMicrophone { [weak self] in self?.onStateChanged() }
+            case .camera: platformAccess.requestCamera { [weak self] in self?.onStateChanged() }
             }
         }
     }
 
-    private func grantState(kind: PermissionCenterKind, isGranted: Bool) -> PermissionCenterGrantState {
-        if isGranted { return .granted }
+    private func grantState(_ kind: PermissionCenterKind, granted: Bool) -> PermissionCenterGrantState {
+        if granted { return .granted }
         if relaunchKinds.contains(kind) { return .requiresRelaunch }
         return requestedKinds.contains(kind) ? .denied : .notDetermined
     }
 
-    private func mediaGrantState(
-        kind: PermissionCenterKind,
-        status: MicrophonePermission
-    ) -> PermissionCenterGrantState {
+    private func mediaGrantState(_ kind: PermissionCenterKind, status: MicrophonePermission) -> PermissionCenterGrantState {
         switch status {
-        case .granted:
-            return .granted
-        case .notDetermined:
-            return requestedKinds.contains(kind) ? .denied : .notDetermined
-        case .denied:
-            return .denied
+        case .granted: .granted
+        case .notDetermined: requestedKinds.contains(kind) ? .denied : .notDetermined
+        case .denied: .denied
         }
     }
 }
@@ -164,70 +98,30 @@ final class PermissionCenterSystemAdapter {
 final class SystemPermissionCenterPlatformAccess: PermissionCenterPlatformAccess {
     private let permissionService: PermissionService
     private let inputPermissionRequester: InputCompatibilityPermissionRequester
-
-    init(
-        permissionService: PermissionService,
-        inputPermissionRequester: InputCompatibilityPermissionRequester
-    ) {
-        self.permissionService = permissionService
-        self.inputPermissionRequester = inputPermissionRequester
+    init(permissionService: PermissionService, inputPermissionRequester: InputCompatibilityPermissionRequester) {
+        self.permissionService = permissionService; self.inputPermissionRequester = inputPermissionRequester
     }
-
-    func isScreenCaptureGranted() -> Bool {
-        permissionService.currentState().screenCapture.isGranted
-    }
-
-    func currentInputAccess() -> KeyboardEventAccess {
-        inputPermissionRequester.currentAccess()
-    }
-
-    func microphoneStatus() -> MicrophonePermission {
-        permissionService.microphoneStatus()
-    }
-
-    func cameraStatus() -> MicrophonePermission {
-        permissionService.cameraStatus()
-    }
-
-    func requestScreenCapture() -> Bool {
-        permissionService.requestScreenCaptureAccess()
-    }
-
-    func requestInputPosting() -> Bool {
-        CGRequestPostEventAccess()
-    }
-
-    func requestInputListening() -> Bool {
-        CGRequestListenEventAccess()
-    }
-
-    func requestMicrophone(completion: @escaping @MainActor @Sendable () -> Void) {
-        permissionService.requestMicrophoneAccess(completion: completion)
-    }
-
-    func requestCamera(completion: @escaping @MainActor @Sendable () -> Void) {
-        permissionService.requestCameraAccess(completion: completion)
-    }
+    func isScreenCaptureGranted() -> Bool { permissionService.currentState().screenCapture.isGranted }
+    func currentInputAccess() -> KeyboardEventAccess { inputPermissionRequester.currentAccess() }
+    func microphoneStatus() -> MicrophonePermission { permissionService.microphoneStatus() }
+    func cameraStatus() -> MicrophonePermission { permissionService.cameraStatus() }
+    func requestScreenCapture() -> Bool { permissionService.requestScreenCaptureAccess() }
+    func requestInputPosting() -> Bool { CGRequestPostEventAccess() }
+    func requestInputListening() -> Bool { CGRequestListenEventAccess() }
+    func requestMicrophone(completion: @escaping @MainActor @Sendable () -> Void) { permissionService.requestMicrophoneAccess(completion: completion) }
+    func requestCamera(completion: @escaping @MainActor @Sendable () -> Void) { permissionService.requestCameraAccess(completion: completion) }
 
     func openSystemSettings(for kind: PermissionCenterKind) {
         switch kind {
-        case .screenCapture:
-            permissionService.openSystemSettings()
-        case .inputPosting:
-            openPrivacySettings(anchor: "Privacy_Accessibility")
-        case .inputListeningFallback:
-            openPrivacySettings(anchor: "Privacy_ListenEvent")
-        case .microphone:
-            permissionService.openMicrophoneSettings()
-        case .camera:
-            permissionService.openCameraSettings()
+        case .screenCapture: permissionService.openSystemSettings()
+        case .inputPosting: openPrivacyAnchor("Privacy_Accessibility")
+        case .inputListeningFallback: openPrivacyAnchor("Privacy_ListenEvent")
+        case .microphone: permissionService.openMicrophoneSettings()
+        case .camera: permissionService.openCameraSettings()
         }
     }
 
-    private func openPrivacySettings(anchor: String) {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") else {
-            return
-        }
-        NSWorkspace.shared.open(url)
+    private func openPrivacyAnchor(_ anchor: String) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }
     }
 }

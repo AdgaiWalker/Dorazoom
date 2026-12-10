@@ -53,8 +53,14 @@ enum AnnotationRenderPlan {
     }
 
     static func isHighlight(_ annotation: Annotation) -> Bool {
-        guard annotation.tool != .text, !isPrivacy(annotation) else { return false }
-        return annotation.tool == .highlighter || annotation.style.alpha < 1
+        switch annotation.tool {
+        case .highlighter:
+            return true
+        case .pen, .rectangle, .ellipse:
+            return annotation.style.alpha < 1
+        case .blur, .redact, .numberedCallout, .line, .arrow, .text:
+            return false
+        }
     }
 
     static func isPrivacy(_ annotation: Annotation) -> Bool {

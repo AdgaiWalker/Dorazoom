@@ -8,10 +8,6 @@ struct WebcamRecordingFrame: @unchecked Sendable {
     let cornerRadius: CGFloat
 }
 
-/// The webcam overlay's content view. It lets the user click and drag the
-/// picture-in-picture to reposition it (matching Windows ZoomIt), moving the
-/// hosting window and reporting the new screen frame so the recorded
-/// composite follows.
 @MainActor
 private final class WebcamSnapAnimator {
     private weak var window: NSWindow?
@@ -21,118 +17,67 @@ private final class WebcamSnapAnimator {
     private var isRunning = false
 
     init(window: NSWindow, clock: DisplaySynchronizedMotionClock, onMoved: @escaping (CGRect) -> Void) {
-        self.window = window
-        self.clock = clock
-        self.onMoved = onMoved
+        self.window = window; self.clock = clock; self.onMoved = onMoved
     }
 
     func start(target: CGPoint, response: TimeInterval) {
-        stop()
-        guard let window else { return }
+        stop(); guard let window else { return }
         motion = WebcamSnapMotionState(origin: window.frame.origin, target: target, response: response)
-        isRunning = true
-        clock.start { [weak self] timestamp in
-            self?.tick(timestamp)
-        }
+        isRunning = true; clock.start { [weak self] in self?.tick($0) }
     }
 
-    func stop() {
-        guard isRunning else { return }
-        isRunning = false
-        clock.stop()
-        motion = nil
-    }
+    func stop() { guard isRunning else { return }; isRunning = false; clock.stop(); motion = nil }
 
-    private func tick(_ timestamp: TimeInterval) {
-        guard isRunning, var motion, let window else { return }
-        motion.advance(to: timestamp)
-        self.motion = motion
-        window.setFrameOrigin(motion.origin)
-        onMoved(window.frame)
-        if motion.isComplete {
-            stop()
-        }
+    private func tick(_ ts: TimeInterval) {
+        guard isRunning, var m = motion, let window else { return }
+        m.advance(to: ts); motion = m
+        window.setFrameOrigin(m.origin); onMoved(window.frame)
+        if m.isComplete { stop() }
     }
 }
 
 @MainActor
 private final class DraggableWebcamView: NSView {
-    /// Called with the window's new screen frame whenever the overlay is moved.
     var onMoved: ((CGRect) -> Void)?
-    /// The point grabbed within the window at mouse-down (bottom-left origin).
-    private var grabOffset: CGSize = .zero
     var dragArea: CGRect = .zero
-    private var lastMouseLocation: CGPoint?
-    private var lastTimestamp: TimeInterval?
+    private var grabOffset: CGSize = .zero
+    private var lastMouse: CGPoint?
+    private var lastTime: TimeInterval?
     private var velocity = CGVector.zero
     private var snapAnimator: WebcamSnapAnimator?
 
     override func mouseDown(with event: NSEvent) {
         snapAnimator?.stop()
-        let location = event.locationInWindow
-        grabOffset = CGSize(width: location.x, height: location.y)
-        lastMouseLocation = NSEvent.mouseLocation
-        lastTimestamp = event.timestamp
-        velocity = .zero
+        grabOffset = CGSize(width: event.locationInWindow.x, height: event.locationInWindow.y)
+        lastMouse = NSEvent.mouseLocation; lastTime = event.timestamp; velocity = .zero
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let window else { return }
-        let mouse = NSEvent.mouseLocation
-        updateVelocity(mouse: mouse, timestamp: event.timestamp)
-        let origin = WebcamDirectManipulationPolicy.draggedOrigin(
-            mouseOnScreen: mouse,
-            grabOffset: grabOffset,
-            windowSize: window.frame.size,
-            area: dragArea
-        )
-        window.setFrameOrigin(origin)
+        let mouse = NSEvent.mouseLocation; updateVelocity(mouse: mouse, ts: event.timestamp)
+        window.setFrameOrigin(WebcamDirectManipulationPolicy.draggedOrigin(mouseOnScreen: mouse, grabOffset: grabOffset, windowSize: window.frame.size, area: dragArea))
         onMoved?(window.frame)
     }
 
     override func mouseUp(with event: NSEvent) {
         guard let window else { return }
-        updateVelocity(mouse: NSEvent.mouseLocation, timestamp: event.timestamp)
-        let plan = WebcamDirectManipulationPolicy.releasePlan(
-            frame: window.frame,
-            velocity: velocity,
-            area: dragArea,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        )
+        updateVelocity(mouse: NSEvent.mouseLocation, ts: event.timestamp)
+        let plan = WebcamDirectManipulationPolicy.releasePlan(frame: window.frame, velocity: velocity, area: dragArea,
+                                                              reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         switch plan.motion {
-        case .immediate:
-            window.setFrameOrigin(plan.targetOrigin)
-            onMoved?(window.frame)
-        case let .criticallyDamped(response):
-            let animator = WebcamSnapAnimator(
-                window: window,
-                clock: ViewDisplaySynchronizedMotionClock(view: self),
-                onMoved: { [weak self] frame in self?.onMoved?(frame) }
-            )
-            snapAnimator = animator
-            animator.start(target: plan.targetOrigin, response: response)
+        case .immediate: window.setFrameOrigin(plan.targetOrigin); onMoved?(window.frame)
+        case .criticallyDamped(let response):
+            let anim = WebcamSnapAnimator(window: window, clock: ViewDisplaySynchronizedMotionClock(view: self), onMoved: { [weak self] in self?.onMoved?($0) })
+            snapAnimator = anim; anim.start(target: plan.targetOrigin, response: response)
         }
-        lastMouseLocation = nil
-        lastTimestamp = nil
-        velocity = .zero
+        lastMouse = nil; lastTime = nil; velocity = .zero
     }
 
-    private func updateVelocity(mouse: CGPoint, timestamp: TimeInterval) {
-        defer {
-            lastMouseLocation = mouse
-            lastTimestamp = timestamp
-        }
-        guard let previousMouse = lastMouseLocation, let previousTimestamp = lastTimestamp else { return }
-        let delta = timestamp - previousTimestamp
-        guard delta > 0.001 else { return }
-        let sample = CGVector(
-            dx: (mouse.x - previousMouse.x) / delta,
-            dy: (mouse.y - previousMouse.y) / delta
-        )
-        velocity = CGVector(
-            dx: velocity.dx * 0.7 + sample.dx * 0.3,
-            dy: velocity.dy * 0.7 + sample.dy * 0.3
-        )
+    private func updateVelocity(mouse: CGPoint, ts: TimeInterval) {
+        defer { lastMouse = mouse; lastTime = ts }
+        guard let pm = lastMouse, let pt = lastTime, ts - pt > 0.001 else { return }
+        let dt = ts - pt
+        velocity = CGVector(dx: velocity.dx * 0.7 + ((mouse.x - pm.x) / dt) * 0.3, dy: velocity.dy * 0.7 + ((mouse.y - pm.y) / dt) * 0.3)
     }
 }
 
@@ -145,100 +90,43 @@ private final class WebcamFrameOutput: NSObject, AVCaptureVideoDataOutputSampleB
 
     func waitForFirstFrame(timeoutNanoseconds: UInt64) async -> Bool {
         await withTaskGroup(of: Bool.self) { group in
-            group.addTask {
-                await self.waitForFirstFrame()
-                return true
-            }
-            group.addTask {
-                try? await Task.sleep(nanoseconds: timeoutNanoseconds)
-                return false
-            }
-            let receivedFrame = await group.next() ?? false
-            group.cancelAll()
-            resolve()
-            return receivedFrame
+            group.addTask { await self.waitForFirstFrame(); return true }
+            group.addTask { try? await Task.sleep(nanoseconds: timeoutNanoseconds); return false }
+            let ok = await group.next() ?? false; group.cancelAll(); resolve(); return ok
         }
     }
 
     private func waitForFirstFrame() async {
-        await withCheckedContinuation { continuation in
-            var resumeNow = false
-            lock.lock()
-            if isReady {
-                resumeNow = true
-            } else {
-                self.continuation = continuation
-            }
-            lock.unlock()
-
-            if resumeNow {
-                continuation.resume()
-            }
+        await withCheckedContinuation { cont in
+            lock.lock(); let ready = isReady; if !ready { continuation = cont }; lock.unlock()
+            if ready { cont.resume() }
         }
     }
 
     private func resolve() {
-        let continuation: CheckedContinuation<Void, Never>?
         lock.lock()
-        if isReady {
-            continuation = nil
-        } else {
-            isReady = true
-            continuation = self.continuation
-            self.continuation = nil
-        }
-        lock.unlock()
-        continuation?.resume()
+        let cont = isReady ? nil : continuation; isReady = true; continuation = nil
+        lock.unlock(); cont?.resume()
     }
 
-    func latestFrame() -> CGImage? {
-        lock.lock()
-        let image = latestImage
-        lock.unlock()
-        return image
-    }
+    func latestFrame() -> CGImage? { lock.lock(); defer { lock.unlock() }; return latestImage }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard sampleBuffer.isValid, let pixelBuffer = sampleBuffer.imageBuffer else { return }
-        let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-        let image = ciContext.createCGImage(ciImage, from: ciImage.extent)
-        lock.lock()
-        latestImage = image
-        lock.unlock()
-        resolve()
+        guard sampleBuffer.isValid, let pb = sampleBuffer.imageBuffer else { return }
+        let ci = CIImage(cvPixelBuffer: pb), img = ciContext.createCGImage(ci, from: ci.extent)
+        lock.lock(); latestImage = img; lock.unlock(); resolve()
     }
 }
 
-/// Shows the webcam as a picture-in-picture overlay during recording. The
-/// overlay is a normal (capturable) window so it appears in the recording, and
-/// is click-through so it never blocks interaction.
 @MainActor
 final class WebcamOverlayController {
-    /// Corner placement options (matching the settings order).
-    enum Position: Int {
-        case topLeft, topRight, bottomLeft, bottomRight, center
-    }
-
-    /// Size presets (matching the settings order).
+    enum Position: Int { case topLeft, topRight, bottomLeft, bottomRight, center }
     enum Size: Int {
         case small, medium, large, xLarge, fullScreen
-
-        /// Width of the overlay as a percentage of the recorded area.
-        var widthFraction: CGFloat? {
-            switch self {
-            case .small: return 0.15
-            case .medium: return 0.25
-            case .large: return 0.33
-            case .xLarge: return 0.50
-            case .fullScreen: return nil
-            }
-        }
+        var widthFraction: CGFloat? { [.small: 0.15, .medium: 0.25, .large: 0.33, .xLarge: 0.50][self] }
     }
-
-    /// Border shape options (matching the settings order).
     enum Shape: Int {
         case rectangle, roundedRectangle, roundedSquare, circle
-
         var isSquare: Bool { self == .roundedSquare || self == .circle }
     }
 
@@ -250,166 +138,73 @@ final class WebcamOverlayController {
     private var recordingCornerRadius: CGFloat = 0
     private let readinessQueue = DispatchQueue(label: "com.zoomitmac.webcam.readiness")
 
-    init(permissionService: PermissionService) {
-        self.permissionService = permissionService
-    }
+    init(permissionService: PermissionService) { self.permissionService = permissionService }
 
-    /// Starts the webcam overlay positioned within `area` (the recorded region,
-    /// or the full display) if it's enabled and the camera is authorized. Safe
-    /// to call when disabled (it does nothing).
     func start(settings: AppSettings, area: CGRect) async {
         guard settings.webcamEnabled else { return }
-
-        // Request camera access in-flow if it hasn't been decided yet, so
-        // enabling the webcam works the first time a recording starts without a
-        // separate trip to settings. If the user denies (or previously denied),
-        // the overlay is skipped silently.
         if permissionService.cameraStatus() == .notDetermined {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                permissionService.requestCameraAccess {
-                    continuation.resume()
-                }
-            }
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in permissionService.requestCameraAccess { c.resume() } }
         }
+        guard permissionService.cameraStatus() == .granted, let camera = VideoDevices.camera(forID: settings.webcamDeviceID) else { return }
 
-        guard permissionService.cameraStatus() == .granted,
-              let camera = VideoDevices.camera(forID: settings.webcamDeviceID) else { return }
-
-        let position = Position(rawValue: settings.webcamPosition) ?? .bottomRight
+        let pos = Position(rawValue: settings.webcamPosition) ?? .bottomRight
         let size = Size(rawValue: settings.webcamSize) ?? .medium
         let shape = Shape(rawValue: settings.webcamShape) ?? .rectangle
 
-        let session = AVCaptureSession()
-        session.sessionPreset = .high
+        let session = AVCaptureSession(); session.sessionPreset = .high
         guard let input = try? AVCaptureDeviceInput(device: camera), session.canAddInput(input) else { return }
         session.addInput(input)
 
-        let frameOutput = WebcamFrameOutput()
-        let readinessOutput = AVCaptureVideoDataOutput()
-        readinessOutput.alwaysDiscardsLateVideoFrames = true
-        readinessOutput.setSampleBufferDelegate(frameOutput, queue: readinessQueue)
-        let canWaitForFirstFrame = session.canAddOutput(readinessOutput)
-        if canWaitForFirstFrame {
-            session.addOutput(readinessOutput)
-        }
+        let output = WebcamFrameOutput(), videoOut = AVCaptureVideoDataOutput()
+        videoOut.alwaysDiscardsLateVideoFrames = true; videoOut.setSampleBufferDelegate(output, queue: readinessQueue)
+        let canWait = session.canAddOutput(videoOut); if canWait { session.addOutput(videoOut) }
 
-        let previewLayer = AVCaptureVideoPreviewLayer(session: session)
-        previewLayer.videoGravity = .resizeAspectFill
+        let preview = AVCaptureVideoPreviewLayer(session: session); preview.videoGravity = .resizeAspectFill
+        let dims = CMVideoFormatDescriptionGetDimensions(camera.activeFormat.formatDescription)
+        let aspect = (dims.width > 0 && dims.height > 0) ? CGFloat(dims.width) / CGFloat(dims.height) : 16.0 / 9.0
+        let frame = RecordingWebcamPictureInPicturePlanner.initialFrame(area: area, position: pos, size: size, shape: shape, cameraAspectRatio: aspect)
 
-        let frame = overlayFrame(
-            area: area,
-            position: position,
-            size: size,
-            shape: shape,
-            cameraAspectRatio: Self.aspectRatio(for: camera)
-        )
+        let w = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        w.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
+        w.backgroundColor = .clear; w.isOpaque = false; w.ignoresMouseEvents = false; w.hasShadow = false
+        w.sharingType = .readOnly; w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]; w.isReleasedWhenClosed = false
 
-        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        // Keep the webcam fixed above ZoomIt's viewport. The recorder excludes
-        // this window while overlay snapshots are active and composites the
-        // latest camera frame at this same fixed rect, avoiding a zoomed copy.
-        window.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
-        window.backgroundColor = .clear
-        window.isOpaque = false
-        // Allow click-and-drag repositioning of the picture-in-picture, like
-        // Windows ZoomIt. The recorder excludes this window from the screen
-        // capture and composites the camera at `recordingFrame`, which is kept
-        // in sync as the overlay is dragged.
-        window.ignoresMouseEvents = false
-        window.hasShadow = false
-        window.sharingType = .readOnly
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        window.isReleasedWhenClosed = false
+        let view = DraggableWebcamView(frame: CGRect(origin: .zero, size: frame.size))
+        view.dragArea = area; view.onMoved = { [weak self] in self?.recordingFrame = $0 }; view.wantsLayer = true
+        let cr = cornerRadius(for: shape, size: size, bounds: view.bounds)
+        preview.frame = view.bounds; preview.masksToBounds = true; preview.cornerRadius = cr
+        view.layer?.addSublayer(preview); w.contentView = view
+        w.orderFrontRegardless(); session.startRunning()
 
-        let contentView = DraggableWebcamView(frame: CGRect(origin: .zero, size: frame.size))
-        contentView.dragArea = area
-        contentView.onMoved = { [weak self] newFrame in
-            self?.recordingFrame = newFrame
-        }
-        contentView.wantsLayer = true
-        previewLayer.frame = contentView.bounds
-        applyShape(shape, to: previewLayer, size: size, bounds: contentView.bounds)
-        contentView.layer?.addSublayer(previewLayer)
-        window.contentView = contentView
-
-        window.orderFrontRegardless()
-        session.startRunning()
-
-        self.window = window
-        self.session = session
-        self.frameOutput = frameOutput
-        self.recordingFrame = frame
-        self.recordingCornerRadius = cornerRadius(for: shape, size: size, bounds: contentView.bounds)
-
-        if canWaitForFirstFrame {
-            let receivedFrame = await frameOutput.waitForFirstFrame(timeoutNanoseconds: 2_000_000_000)
-            if receivedFrame {
-                await settlePreview(window: window, contentView: contentView)
-            }
+        self.window = w; self.session = session; self.frameOutput = output; self.recordingFrame = frame; self.recordingCornerRadius = cr
+        if canWait, await output.waitForFirstFrame(timeoutNanoseconds: 2_000_000_000) {
+            view.displayIfNeeded(); w.displayIfNeeded(); await Task.yield(); view.displayIfNeeded(); w.displayIfNeeded()
+            try? await Task.sleep(nanoseconds: 250_000_000)
         }
     }
 
     func stop() {
-        session?.stopRunning()
-        session = nil
-        frameOutput = nil
-        recordingFrame = nil
-        recordingCornerRadius = 0
-        window?.orderOut(nil)
-        window = nil
+        session?.stopRunning(); session = nil; frameOutput = nil; recordingFrame = nil; recordingCornerRadius = 0
+        window?.orderOut(nil); window = nil
     }
 
-    var windowNumber: Int? {
-        window?.windowNumber
-    }
+    var windowNumber: Int? { window?.windowNumber }
 
     func recordingSnapshot() -> WebcamRecordingFrame? {
         guard let image = frameOutput?.latestFrame(), let recordingFrame else { return nil }
         return WebcamRecordingFrame(image: image, frame: recordingFrame, cornerRadius: recordingCornerRadius)
     }
 
-    /// Computes the overlay window's new bottom-left screen origin while
-    /// dragging, keeping the point the user grabbed under the cursor.
     static func draggedWindowOrigin(mouseOnScreen: CGPoint, grabOffset: CGSize) -> CGPoint {
         CGPoint(x: mouseOnScreen.x - grabOffset.width, y: mouseOnScreen.y - grabOffset.height)
     }
 
-    private func applyShape(_ shape: Shape, to layer: CALayer, size: Size, bounds: CGRect) {
-        layer.masksToBounds = true
-        layer.cornerRadius = cornerRadius(for: shape, size: size, bounds: bounds)
-    }
-
     private func cornerRadius(for shape: Shape, size: Size, bounds: CGRect) -> CGFloat {
         guard size != .fullScreen else { return 0 }
-        switch shape {
-        case .rectangle: return 0
-        case .roundedRectangle, .roundedSquare: return min(bounds.width, bounds.height) * 0.12
-        case .circle: return min(bounds.width, bounds.height) / 2
+        return switch shape {
+        case .rectangle: 0
+        case .roundedRectangle, .roundedSquare: min(bounds.width, bounds.height) * 0.12
+        case .circle: min(bounds.width, bounds.height) / 2
         }
-    }
-
-    private func settlePreview(window: NSWindow, contentView: NSView) async {
-        contentView.displayIfNeeded()
-        window.displayIfNeeded()
-        await Task.yield()
-        contentView.displayIfNeeded()
-        window.displayIfNeeded()
-        try? await Task.sleep(nanoseconds: 250_000_000)
-    }
-
-    private static func aspectRatio(for camera: AVCaptureDevice) -> CGFloat {
-        let dimensions = CMVideoFormatDescriptionGetDimensions(camera.activeFormat.formatDescription)
-        guard dimensions.width > 0, dimensions.height > 0 else { return 16.0 / 9.0 }
-        return CGFloat(dimensions.width) / CGFloat(dimensions.height)
-    }
-
-    private func overlayFrame(area: CGRect, position: Position, size: Size, shape: Shape, cameraAspectRatio: CGFloat) -> CGRect {
-        RecordingWebcamPictureInPicturePlanner.initialFrame(
-            area: area,
-            position: position,
-            size: size,
-            shape: shape,
-            cameraAspectRatio: cameraAspectRatio
-        )
     }
 }

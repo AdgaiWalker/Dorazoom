@@ -83,16 +83,15 @@ enum MultiDisplayTargetingPolicy {
         let above = pointer.y + margin
         let preferredY = below >= visibleFrame.minY + margin ? below : above
 
-        return CGPoint(
-            x: min(
-                max(preferredX, visibleFrame.minX + margin),
-                visibleFrame.maxX - contentSize.width - margin
-            ),
-            y: min(
-                max(preferredY, visibleFrame.minY + margin),
-                visibleFrame.maxY - contentSize.height - margin
-            )
-        )
+        let minX = visibleFrame.minX + margin
+        let maxX = visibleFrame.maxX - contentSize.width - margin
+        let clampedX = maxX >= minX ? min(max(preferredX, minX), maxX) : visibleFrame.minX
+
+        let minY = visibleFrame.minY + margin
+        let maxY = visibleFrame.maxY - contentSize.height - margin
+        let clampedY = maxY >= minY ? min(max(preferredY, minY), maxY) : visibleFrame.minY
+
+        return CGPoint(x: clampedX, y: clampedY)
     }
 
     static func controlPresentationPlan(

@@ -39,9 +39,14 @@ struct PreviousRegionSnipMemory: Equatable, Sendable {
         displayID: UInt32,
         displays: [PreviousRegionDisplay]
     ) {
-        guard selection.width > 0, selection.height > 0 else { return }
+        let standardized = selection.standardized
+        guard standardized.width > 0, standardized.height > 0,
+              let display = displays.first(where: { $0.id == displayID }) else { return }
+        let localBounds = CGRect(origin: .zero, size: display.frame.size)
+        let clipped = localBounds.contains(standardized) ? standardized : standardized.intersection(localBounds)
+        guard !clipped.isNull, clipped.width > 0, clipped.height > 0 else { return }
         record = Record(
-            selection: selection.standardized,
+            selection: clipped,
             displayID: displayID,
             topology: normalized(displays)
         )
@@ -59,16 +64,23 @@ struct PreviousRegionSnipMemory: Equatable, Sendable {
             return .selectNew(reason: .displayUnavailable)
         }
         let scale = display.scaleFactor
-        let selection = record.selection
+        let localBounds = CGRect(origin: .zero, size: display.frame.size)
+        let selection = localBounds.contains(record.selection) ? record.selection : record.selection.intersection(localBounds)
+        guard !selection.isNull, selection.width > 0, selection.height > 0 else {
+            self.record = nil
+            return .selectNew(reason: .topologyChanged)
+        }
+        let maxPx = CGRect(x: 0, y: 0, width: display.frame.width * scale, height: display.frame.height * scale)
+        let pixelRect = CGRect(
+            x: selection.minX * scale,
+            y: selection.minY * scale,
+            width: selection.width * scale,
+            height: selection.height * scale
+        ).integral.intersection(maxPx)
         return .reuse(PreviousRegionReusePlan(
             displayID: record.displayID,
             selectionInPoints: selection,
-            pixelRect: CGRect(
-                x: selection.minX * scale,
-                y: selection.minY * scale,
-                width: selection.width * scale,
-                height: selection.height * scale
-            ).integral
+            pixelRect: pixelRect
         ))
     }
 

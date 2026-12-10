@@ -3,43 +3,16 @@ import Foundation
 struct RecordingPreflightAudioSelection: Equatable, Sendable {
     var systemAudio: Bool
     var microphone: Bool
-
-    init(settings: AppSettings) {
-        systemAudio = settings.recordSystemAudio
-        microphone = settings.recordMicrophone
-    }
-
-    func apply(to settings: inout AppSettings) {
-        settings.recordSystemAudio = systemAudio
-        settings.recordMicrophone = microphone
-    }
+    init(settings: AppSettings) { systemAudio = settings.recordSystemAudio; microphone = settings.recordMicrophone }
+    func apply(to settings: inout AppSettings) { settings.recordSystemAudio = systemAudio; settings.recordMicrophone = microphone }
 }
 
-enum RecordingPreflightPermission: Equatable, Sendable {
-    case notRequested
-    case allowed
-    case denied
-}
-
-enum RecordingPreflightAvailability: Equatable, Sendable {
-    case available
-    case unavailable
-}
-
-enum RecordingPreflightLevel: Equatable, Sendable {
-    case audible(Float)
-    case silent
-    case unknown
-    case notApplicable
-}
-
+enum RecordingPreflightPermission: Equatable, Sendable { case notRequested, allowed, denied }
+enum RecordingPreflightAvailability: Equatable, Sendable { case available, unavailable }
+enum RecordingPreflightLevel: Equatable, Sendable { case audible(Float), silent, unknown, notApplicable }
 enum RecordingPreflightSource: Equatable, Sendable {
     case disabled
-    case enabled(
-        permission: RecordingPreflightPermission,
-        availability: RecordingPreflightAvailability,
-        level: RecordingPreflightLevel
-    )
+    case enabled(permission: RecordingPreflightPermission, availability: RecordingPreflightAvailability, level: RecordingPreflightLevel)
 }
 
 struct RecordingPreflightInput: Equatable, Sendable {
@@ -52,45 +25,16 @@ struct RecordingPreflightInput: Equatable, Sendable {
     var camera: RecordingPreflightSource
 }
 
-enum RecordingPreflightDecision: Equatable, Sendable {
-    case ready
-    case requiresConfirmation
-    case blocked
-}
-
+enum RecordingPreflightDecision: Equatable, Sendable { case ready, requiresConfirmation, blocked }
 enum RecordingPreflightIssue: Equatable, Sendable {
-    case targetUnavailable
-    case insufficientDisk(requiredBytes: Int64, availableBytes: Int64)
-    case systemAudioPermissionRequired
-    case systemAudioUnavailable
-    case systemAudioSilent
-    case microphonePermissionRequired
-    case microphoneUnavailable
-    case microphoneSilent
-    case cameraPermissionRequired
-    case cameraUnavailable
+    case targetUnavailable, insufficientDisk(requiredBytes: Int64, availableBytes: Int64)
+    case systemAudioPermissionRequired, systemAudioUnavailable, systemAudioSilent
+    case microphonePermissionRequired, microphoneUnavailable, microphoneSilent
+    case cameraPermissionRequired, cameraUnavailable
 }
-
-enum RecordingPreflightRowKind: Equatable, Sendable {
-    case target
-    case disk
-    case systemAudio
-    case microphone
-    case camera
-}
-
-enum RecordingPreflightRowStatus: Equatable, Sendable {
-    case ready
-    case disabled
-    case warning
-    case blocked
-}
-
-struct RecordingPreflightRow: Equatable, Sendable {
-    var kind: RecordingPreflightRowKind
-    var status: RecordingPreflightRowStatus
-    var detail: String
-}
+enum RecordingPreflightRowKind: Equatable, Sendable { case target, disk, systemAudio, microphone, camera }
+enum RecordingPreflightRowStatus: Equatable, Sendable { case ready, disabled, warning, blocked }
+struct RecordingPreflightRow: Equatable, Sendable { var kind: RecordingPreflightRowKind; var status: RecordingPreflightRowStatus; var detail: String }
 
 struct RecordingPreflightPlan: Equatable, Sendable {
     var decision: RecordingPreflightDecision
@@ -98,192 +42,62 @@ struct RecordingPreflightPlan: Equatable, Sendable {
     var rows: [RecordingPreflightRow]
     var requestsOptionalPermission: Bool
     var platformBoundary: AutomationPlatformBoundary
-
-    func row(for kind: RecordingPreflightRowKind) -> RecordingPreflightRow? {
-        rows.first(where: { $0.kind == kind })
-    }
+    func row(for kind: RecordingPreflightRowKind) -> RecordingPreflightRow? { rows.first { $0.kind == kind } }
 }
 
 enum RecordingPreflightPlanner {
     static func plan(_ input: RecordingPreflightInput) -> RecordingPreflightPlan {
-        var issues: [RecordingPreflightIssue] = []
-        var rows: [RecordingPreflightRow] = []
+        var issues: [RecordingPreflightIssue] = [], rows: [RecordingPreflightRow] = []
 
         if input.targetAvailable {
             rows.append(.init(kind: .target, status: .ready, detail: input.targetName))
         } else {
             issues.append(.targetUnavailable)
-            rows.append(.init(
-                kind: .target,
-                status: .blocked,
-                detail: AppLocalization.string(
-                    "recording.preflight.detail.target_unavailable",
-                    defaultValue: "The recording target is no longer available"
-                )
-            ))
+            rows.append(.init(kind: .target, status: .blocked, detail: AppLocalization.string("recording.preflight.detail.target_unavailable", defaultValue: "The recording target is no longer available")))
         }
 
         if input.availableDiskBytes >= input.requiredDiskBytes {
-            rows.append(.init(
-                kind: .disk,
-                status: .ready,
-                detail: AppLocalization.string(
-                    "recording.preflight.detail.disk_ready",
-                    defaultValue: "Enough space is available"
-                )
-            ))
+            rows.append(.init(kind: .disk, status: .ready, detail: AppLocalization.string("recording.preflight.detail.disk_ready", defaultValue: "Enough space is available")))
         } else {
-            issues.append(.insufficientDisk(
-                requiredBytes: input.requiredDiskBytes,
-                availableBytes: input.availableDiskBytes
-            ))
-            rows.append(.init(
-                kind: .disk,
-                status: .blocked,
-                detail: AppLocalization.string(
-                    "recording.preflight.detail.disk_insufficient",
-                    defaultValue: "Not enough space is available"
-                )
-            ))
+            issues.append(.insufficientDisk(requiredBytes: input.requiredDiskBytes, availableBytes: input.availableDiskBytes))
+            rows.append(.init(kind: .disk, status: .blocked, detail: AppLocalization.string("recording.preflight.detail.disk_insufficient", defaultValue: "Not enough space is available")))
         }
 
-        rows.append(sourceRow(
-            kind: .systemAudio,
-            source: input.systemAudio,
-            issues: &issues
-        ))
-        rows.append(sourceRow(
-            kind: .microphone,
-            source: input.microphone,
-            issues: &issues
-        ))
-        rows.append(sourceRow(
-            kind: .camera,
-            source: input.camera,
-            issues: &issues
-        ))
+        rows.append(sourceRow(kind: .systemAudio, source: input.systemAudio, issues: &issues))
+        rows.append(sourceRow(kind: .microphone, source: input.microphone, issues: &issues))
+        rows.append(sourceRow(kind: .camera, source: input.camera, issues: &issues))
 
-        let hasBlocker = rows.contains(where: { $0.status == .blocked })
-        let hasWarning = rows.contains(where: { $0.status == .warning })
-        let decision: RecordingPreflightDecision = hasBlocker
-            ? .blocked
-            : (hasWarning ? .requiresConfirmation : .ready)
-        let requestsOptionalPermission = issues.contains(.microphonePermissionRequired)
-            || issues.contains(.cameraPermissionRequired)
-
+        let decision: RecordingPreflightDecision = rows.contains { $0.status == .blocked }
+            ? .blocked : (rows.contains { $0.status == .warning } ? .requiresConfirmation : .ready)
         return RecordingPreflightPlan(
-            decision: decision,
-            issues: issues,
-            rows: rows,
-            requestsOptionalPermission: requestsOptionalPermission,
+            decision: decision, issues: issues, rows: rows,
+            requestsOptionalPermission: issues.contains(.microphonePermissionRequired) || issues.contains(.cameraPermissionRequired),
             platformBoundary: .simulatedOnly
         )
     }
 
-    private static func sourceRow(
-        kind: RecordingPreflightRowKind,
-        source: RecordingPreflightSource,
-        issues: inout [RecordingPreflightIssue]
-    ) -> RecordingPreflightRow {
+    private static func sourceRow(kind: RecordingPreflightRowKind, source: RecordingPreflightSource, issues: inout [RecordingPreflightIssue]) -> RecordingPreflightRow {
         guard case let .enabled(permission, availability, level) = source else {
-            return .init(
-                kind: kind,
-                status: .disabled,
-                detail: AppLocalization.string(
-                    "recording.preflight.detail.disabled",
-                    defaultValue: "Not enabled"
-                )
-            )
+            return .init(kind: kind, status: .disabled, detail: AppLocalization.string("recording.preflight.detail.disabled", defaultValue: "Not enabled"))
         }
         guard permission == .allowed else {
-            issues.append(permissionIssue(for: kind))
-            return .init(
-                kind: kind,
-                status: .blocked,
-                detail: AppLocalization.string(
-                    "recording.preflight.detail.permission_required",
-                    defaultValue: "Permission is required"
-                )
-            )
+            issues.append(kind == .systemAudio ? .systemAudioPermissionRequired : (kind == .microphone ? .microphonePermissionRequired : (kind == .camera ? .cameraPermissionRequired : .targetUnavailable)))
+            return .init(kind: kind, status: .blocked, detail: AppLocalization.string("recording.preflight.detail.permission_required", defaultValue: "Permission is required"))
         }
         guard availability == .available else {
-            issues.append(unavailableIssue(for: kind))
-            return .init(
-                kind: kind,
-                status: .blocked,
-                detail: AppLocalization.string(
-                    "recording.preflight.detail.input_unavailable",
-                    defaultValue: "The input is unavailable"
-                )
-            )
+            issues.append(kind == .systemAudio ? .systemAudioUnavailable : (kind == .microphone ? .microphoneUnavailable : (kind == .camera ? .cameraUnavailable : .targetUnavailable)))
+            return .init(kind: kind, status: .blocked, detail: AppLocalization.string("recording.preflight.detail.input_unavailable", defaultValue: "The input is unavailable"))
         }
         switch level {
         case .silent:
-            if let issue = silentIssue(for: kind) {
-                issues.append(issue)
-            }
-            return .init(
-                kind: kind,
-                status: .warning,
-                detail: AppLocalization.string(
-                    "recording.preflight.detail.silent",
-                    defaultValue: "No sound detected"
-                )
-            )
+            if kind == .systemAudio { issues.append(.systemAudioSilent) } else if kind == .microphone { issues.append(.microphoneSilent) }
+            return .init(kind: kind, status: .warning, detail: AppLocalization.string("recording.preflight.detail.silent", defaultValue: "No sound detected"))
         case .unknown:
-            return .init(
-                kind: kind,
-                status: .warning,
-                detail: AppLocalization.string(
-                    "recording.preflight.detail.level_unknown",
-                    defaultValue: "The current level could not be confirmed"
-                )
-            )
+            return .init(kind: kind, status: .warning, detail: AppLocalization.string("recording.preflight.detail.level_unknown", defaultValue: "The current level could not be confirmed"))
         case .audible(let level):
-            return .init(
-                kind: kind,
-                status: .ready,
-                detail: AppLocalization.format(
-                    "recording.preflight.detail.level_percent",
-                    defaultValue: "Level %d%%",
-                    Int(level * 100)
-                )
-            )
+            return .init(kind: kind, status: .ready, detail: AppLocalization.format("recording.preflight.detail.level_percent", defaultValue: "Level %d%%", Int(level * 100)))
         case .notApplicable:
-            return .init(
-                kind: kind,
-                status: .ready,
-                detail: AppLocalization.string(
-                    "recording.preflight.detail.ready",
-                    defaultValue: "Ready"
-                )
-            )
-        }
-    }
-
-    private static func permissionIssue(for kind: RecordingPreflightRowKind) -> RecordingPreflightIssue {
-        switch kind {
-        case .systemAudio: .systemAudioPermissionRequired
-        case .microphone: .microphonePermissionRequired
-        case .camera: .cameraPermissionRequired
-        case .target, .disk: .targetUnavailable
-        }
-    }
-
-    private static func unavailableIssue(for kind: RecordingPreflightRowKind) -> RecordingPreflightIssue {
-        switch kind {
-        case .systemAudio: .systemAudioUnavailable
-        case .microphone: .microphoneUnavailable
-        case .camera: .cameraUnavailable
-        case .target, .disk: .targetUnavailable
-        }
-    }
-
-    private static func silentIssue(for kind: RecordingPreflightRowKind) -> RecordingPreflightIssue? {
-        switch kind {
-        case .systemAudio: .systemAudioSilent
-        case .microphone: .microphoneSilent
-        case .camera, .target, .disk: nil
+            return .init(kind: kind, status: .ready, detail: AppLocalization.string("recording.preflight.detail.ready", defaultValue: "Ready"))
         }
     }
 }

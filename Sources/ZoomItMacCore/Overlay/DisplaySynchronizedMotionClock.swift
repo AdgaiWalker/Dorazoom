@@ -26,9 +26,7 @@ final class DisplaySynchronizedZoomDriver {
     }
 
     func start(completion: (() -> Void)? = nil) {
-        if isRunning {
-            clock.stop()
-        }
+        stop()
         guard viewportController.isAnimatingZoom else {
             completion?()
             return

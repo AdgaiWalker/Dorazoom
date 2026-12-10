@@ -27,26 +27,71 @@ enum PrivacyAnnotationCompositor {
         ) else { return nil }
 
         context.draw(source, in: bounds)
-        let maximumBlurRadius = privacyOperations
-            .filter { $0.kind == .blurFreehand }
-            .map { max(4, transformedWidth($0.style.rootWidth, by: contentToImageTransform) * 0.9) }
-            .max()
-        let blurred = maximumBlurRadius.flatMap { blurredImage(source, radius: $0) }
+        // Apply blurs first and opaque redactions on top so a subsequent blur
+        // stroke can NEVER un-redact or bleed adjacent pixels into a redacted area.
+        let blurOps = privacyOperations.filter { $0.kind == .blurFreehand }
+        let redactOps = privacyOperations.filter { $0.kind == .redactionFill }
 
-        for operation in privacyOperations {
-            switch operation.kind {
-            case .blurFreehand:
-                guard let blurred else { continue }
-                clipBrush(operation, in: context, imageHeight: CGFloat(height), transform: contentToImageTransform)
-                context.draw(blurred, in: bounds)
-                context.restoreGState()
-            case .redactionFill:
-                fillRedaction(operation, in: context, imageHeight: CGFloat(height), transform: contentToImageTransform)
-            default:
-                break
-            }
+        for operation in blurOps {
+            applyBlur(operation, in: context, source: source, bounds: bounds, transform: contentToImageTransform)
+        }
+        for operation in redactOps {
+            fillRedaction(operation, in: context, imageHeight: CGFloat(height), transform: contentToImageTransform)
         }
         return context.makeImage()
+    }
+
+    private static func applyBlur(
+        _ operation: AnnotationRenderOperation,
+        in context: CGContext,
+        source: CGImage,
+        bounds: CGRect,
+        transform: CGAffineTransform
+    ) {
+        let pts = operation.points.map { drawingPoint($0, imageHeight: bounds.height, transform: transform) }
+        guard let first = pts.first else { return }
+
+        let lineWidth = transformedWidth(operation.style.rootWidth, by: transform)
+        let radius = max(4, lineWidth * 0.9)
+
+        // Compute tight ROI around this stroke (+ blur halo) so 4K/5K images
+        // only run CIGaussianBlur on the touched pixels instead of the full frame.
+        var minX = first.x, maxX = first.x, minY = first.y, maxY = first.y
+        for p in pts.dropFirst() {
+            minX = min(minX, p.x); maxX = max(maxX, p.x)
+            minY = min(minY, p.y); maxY = max(maxY, p.y)
+        }
+        let pad = ceil(lineWidth * 0.5 + radius * 3)
+        let roi = CGRect(x: minX - pad, y: minY - pad, width: (maxX - minX) + pad * 2, height: (maxY - minY) + pad * 2)
+            .integral
+            .intersection(bounds)
+        guard !roi.isNull, roi.width >= 1, roi.height >= 1 else { return }
+
+        // CGImage.cropping uses top-left origin; convert from CGContext bottom-left ROI.
+        let cropRect = CGRect(x: roi.minX, y: bounds.height - roi.maxY, width: roi.width, height: roi.height)
+        guard let cropped = source.cropping(to: cropRect),
+              let blurred = blurredImage(cropped, radius: radius) else { return }
+
+        context.saveGState()
+        defer { context.restoreGState() }
+        if pts.count == 1 {
+            let r = lineWidth * 0.5
+            context.addEllipse(in: CGRect(x: first.x - r, y: first.y - r, width: lineWidth, height: lineWidth))
+            context.clip()
+        } else {
+            let path = CGMutablePath()
+            path.move(to: first)
+            for point in pts.dropFirst() {
+                path.addLine(to: point)
+            }
+            context.addPath(path)
+            context.setLineWidth(lineWidth)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            context.replacePathWithStrokedPath()
+            context.clip()
+        }
+        context.draw(blurred, in: roi)
     }
 
     private static func blurredImage(_ source: CGImage, radius: CGFloat) -> CGImage? {
@@ -56,27 +101,6 @@ enum PrivacyAnnotationCompositor {
         filter.setValue(radius, forKey: kCIInputRadiusKey)
         guard let output = filter.outputImage?.cropped(to: input.extent) else { return nil }
         return imageContext.createCGImage(output, from: input.extent)
-    }
-
-    private static func clipBrush(
-        _ operation: AnnotationRenderOperation,
-        in context: CGContext,
-        imageHeight: CGFloat,
-        transform: CGAffineTransform
-    ) {
-        guard let first = operation.points.first else { return }
-        context.saveGState()
-        let path = CGMutablePath()
-        path.move(to: drawingPoint(first, imageHeight: imageHeight, transform: transform))
-        for point in operation.points.dropFirst() {
-            path.addLine(to: drawingPoint(point, imageHeight: imageHeight, transform: transform))
-        }
-        context.addPath(path)
-        context.setLineWidth(transformedWidth(operation.style.rootWidth, by: transform))
-        context.setLineCap(.round)
-        context.setLineJoin(.round)
-        context.replacePathWithStrokedPath()
-        context.clip()
     }
 
     private static func fillRedaction(

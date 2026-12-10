@@ -2,79 +2,31 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Types a script into whatever app is frontmost. This is a direct-input
-/// feature: `installBlockingUserKeyTap` creates a session event tap, and
-/// `type`/`postKey`/`paste` post synthetic keyboard events. Neither path has an
-/// entitlement in the App Store target, and in the sandbox both fail silently
-/// rather than reporting an authorization problem, so the whole controller is
-/// compiled out of store builds. See `DemoTypeBuildAvailability`.
+/// Types a script into the frontmost app (excluded from App Store builds).
 @MainActor
 final class DemoTypeController {
     private enum DemoTypeError: Error, LocalizedError {
-        case noFileSpecified
-        case fileTooLarge
-        case unrecognizedContent
-        case loadingFailed
-
+        case noFileSpecified, fileTooLarge, unrecognizedContent, loadingFailed
         var errorDescription: String? {
             switch self {
-            case .noFileSpecified:
-                return AppLocalization.string(
-                    "demo_type.error.no_file_specified",
-                    defaultValue: "No DemoType file specified"
-                )
-            case .fileTooLarge:
-                return AppLocalization.string(
-                    "demo_type.error.unsupported_file_size",
-                    defaultValue: "Unsupported DemoType file size"
-                )
-            case .unrecognizedContent:
-                return AppLocalization.string(
-                    "demo_type.error.unrecognized_content",
-                    defaultValue: "Unrecognized DemoType file content"
-                )
-            case .loadingFailed:
-                return AppLocalization.string(
-                    "demo_type.error.loading_failed",
-                    defaultValue: "Error loading DemoType file"
-                )
+            case .noFileSpecified: AppLocalization.string("demo_type.error.no_file_specified", defaultValue: "No DemoType file specified")
+            case .fileTooLarge: AppLocalization.string("demo_type.error.unsupported_file_size", defaultValue: "Unsupported DemoType file size")
+            case .unrecognizedContent: AppLocalization.string("demo_type.error.unrecognized_content", defaultValue: "Unrecognized DemoType file content")
+            case .loadingFailed: AppLocalization.string("demo_type.error.loading_failed", defaultValue: "Error loading DemoType file")
             }
         }
     }
 
-    private enum Token: Equatable {
-        case text(String)
-        case key(CGKeyCode)
-        case pause(Int)
-        case end
-        case paste(String)
-    }
+    private enum Token: Equatable { case text(String), key(CGKeyCode), pause(Int), end, paste(String) }
+    enum TestToken: Equatable { case text(String), key(String), pause(Int), end, paste(String) }
+    struct UserDrivenStepResult: Equatable { var token: TestToken?; var ended: Bool; var nextOffset: Int }
 
-    enum TestToken: Equatable {
-        case text(String)
-        case key(String)
-        case pause(Int)
-        case end
-        case paste(String)
-    }
-
-    struct UserDrivenStepResult: Equatable {
-        var token: TestToken?
-        var ended: Bool
-        var nextOffset: Int
-    }
-
-    private static let maxInputSize = 1_048_576
-    private static let minTypingDelayMs = 10
-    private static let maxTypingDelayMs = 100
-    private static let typingVariance = 1.0
+    private static let maxInputSize = 1_048_576, minDelayMs = 10, maxDelayMs = 100
     private static let injectedEventMarker: Int64 = 0x5A495444
-    private static let endControl = "[end]"
-    private static let startControl = "[start]"
+    private static let endControl = "[end]", startControl = "[start]"
 
     private let settingsStore: SettingsStore
-    private var text = ""
-    private var sourceKey = ""
+    private var text = "", sourceKey = ""
     private var sourceModifiedDate: Date?
     private var segmentStarts: [String.Index] = []
     private var index: String.Index?
@@ -85,524 +37,284 @@ final class DemoTypeController {
     private var userEventSource: CFRunLoopSource?
     private var userKeyTimeoutTask: Task<Void, Never>?
 
-    init(settingsStore: SettingsStore) {
-        self.settingsStore = settingsStore
-    }
+    init(settingsStore: SettingsStore) { self.settingsStore = settingsStore }
 
     func startOrStop() {
-        if let task, !task.isCancelled {
-            cancelActiveTask()
-            return
-        }
-
+        if let task, !task.isCancelled { cancelActiveTask(); return }
         do {
-            let settings = settingsStore.load()
-            try loadTextIfNeeded(settings: settings)
-            let savedIndex = index ?? text.startIndex
-            let start = savedIndex >= text.endIndex ? text.startIndex : savedIndex
-            task = Task { [weak self] in
-                await self?.run(from: start, settings: settings)
-            }
-        } catch {
-            present(error)
-        }
+            let s = settingsStore.load()
+            try loadTextIfNeeded(settings: s)
+            let saved = index ?? text.startIndex
+            let start = saved >= text.endIndex ? text.startIndex : saved
+            task = Task { [weak self] in await self?.run(from: start, settings: s) }
+        } catch { NSAlert(error: error).runModal() }
     }
 
     func reset() {
-        if let task, !task.isCancelled {
-            cancelActiveTask()
-            return
-        }
-        guard let current = index else {
-            index = text.startIndex
-            return
-        }
-        if !segmentStarts.isEmpty, current <= segmentStarts.last! {
-            segmentStarts.removeLast()
-        }
+        if let task, !task.isCancelled { cancelActiveTask(); return }
+        guard let current = index else { index = text.startIndex; return }
+        if let last = segmentStarts.last, current <= last { segmentStarts.removeLast() }
         index = segmentStarts.last ?? text.startIndex
     }
 
     private func run(from start: String.Index, settings: AppSettings) async {
-        var cursor = start
-        var stoppedAtEndControl = false
-        let userDriven = settings.demoTypeUserDriven
-
+        var cursor = start, stoppedAtEnd = false
         await waitForHotKeyRelease()
-
         while cursor < text.endIndex, !Task.isCancelled {
-            if userDriven {
-                guard await waitForUserKey() else { break }
-                let result = await emitNextToken(startingAt: cursor, userDriven: true)
-                cursor = result.nextIndex
-                if result.ended {
-                    stoppedAtEndControl = true
-                    break
-                }
-            } else {
-                let result = await emitNextToken(startingAt: cursor, userDriven: false)
-                cursor = result.nextIndex
-                if result.ended {
-                    stoppedAtEndControl = true
-                    break
-                }
-                try? await Task.sleep(nanoseconds: randomTypingDelayNanoseconds(for: settings.demoTypeSpeed))
+            if settings.demoTypeUserDriven, !(await waitForUserKey()) { break }
+            let res = await emitNextToken(startingAt: cursor, userDriven: settings.demoTypeUserDriven)
+            cursor = res.nextIndex
+            if res.ended { stoppedAtEnd = true; break }
+            if !settings.demoTypeUserDriven {
+                let r = Self.typingDelayRangeForTesting(slider: settings.demoTypeSpeed)
+                try? await Task.sleep(nanoseconds: UInt64(Int.random(in: r)) * 1_000_000)
             }
         }
-
-        if cursor >= text.endIndex && !stoppedAtEndControl {
-            cursor = text.startIndex
-        }
-        index = cursor
+        index = (cursor >= text.endIndex && !stoppedAtEnd) ? text.startIndex : cursor
         task = nil
     }
 
     private func emitNextToken(startingAt cursor: String.Index, userDriven: Bool) async -> (nextIndex: String.Index, ended: Bool) {
-        guard let token = nextToken(startingAt: cursor) else {
-            return (text.index(after: cursor), false)
+        guard let tok = nextToken(startingAt: cursor) else { return (text.index(after: cursor), false) }
+        switch tok.value {
+        case .text(let s): type(s)
+        case .key(let kc): postKey(kc)
+        case .pause(let sec): if !userDriven, sec > 0 { try? await Task.sleep(nanoseconds: UInt64(min(sec, 3600)) * 1_000_000_000) }
+        case .paste(let s): paste(s)
+        case .end: segmentStarts.append(tok.nextIndex); return (tok.nextIndex, true)
         }
-
-        switch token.value {
-        case .text(let string):
-            type(string)
-        case .key(let keyCode):
-            postKey(keyCode)
-        case .pause(let seconds):
-            if !userDriven, seconds > 0 {
-                try? await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000)
-            }
-        case .paste(let string):
-            paste(string)
-        case .end:
-            segmentStarts.append(token.nextIndex)
-            return (token.nextIndex, true)
-        }
-        return (token.nextIndex, false)
+        return (tok.nextIndex, false)
     }
 
     private func nextToken(startingAt cursor: String.Index) -> (value: Token, nextIndex: String.Index)? {
         guard cursor < text.endIndex else { return nil }
-        if text[cursor] == "[" {
-            if let token = controlToken(startingAt: cursor) {
-                return token
-            }
-        }
-        let next = text.index(after: cursor)
-        return (.text(String(text[cursor])), next)
+        if text[cursor] == "[", let tok = controlToken(startingAt: cursor) { return tok }
+        return (.text(String(text[cursor])), text.index(after: cursor))
     }
 
     private func controlToken(startingAt cursor: String.Index) -> (value: Token, nextIndex: String.Index)? {
-        guard let close = text[cursor...].firstIndex(of: "]") else { return nil }
-        let afterClose = text.index(after: close)
-        let control = String(text[cursor..<afterClose]).lowercased()
-
-        switch control {
-        case "[end]": return (.end, afterClose)
-        case "[enter]": return (.key(CGKeyCode(kVK_Return)), afterClose)
-        case "[up]": return (.key(CGKeyCode(kVK_UpArrow)), afterClose)
-        case "[down]": return (.key(CGKeyCode(kVK_DownArrow)), afterClose)
-        case "[left]": return (.key(CGKeyCode(kVK_LeftArrow)), afterClose)
-        case "[right]": return (.key(CGKeyCode(kVK_RightArrow)), afterClose)
+        let limit = text.index(cursor, offsetBy: 32, limitedBy: text.endIndex) ?? text.endIndex
+        guard let close = text[cursor..<limit].firstIndex(of: "]") else { return nil }
+        let after = text.index(after: close)
+        let ctrl = String(text[cursor..<after]).lowercased()
+        switch ctrl {
+        case "[end]": return (.end, after)
+        case "[enter]": return (.key(CGKeyCode(kVK_Return)), after)
+        case "[up]": return (.key(CGKeyCode(kVK_UpArrow)), after)
+        case "[down]": return (.key(CGKeyCode(kVK_DownArrow)), after)
+        case "[left]": return (.key(CGKeyCode(kVK_LeftArrow)), after)
+        case "[right]": return (.key(CGKeyCode(kVK_RightArrow)), after)
         case "[paste]":
-            guard let endRange = text.range(of: "[/paste]", range: afterClose..<text.endIndex) else { return nil }
-            return (.paste(String(text[afterClose..<endRange.lowerBound])), endRange.upperBound)
+            guard let end = text.range(of: "[/paste]", options: .caseInsensitive, range: after..<text.endIndex) else { return nil }
+            return (.paste(String(text[after..<end.lowerBound])), end.upperBound)
         default:
-            if control.hasPrefix("[pause:"), control.hasSuffix("]") {
-                let value = control.dropFirst(7).dropLast()
-                if let seconds = Int(value) {
-                    return (.pause(seconds), afterClose)
-                }
+            if ctrl.hasPrefix("[pause:"), ctrl.hasSuffix("]"), let sec = Int(ctrl.dropFirst(7).dropLast()), sec >= 0 {
+                return (.pause(min(sec, 3600)), after)
             }
             return nil
         }
     }
 
     private func loadTextIfNeeded(settings: AppSettings) throws {
-        if let clipboardText = readClipboardDemoText() {
-            sourceKey = "clipboard"
-            sourceModifiedDate = nil
-            text = Self.clean(clipboardText)
-            index = text.startIndex
-            segmentStarts = []
+        if let clip = NSPasteboard.general.string(forType: .string), clip.hasPrefix(Self.startControl) {
+            sourceKey = "clipboard"; sourceModifiedDate = nil
+            text = Self.clean(String(clip.dropFirst(Self.startControl.count)))
+            index = text.startIndex; segmentStarts = []
             guard !text.isEmpty else { throw DemoTypeError.unrecognizedContent }
             return
         }
-
         guard !settings.demoTypeFile.isEmpty else { throw DemoTypeError.noFileSpecified }
         let url = URL(fileURLWithPath: settings.demoTypeFile)
-        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
-        let modified = attributes?[.modificationDate] as? Date
-        if sourceKey == url.path, sourceModifiedDate == modified, !text.isEmpty {
-            return
-        }
-
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch {
-            throw DemoTypeError.loadingFailed
-        }
+        let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        if sourceKey == url.path, sourceModifiedDate == modified, !text.isEmpty { return }
+        guard let data = try? Data(contentsOf: url) else { throw DemoTypeError.loadingFailed }
         guard !data.isEmpty, data.count <= Self.maxInputSize else { throw DemoTypeError.fileTooLarge }
         guard let loaded = Self.decode(data) else { throw DemoTypeError.unrecognizedContent }
-        let cleaned = Self.clean(loaded)
-        guard !cleaned.isEmpty else { throw DemoTypeError.unrecognizedContent }
-        sourceKey = url.path
-        sourceModifiedDate = modified
-        text = cleaned
-        index = text.startIndex
-        segmentStarts = []
+        let cleaned = Self.clean(loaded); guard !cleaned.isEmpty else { throw DemoTypeError.unrecognizedContent }
+        sourceKey = url.path; sourceModifiedDate = modified; text = cleaned; index = text.startIndex; segmentStarts = []
     }
 
-    private func readClipboardDemoText() -> String? {
-        guard let clipboard = NSPasteboard.general.string(forType: .string), clipboard.hasPrefix(Self.startControl) else {
-            return nil
+    // MARK: - Testing hooks
+
+    static func decodeForTesting(_ data: Data) -> String? { decode(data) }
+    static func cleanForTesting(_ input: String) -> String { clean(input) }
+
+    static func typingDelayRangeForTesting(slider: Int) -> ClosedRange<Int> {
+        let speed = (minDelayMs + maxDelayMs) - min(max(slider, minDelayMs), maxDelayMs)
+        return max(speed - speed, 1)...max(speed + speed, 1)
+    }
+
+    private static func makeTestController(_ input: String) -> DemoTypeController {
+        let c = DemoTypeController(settingsStore: UserDefaultsSettingsStore(defaults: UserDefaults(suiteName: "ZoomItMac.DemoTypeController.Test") ?? .standard))
+        c.text = clean(input); return c
+    }
+
+    private static func toTestToken(_ tok: Token) -> TestToken {
+        switch tok {
+        case .text(let s): .text(s)
+        case .key(let kc): .key(keyNameForTesting(kc))
+        case .pause(let s): .pause(s)
+        case .end: .end
+        case .paste(let s): .paste(s)
         }
-        let start = clipboard.index(clipboard.startIndex, offsetBy: Self.startControl.count)
-        return String(clipboard[start...])
     }
 
-    static func decodeForTesting(_ data: Data) -> String? {
-        decode(data)
-    }
-
-    static func cleanForTesting(_ input: String) -> String {
-        clean(input)
+    private static func keyNameForTesting(_ kc: CGKeyCode) -> String {
+        switch Int(kc) {
+        case kVK_Return: "enter"
+        case kVK_UpArrow: "up"
+        case kVK_DownArrow: "down"
+        case kVK_LeftArrow: "left"
+        case kVK_RightArrow: "right"
+        default: "\(kc)"
+        }
     }
 
     static func tokensForTesting(_ input: String) -> [TestToken] {
-        let controller = DemoTypeController(settingsStore: UserDefaultsSettingsStore(defaults: UserDefaults(suiteName: "ZoomItMac.DemoTypeController.Test") ?? .standard))
-        controller.text = clean(input)
-        var cursor = controller.text.startIndex
-        var tokens: [TestToken] = []
-        while cursor < controller.text.endIndex, let token = controller.nextToken(startingAt: cursor) {
-            switch token.value {
-            case .text(let string): tokens.append(.text(string))
-            case .key(let keyCode): tokens.append(.key(keyNameForTesting(keyCode)))
-            case .pause(let seconds): tokens.append(.pause(seconds))
-            case .end: tokens.append(.end)
-            case .paste(let string): tokens.append(.paste(string))
-            }
-            cursor = token.nextIndex
-        }
-        return tokens
+        let c = makeTestController(input); var cur = c.text.startIndex, out: [TestToken] = []
+        while cur < c.text.endIndex, let tok = c.nextToken(startingAt: cur) { out.append(toTestToken(tok.value)); cur = tok.nextIndex }
+        return out
     }
 
     static func userDrivenStepForTesting(_ input: String, offset: Int) -> UserDrivenStepResult {
-        let controller = DemoTypeController(settingsStore: UserDefaultsSettingsStore(defaults: UserDefaults(suiteName: "ZoomItMac.DemoTypeController.Test") ?? .standard))
-        controller.text = clean(input)
-        let boundedOffset = min(max(offset, 0), controller.text.count)
-        let cursor = controller.text.index(controller.text.startIndex, offsetBy: boundedOffset)
-        guard let token = controller.nextToken(startingAt: cursor) else {
-            return UserDrivenStepResult(token: nil, ended: false, nextOffset: boundedOffset)
-        }
-        let testToken: TestToken
-        let ended: Bool
-        switch token.value {
-        case .text(let string):
-            testToken = .text(string)
-            ended = false
-        case .key(let keyCode):
-            testToken = .key(keyNameForTesting(keyCode))
-            ended = false
-        case .pause(let seconds):
-            testToken = .pause(seconds)
-            ended = false
-        case .end:
-            testToken = .end
-            ended = true
-        case .paste(let string):
-            testToken = .paste(string)
-            ended = false
-        }
-        return UserDrivenStepResult(
-            token: testToken,
-            ended: ended,
-            nextOffset: controller.text.distance(from: controller.text.startIndex, to: token.nextIndex)
-        )
+        let c = makeTestController(input), bounded = min(max(offset, 0), c.text.count)
+        let cur = c.text.index(c.text.startIndex, offsetBy: bounded)
+        guard let tok = c.nextToken(startingAt: cur) else { return UserDrivenStepResult(token: nil, ended: false, nextOffset: bounded) }
+        return UserDrivenStepResult(token: toTestToken(tok.value), ended: tok.value == .end, nextOffset: c.text.distance(from: c.text.startIndex, to: tok.nextIndex))
     }
 
     static func completedUserDrivenEntryOffsetForTesting(_ input: String, startOffset: Int) -> Int {
-        let controller = DemoTypeController(settingsStore: UserDefaultsSettingsStore(defaults: UserDefaults(suiteName: "ZoomItMac.DemoTypeController.Test") ?? .standard))
-        controller.text = clean(input)
-        let boundedOffset = min(max(startOffset, 0), controller.text.count)
-        var cursor = controller.text.index(controller.text.startIndex, offsetBy: boundedOffset)
-        var stoppedAtEndControl = false
-        while cursor < controller.text.endIndex, let token = controller.nextToken(startingAt: cursor) {
-            cursor = token.nextIndex
-            if token.value == .end {
-                stoppedAtEndControl = true
-                break
-            }
+        let c = makeTestController(input)
+        var cur = c.text.index(c.text.startIndex, offsetBy: min(max(startOffset, 0), c.text.count)), ended = false
+        while cur < c.text.endIndex, let tok = c.nextToken(startingAt: cur) {
+            cur = tok.nextIndex; if tok.value == .end { ended = true; break }
         }
-        if cursor >= controller.text.endIndex && !stoppedAtEndControl {
-            cursor = controller.text.startIndex
-        }
-        return controller.text.distance(from: controller.text.startIndex, to: cursor)
+        if cur >= c.text.endIndex && !ended { cur = c.text.startIndex }
+        return c.text.distance(from: c.text.startIndex, to: cur)
     }
 
     private static func decode(_ data: Data) -> String? {
-        if data.starts(with: [0xFF, 0xFE]) {
-            return String(data: data.dropFirst(2), encoding: .utf16LittleEndian)
-        }
-        if data.starts(with: [0xFE, 0xFF]) {
-            return String(data: data.dropFirst(2), encoding: .utf16BigEndian)
-        }
-        if data.starts(with: [0xEF, 0xBB, 0xBF]) {
-            return String(data: data.dropFirst(3), encoding: .utf8)
-        }
+        if data.starts(with: [0xFF, 0xFE]) { return String(data: data.dropFirst(2), encoding: .utf16LittleEndian) }
+        if data.starts(with: [0xFE, 0xFF]) { return String(data: data.dropFirst(2), encoding: .utf16BigEndian) }
+        if data.starts(with: [0xEF, 0xBB, 0xBF]) { return String(data: data.dropFirst(3), encoding: .utf8) }
         return String(data: data, encoding: .utf8)
     }
 
     private static func clean(_ input: String) -> String {
-        var output = input.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        output.removeAll { character in
-            character != "\n" && character != "\t" && character.unicodeScalars.allSatisfy { scalar in
-                scalar.properties.generalCategory == .control
+        var out = input.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        out.removeAll { ch in ch != "\n" && ch != "\t" && ch.unicodeScalars.allSatisfy { $0.properties.generalCategory == .control } }
+        if out.first == "\n" { out.removeFirst() }
+        out = trimNewline(around: "[end]", in: out, trimLeft: true, trimRight: true)
+        out = trimNewline(around: "[paste]", in: out, trimLeft: false, trimRight: true)
+        out = trimNewline(around: "[/paste]", in: out, trimLeft: true, trimRight: false)
+        if let lastEnd = out.range(of: endControl, options: [.backwards, .caseInsensitive]) {
+            if out[lastEnd.upperBound...].allSatisfy({ $0 == " " || $0 == "\t" || $0 == "\n" }) {
+                out.removeSubrange(lastEnd.upperBound..<out.endIndex)
             }
         }
-        if output.first == "\n" {
-            output.removeFirst()
-        }
-        output = trimNewline(around: "[end]", in: output, trimLeft: true, trimRight: true)
-        output = trimNewline(around: "[paste]", in: output, trimLeft: false, trimRight: true)
-        output = trimNewline(around: "[/paste]", in: output, trimLeft: true, trimRight: false)
-        if let lastEnd = output.range(of: Self.endControl, options: .backwards) {
-            let tail = output[lastEnd.upperBound...]
-            if tail.allSatisfy({ $0 == " " || $0 == "\t" || $0 == "\n" }) {
-                output.removeSubrange(lastEnd.upperBound..<output.endIndex)
-            }
-        }
-        return output
+        return out
     }
 
     private static func trimNewline(around control: String, in input: String, trimLeft: Bool, trimRight: Bool) -> String {
-        var output = input
-        var searchStart = output.startIndex
-        while let range = output.range(of: control, range: searchStart..<output.endIndex) {
-            var nextSearchStart = range.upperBound
-            if trimLeft, range.lowerBound > output.startIndex {
-                let previous = output.index(before: range.lowerBound)
-                if output[previous] == "\n" {
-                    output.remove(at: previous)
-                    nextSearchStart = output.index(range.upperBound, offsetBy: -1)
-                }
+        var out = input, searchStart = out.startIndex
+        while searchStart < out.endIndex,
+              let range = out.range(of: control, options: .caseInsensitive, range: searchStart..<out.endIndex) {
+            var startOff = out.distance(from: out.startIndex, to: range.lowerBound)
+            let tokLen = out.distance(from: range.lowerBound, to: range.upperBound)
+            if trimLeft, startOff > 0 {
+                let prev = out.index(before: range.lowerBound)
+                if out[prev] == "\n" { out.remove(at: prev); startOff -= 1 }
             }
-            if trimRight, nextSearchStart < output.endIndex, output[nextSearchStart] == "\n" {
-                output.remove(at: nextSearchStart)
-            }
-            searchStart = nextSearchStart
+            let after = out.index(out.startIndex, offsetBy: startOff + tokLen)
+            if trimRight, after < out.endIndex, out[after] == "\n" { out.remove(at: after) }
+            searchStart = out.index(out.startIndex, offsetBy: startOff + tokLen)
         }
-        return output
-    }
-
-    private func typingDelayMilliseconds(for slider: Int) -> Int {
-        let clamped = min(max(slider, Self.minTypingDelayMs), Self.maxTypingDelayMs)
-        return (Self.minTypingDelayMs + Self.maxTypingDelayMs) - clamped
-    }
-
-    private func randomTypingDelayNanoseconds(for slider: Int) -> UInt64 {
-        let speed = typingDelayMilliseconds(for: slider)
-        let variance = Int(Double(speed) * Self.typingVariance)
-        let lower = max(speed - variance, 1)
-        let upper = max(speed + variance, 1)
-        return UInt64(Int.random(in: lower...upper)) * 1_000_000
-    }
-
-    static func typingDelayRangeForTesting(slider: Int) -> ClosedRange<Int> {
-        let clamped = min(max(slider, minTypingDelayMs), maxTypingDelayMs)
-        let speed = (minTypingDelayMs + maxTypingDelayMs) - clamped
-        let variance = Int(Double(speed) * typingVariance)
-        return max(speed - variance, 1)...max(speed + variance, 1)
+        return out
     }
 
     private func waitForHotKeyRelease() async {
-        let hotKeyModifierMask: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
+        let mask: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
         for _ in 0..<100 {
-            if Task.isCancelled { return }
-            let flags = CGEventSource.flagsState(.combinedSessionState)
-            if flags.intersection(hotKeyModifierMask).isEmpty {
-                try? await Task.sleep(nanoseconds: 30_000_000)
-                return
-            }
-            try? await Task.sleep(nanoseconds: 10_000_000)
+            if CGEventSource.flagsState(.combinedSessionState).intersection(mask).isEmpty { break }
+            try? await Task.sleep(nanoseconds: 20_000_000)
         }
     }
 
-    private static func keyNameForTesting(_ keyCode: CGKeyCode) -> String {
-        switch Int(keyCode) {
-        case kVK_Return: return "enter"
-        case kVK_UpArrow: return "up"
-        case kVK_DownArrow: return "down"
-        case kVK_LeftArrow: return "left"
-        case kVK_RightArrow: return "right"
-        default: return "key-\(keyCode)"
-        }
-    }
+    private func cancelActiveTask() { task?.cancel(); task = nil; finishWaitingForUserKey(proceed: false) }
 
     private func waitForUserKey() async -> Bool {
-        await withCheckedContinuation { continuation in
-            userKeyContinuation = continuation
-            userKeyTimeoutTask = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                self?.completeUserKeyWait(shouldContinue: false)
-            }
-            if installBlockingUserKeyTap() {
-                return
-            }
-            userKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyUp]) { [weak self] event in
-                Task { @MainActor in
-                    self?.completeUserKeyWait(shouldContinue: event.keyCode != kVK_Escape)
+        await withCheckedContinuation { cont in
+            userKeyContinuation = cont
+            if !installBlockingUserKeyTap() {
+                userKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] ev in
+                    Task { @MainActor in self?.finishWaitingForUserKey(proceed: ev.keyCode != UInt16(kVK_Escape)) }
                 }
+            }
+            userKeyTimeoutTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 30_000_000_000); self?.finishWaitingForUserKey(proceed: false)
             }
         }
     }
 
     private func installBlockingUserKeyTap() -> Bool {
-        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue) | CGEventMask(1 << CGEventType.keyUp.rawValue)
-        let selfPointer = Unmanaged.passUnretained(self).toOpaque()
+        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
         guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: mask,
+            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
             callback: { _, type, event, userInfo in
                 guard let userInfo else { return Unmanaged.passUnretained(event) }
+                let c = Unmanaged<DemoTypeController>.fromOpaque(userInfo).takeUnretainedValue()
+                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                    MainActor.assumeIsolated { if let t = c.userEventTap { CGEvent.tapEnable(tap: t, enable: true) } }
+                    return Unmanaged.passUnretained(event)
+                }
                 if event.getIntegerValueField(.eventSourceUserData) == DemoTypeController.injectedEventMarker {
                     return Unmanaged.passUnretained(event)
                 }
-                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-                    let controller = Unmanaged<DemoTypeController>.fromOpaque(userInfo).takeUnretainedValue()
-                    Task { @MainActor in
-                        controller.completeUserKeyWait(shouldContinue: false)
-                    }
-                    return Unmanaged.passUnretained(event)
-                }
-                let flags = event.flags
-                let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-                if !flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]).isEmpty {
-                    return Unmanaged.passUnretained(event)
-                }
-
-                if type == .keyDown {
-                    return nil
-                }
-
-                if type == .keyUp {
-                    let controller = Unmanaged<DemoTypeController>.fromOpaque(userInfo).takeUnretainedValue()
-                    Task { @MainActor in
-                        controller.completeUserKeyWait(shouldContinue: keyCode != kVK_Escape)
-                    }
-                    return nil
-                } else {
-                    return Unmanaged.passUnretained(event)
-                }
+                let proceed = event.getIntegerValueField(.keyboardEventKeycode) != Int64(kVK_Escape)
+                Task { @MainActor in c.finishWaitingForUserKey(proceed: proceed) }
+                return nil
             },
-            userInfo: selfPointer
-        ) else {
-            return false
-        }
-
-        guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
-            CFMachPortInvalidate(tap)
-            return false
-        }
-        userEventTap = tap
-        userEventSource = source
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+            userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else { return false }
+        let src = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), src, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
-        return true
+        userEventTap = tap; userEventSource = src; return true
     }
 
-    private func completeUserKeyWait(shouldContinue: Bool) {
-        let continuation = userKeyContinuation
-        clearUserKeyWait()
-        continuation?.resume(returning: shouldContinue)
-    }
-
-    private func cancelActiveTask() {
-        task?.cancel()
-        task = nil
-        completeUserKeyWait(shouldContinue: false)
-    }
-
-    private func clearUserKeyWait() {
-        userKeyTimeoutTask?.cancel()
-        userKeyTimeoutTask = nil
-        if let userKeyMonitor {
-            NSEvent.removeMonitor(userKeyMonitor)
-        }
-        userKeyMonitor = nil
-        if let userEventSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), userEventSource, .commonModes)
-        }
-        userEventSource = nil
-        if let userEventTap {
-            CGEvent.tapEnable(tap: userEventTap, enable: false)
-            CFMachPortInvalidate(userEventTap)
-        }
+    private func finishWaitingForUserKey(proceed: Bool) {
+        userKeyTimeoutTask?.cancel(); userKeyTimeoutTask = nil
+        if let m = userKeyMonitor { NSEvent.removeMonitor(m); userKeyMonitor = nil }
+        if let t = userEventTap { CGEvent.tapEnable(tap: t, enable: false) }
+        if let s = userEventSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), s, .commonModes); userEventSource = nil }
         userEventTap = nil
-        userKeyContinuation = nil
+        let cont = userKeyContinuation; userKeyContinuation = nil; cont?.resume(returning: proceed)
     }
 
     private func type(_ string: String) {
-        for scalar in string.unicodeScalars {
-            let source = CGEventSource(stateID: .combinedSessionState)
-            let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true)
-            var value = UniChar(scalar.value)
-            down?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &value)
-            let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
-            up?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &value)
-            markInjected(down)
-            markInjected(up)
-            down?.post(tap: .cghidEventTap)
-            up?.post(tap: .cghidEventTap)
+        let units = Array(string.utf16); guard !units.isEmpty else { return }
+        let src = CGEventSource(stateID: .combinedSessionState)
+        for down in [true, false] {
+            let ev = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)
+            units.withUnsafeBufferPointer { ev?.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress) }
+            ev?.setIntegerValueField(.eventSourceUserData, value: Self.injectedEventMarker)
+            ev?.post(tap: .cghidEventTap)
         }
     }
 
-    private func postKey(_ keyCode: CGKeyCode) {
-        let source = CGEventSource(stateID: .combinedSessionState)
-        let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true)
-        let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false)
-        markInjected(down)
-        markInjected(up)
-        down?.post(tap: .cghidEventTap)
-        up?.post(tap: .cghidEventTap)
+    private func postKey(_ kc: CGKeyCode, flags: CGEventFlags = []) {
+        let src = CGEventSource(stateID: .combinedSessionState)
+        for down in [true, false] {
+            let ev = CGEvent(keyboardEventSource: src, virtualKey: kc, keyDown: down)
+            if !flags.isEmpty { ev?.flags = flags }
+            ev?.setIntegerValueField(.eventSourceUserData, value: Self.injectedEventMarker)
+            ev?.post(tap: .cghidEventTap)
+        }
     }
 
     private func paste(_ string: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(string, forType: .string)
-        let source = CGEventSource(stateID: .combinedSessionState)
-        let keyCode = CGKeyCode(kVK_ANSI_V)
-        let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true)
-        down?.flags = .maskCommand
-        let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false)
-        up?.flags = .maskCommand
-        markInjected(down)
-        markInjected(up)
-        down?.post(tap: .cghidEventTap)
-        up?.post(tap: .cghidEventTap)
-    }
-
-    private func markInjected(_ event: CGEvent?) {
-        event?.setIntegerValueField(.eventSourceUserData, value: Self.injectedEventMarker)
-    }
-
-    private func present(_ error: Error) {
-        let alert = NSAlert(error: error)
-        alert.runModal()
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(string, forType: .string)
+        postKey(CGKeyCode(kVK_ANSI_V), flags: .maskCommand)
     }
 }
-
-#else
-
-// The App Store build compiles DemoType out entirely. Its script reader,
-// synthetic keyboard injection, and key-listening event tap all need
-// authorization the store target does not request, and the feature degrades to
-// a silent no-op without it — which is exactly the "button does nothing" state
-// the low-friction plan forbids. Shared value types (`AppCommand` cases, the
-// `demoType*` settings keys, `StatusMenuItemID.demoType`) stay in the package so
-// both builds keep one command and settings surface; store-build code simply
-// never constructs them.
-
 #endif

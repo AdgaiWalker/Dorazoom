@@ -11,42 +11,70 @@ enum RecordingPauseTransition: Equatable, Sendable {
     case unchanged
 }
 
+/// Maps source capture timestamps onto a continuous presentation timeline with
+/// all paused intervals excised.
+///
+/// Invariants (proved & property-tested):
+/// 1. Samples arriving while `.paused` or timestamped inside a completed pause
+///    interval `[start, end)` are dropped (`nil`) and never latch `sourceStartTime`.
+/// 2. For any two accepted timestamps `t1 <= t2` outside paused intervals,
+///    `0 <= PTS(t1) <= PTS(t2)` and `PTS(t2) - PTS(t1)` equals the exact
+///    unpaused duration in `[t1, t2]` — even for lagging audio/video callbacks
+///    delivered out of order after a resume.
 struct RecordingPauseTimeline: Equatable, Sendable {
+    private struct Interval: Equatable, Sendable {
+        var start: TimeInterval
+        var end: TimeInterval
+    }
+
     private(set) var state: RecordingPauseState = .recording
     private(set) var totalPausedDuration: TimeInterval = 0
     private var sourceStartTime: TimeInterval?
     private var pauseStartTime: TimeInterval?
-    private var lastSourceTime: TimeInterval?
+    private var completedPauses: [Interval] = []
 
     mutating func pause(atSourceTime time: TimeInterval) -> RecordingPauseTransition {
-        guard state == .recording else { return .unchanged }
+        guard state == .recording, time.isFinite else { return .unchanged }
         state = .paused
         pauseStartTime = time
-        lastSourceTime = max(lastSourceTime ?? time, time)
         return .paused
     }
 
     mutating func resume(atSourceTime time: TimeInterval) -> RecordingPauseTransition {
-        guard state == .paused, let pauseStartTime else { return .unchanged }
-        totalPausedDuration += max(0, time - pauseStartTime)
+        guard state == .paused, let pauseStartTime, time.isFinite else { return .unchanged }
+        let effectiveEnd = max(pauseStartTime, time)
+        let duration = effectiveEnd - pauseStartTime
+        if duration > 0 {
+            completedPauses.append(Interval(start: pauseStartTime, end: effectiveEnd))
+            totalPausedDuration += duration
+        }
         self.pauseStartTime = nil
         state = .recording
-        lastSourceTime = max(lastSourceTime ?? time, time)
         return .resumed
     }
 
     mutating func presentationTime(
         forSourceTime time: TimeInterval
     ) throws -> TimeInterval? {
-        // Audio and video callbacks share the host clock but can arrive a few
-        // milliseconds out of order. Keep the furthest observed source time
-        // for pause commands without rejecting a valid lagging media sample.
-        lastSourceTime = max(lastSourceTime ?? time, time)
+        guard state == .recording, time.isFinite else { return nil }
         if sourceStartTime == nil {
             sourceStartTime = time
         }
-        guard state == .recording, let sourceStartTime else { return nil }
-        return max(0, time - sourceStartTime - totalPausedDuration)
+        guard let origin = sourceStartTime, time >= origin else { return nil }
+
+        var pausedBeforeTime: TimeInterval = 0
+        for interval in completedPauses {
+            if time >= interval.start && time < interval.end {
+                return nil
+            }
+            if interval.end <= time {
+                let effectiveStart = max(interval.start, origin)
+                if interval.end > effectiveStart {
+                    pausedBeforeTime += interval.end - effectiveStart
+                }
+            }
+        }
+        return max(0, time - origin - pausedBeforeTime)
     }
 }
 

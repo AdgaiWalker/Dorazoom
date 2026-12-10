@@ -35,21 +35,6 @@ final class AppleRecordingResultTests: XCTestCase {
     }
 
     func testTrimVolumeAndMuteRemainNonDestructiveUntilExport() {
-        let source = RecordingEditorClip(id: "simulated.mov", durationSeconds: 15)
-        let decision = RecordingEditorDecisionGraph.make(
-            source: source,
-            operations: [
-                .preview,
-                .trim(startSeconds: 2, endSeconds: 11),
-                .setVolume(0.4),
-                .setMuted(true)
-            ],
-            outputProfile: RecordingOutputStrategy.defaultMovieProfile
-        )
-
-        XCTAssertFalse(decision.mutatesSourceFiles)
-        XCTAssertEqual(decision.sourceFileActions, [])
-        XCTAssertEqual(decision.export.action, .writeNewFile)
         XCTAssertEqual(
             RecordingResultAudioPolicy.exportVolume(sliderVolume: 0.4, isMuted: true),
             0

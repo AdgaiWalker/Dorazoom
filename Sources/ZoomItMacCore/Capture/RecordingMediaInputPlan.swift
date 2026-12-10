@@ -1,186 +1,68 @@
 import Foundation
 
-enum RecordingMediaSource: Equatable, Sendable {
-    case video
-    case systemAudio
-    case microphone
-    case webcam
-}
-
-enum RecordingMediaPermissionRequest: Equatable, Sendable {
-    case microphone
-    case camera
-}
-
-struct RecordingMediaInputPermissions: Equatable, Sendable {
-    var microphone: MicrophonePermission
-    var camera: MicrophonePermission
-}
-
-struct RecordingMediaSample: Equatable, Sendable {
-    var source: RecordingMediaSource
-    var sourceTimestampSeconds: Double
-    var durationSeconds: Double
-}
-
-struct RecordingMediaTimelineEntry: Equatable, Sendable {
-    var source: RecordingMediaSource
-    var presentationSeconds: Double
-    var durationSeconds: Double
-}
+enum RecordingMediaSource: Equatable, Sendable { case video, systemAudio, microphone, webcam }
+enum RecordingMediaPermissionRequest: Equatable, Sendable { case microphone, camera }
+struct RecordingMediaInputPermissions: Equatable, Sendable { var microphone: MicrophonePermission; var camera: MicrophonePermission }
+struct RecordingMediaSample: Equatable, Sendable { var source: RecordingMediaSource; var sourceTimestampSeconds: Double; var durationSeconds: Double }
+struct RecordingMediaTimelineEntry: Equatable, Sendable { var source: RecordingMediaSource; var presentationSeconds: Double; var durationSeconds: Double }
 
 struct RecordingMediaInputPlan: Equatable, Sendable {
-    var includesSystemAudio: Bool
-    var includesMicrophone: Bool
-    var includesWebcam: Bool
+    var includesSystemAudio: Bool; var includesMicrophone: Bool; var includesWebcam: Bool
     var permissionRequests: [RecordingMediaPermissionRequest]
     var timeline: [RecordingMediaTimelineEntry]
     var platformBoundary: AutomationPlatformBoundary
 }
 
 enum RecordingMediaInputPlanner {
-    static func plan(
-        settings: AppSettings,
-        permissions: RecordingMediaInputPermissions,
-        samples: [RecordingMediaSample]
-    ) -> RecordingMediaInputPlan {
-        var permissionRequests: [RecordingMediaPermissionRequest] = []
+    static func plan(settings: AppSettings, permissions: RecordingMediaInputPermissions, samples: [RecordingMediaSample]) -> RecordingMediaInputPlan {
+        var requests: [RecordingMediaPermissionRequest] = []
+        let incMic = settings.recordMicrophone && permissions.microphone == .granted
+        if settings.recordMicrophone && permissions.microphone == .notDetermined { requests.append(.microphone) }
+        let incCam = settings.webcamEnabled && permissions.camera == .granted
+        if settings.webcamEnabled && permissions.camera == .notDetermined { requests.append(.camera) }
 
-        let includesSystemAudio = settings.recordSystemAudio
+        var enabled: Set<RecordingMediaSource> = [.video]
+        if settings.recordSystemAudio { enabled.insert(.systemAudio) }
+        if incMic { enabled.insert(.microphone) }
+        if incCam { enabled.insert(.webcam) }
 
-        let includesMicrophone: Bool
-        if settings.recordMicrophone {
-            switch permissions.microphone {
-            case .granted:
-                includesMicrophone = true
-            case .notDetermined:
-                permissionRequests.append(.microphone)
-                includesMicrophone = false
-            case .denied:
-                includesMicrophone = false
-            }
-        } else {
-            includesMicrophone = false
+        let active = samples.filter { enabled.contains($0.source) }
+        let origin = active.map(\.sourceTimestampSeconds).min() ?? 0
+        let timeline = active.map {
+            RecordingMediaTimelineEntry(source: $0.source, presentationSeconds: (($0.sourceTimestampSeconds - origin) * 100).rounded() / 100,
+                                        durationSeconds: ($0.durationSeconds * 100).rounded() / 100)
         }
-
-        let includesWebcam: Bool
-        if settings.webcamEnabled {
-            switch permissions.camera {
-            case .granted:
-                includesWebcam = true
-            case .notDetermined:
-                permissionRequests.append(.camera)
-                includesWebcam = false
-            case .denied:
-                includesWebcam = false
-            }
-        } else {
-            includesWebcam = false
-        }
-
-        let enabledSources = Set(
-            [
-                RecordingMediaSource.video,
-                includesSystemAudio ? .systemAudio : nil,
-                includesMicrophone ? .microphone : nil,
-                includesWebcam ? .webcam : nil
-            ].compactMap { $0 }
-        )
-        let enabledSamples = samples.filter { enabledSources.contains($0.source) }
-        let origin = enabledSamples.map(\.sourceTimestampSeconds).min() ?? 0
-        let timeline = enabledSamples.map { sample in
-            RecordingMediaTimelineEntry(
-                source: sample.source,
-                presentationSeconds: rounded(sample.sourceTimestampSeconds - origin),
-                durationSeconds: rounded(sample.durationSeconds)
-            )
-        }
-
-        return RecordingMediaInputPlan(
-            includesSystemAudio: includesSystemAudio,
-            includesMicrophone: includesMicrophone,
-            includesWebcam: includesWebcam,
-            permissionRequests: permissionRequests,
-            timeline: timeline,
-            platformBoundary: .simulatedOnly
-        )
-    }
-
-    private static func rounded(_ value: Double) -> Double {
-        (value * 100).rounded() / 100
+        return RecordingMediaInputPlan(includesSystemAudio: settings.recordSystemAudio, includesMicrophone: incMic,
+                                       includesWebcam: incCam, permissionRequests: requests, timeline: timeline, platformBoundary: .simulatedOnly)
     }
 }
 
 enum RecordingWebcamPictureInPicturePlanner {
-    static func initialFrame(
-        area: CGRect,
-        position: WebcamOverlayController.Position,
-        size: WebcamOverlayController.Size,
-        shape: WebcamOverlayController.Shape,
-        cameraAspectRatio: CGFloat
-    ) -> CGRect {
-        guard let widthFraction = size.widthFraction else {
-            return area.integral
+    static func initialFrame(area: CGRect, position: WebcamOverlayController.Position,
+                             size: WebcamOverlayController.Size, shape: WebcamOverlayController.Shape,
+                             cameraAspectRatio: CGFloat) -> CGRect {
+        guard let frac = size.widthFraction else { return area.integral }
+        let m: CGFloat = 8
+        var w = area.width * frac, h = shape.isSquare ? w : w / max(cameraAspectRatio, 0.01)
+        let maxW = max(1, area.width - 2 * m), maxH = max(1, area.height - 2 * m)
+        if w > maxW || h > maxH { let s = min(maxW / w, maxH / h, 1); w *= s; h *= s }
+        let origin: CGPoint = switch position {
+        case .topLeft: CGPoint(x: area.minX + m, y: area.maxY - m - h)
+        case .topRight: CGPoint(x: area.maxX - m - w, y: area.maxY - m - h)
+        case .bottomLeft: CGPoint(x: area.minX + m, y: area.minY + m)
+        case .bottomRight: CGPoint(x: area.maxX - m - w, y: area.minY + m)
+        case .center: CGPoint(x: area.midX - w / 2, y: area.midY - h / 2)
         }
-        let margin: CGFloat = 8
-        var width = area.width * widthFraction
-        var height = shape.isSquare ? width : width / max(cameraAspectRatio, 0.01)
-        let maxWidth = max(1, area.width - 2 * margin)
-        let maxHeight = max(1, area.height - 2 * margin)
-        if width > maxWidth || height > maxHeight {
-            let scale = min(maxWidth / width, maxHeight / height, 1)
-            width *= scale
-            height *= scale
-        }
-
-        let origin: CGPoint
-        switch position {
-        case .topLeft:
-            origin = CGPoint(x: area.minX + margin, y: area.maxY - margin - height)
-        case .topRight:
-            origin = CGPoint(x: area.maxX - margin - width, y: area.maxY - margin - height)
-        case .bottomLeft:
-            origin = CGPoint(x: area.minX + margin, y: area.minY + margin)
-        case .bottomRight:
-            origin = CGPoint(x: area.maxX - margin - width, y: area.minY + margin)
-        case .center:
-            origin = CGPoint(x: area.midX - width / 2, y: area.midY - height / 2)
-        }
-        return CGRect(origin: origin, size: CGSize(width: width, height: height)).integral
+        return CGRect(origin: origin, size: CGSize(width: w, height: h)).integral
     }
 
-    static func draggedFrame(
-        mouseOnScreen: CGPoint,
-        grabOffset: CGSize,
-        currentSize: CGSize,
-        area: CGRect
-    ) -> CGRect {
-        let proposed = CGRect(
-            x: mouseOnScreen.x - grabOffset.width,
-            y: mouseOnScreen.y - grabOffset.height,
-            width: currentSize.width,
-            height: currentSize.height
-        )
-        return snapToNearestCorner(proposed, inside: area, margin: 8).integral
-    }
-
-    private static func snapToNearestCorner(_ frame: CGRect, inside area: CGRect, margin: CGFloat) -> CGRect {
-        let candidates = [
-            CGPoint(x: area.minX + margin, y: area.minY + margin),
-            CGPoint(x: area.maxX - margin - frame.width, y: area.minY + margin),
-            CGPoint(x: area.minX + margin, y: area.maxY - margin - frame.height),
-            CGPoint(x: area.maxX - margin - frame.width, y: area.maxY - margin - frame.height)
+    static func draggedFrame(mouseOnScreen: CGPoint, grabOffset: CGSize, currentSize: CGSize, area: CGRect) -> CGRect {
+        let p = CGPoint(x: mouseOnScreen.x - grabOffset.width, y: mouseOnScreen.y - grabOffset.height), m: CGFloat = 8
+        let corners = [
+            CGPoint(x: area.minX + m, y: area.minY + m), CGPoint(x: area.maxX - m - currentSize.width, y: area.minY + m),
+            CGPoint(x: area.minX + m, y: area.maxY - m - currentSize.height), CGPoint(x: area.maxX - m - currentSize.width, y: area.maxY - m - currentSize.height)
         ]
-        let proposedOrigin = frame.origin
-        let nearest = candidates.min { lhs, rhs in
-            distanceSquared(lhs, proposedOrigin) < distanceSquared(rhs, proposedOrigin)
-        } ?? proposedOrigin
-        return CGRect(origin: nearest, size: frame.size)
-    }
-
-    private static func distanceSquared(_ lhs: CGPoint, _ rhs: CGPoint) -> CGFloat {
-        let dx = lhs.x - rhs.x
-        let dy = lhs.y - rhs.y
-        return dx * dx + dy * dy
+        let nearest = corners.min { pow($0.x - p.x, 2) + pow($0.y - p.y, 2) < pow($1.x - p.x, 2) + pow($1.y - p.y, 2) } ?? p
+        return CGRect(origin: nearest, size: currentSize).integral
     }
 }

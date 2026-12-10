@@ -30,6 +30,7 @@ final class ZoomViewportController {
     /// configured target, matching ZoomIt's zoom-in animation on activation.
     func beginZoomInAnimation(reduceMotion: Bool) {
         if reduceMotion {
+            zoomFactor = targetZoomFactor
             resetAnimationState()
             return
         }
@@ -96,7 +97,8 @@ final class ZoomViewportController {
     }
 
     private static func clampZoom(_ factor: CGFloat) -> CGFloat {
-        min(max(factor, 1), 32)
+        guard factor.isFinite else { return 1 }
+        return min(max(factor, 1), 32)
     }
 
     // Matches ZoomIt's LIVEZOOM_MOVE_REGIONS so panning reaches the screen edges.
@@ -107,6 +109,7 @@ final class ZoomViewportController {
 
         let width = destinationBounds.width
         let height = destinationBounds.height
+        guard width.isFinite, height.isFinite, width > 0, height > 0 else { return .zero }
         let sourceWidth = width / zoomFactor
         let sourceHeight = height / zoomFactor
         let localCursor = cursorLocation.map { point in
@@ -126,15 +129,17 @@ final class ZoomViewportController {
 
     private func adjustToMoveBoundary(coordinate: CGFloat, cursor: CGFloat, size: CGFloat, max maxValue: CGFloat) -> CGFloat {
         let diff = size / ZoomViewportController.moveRegions
+        let upper = Swift.max(0, maxValue - size)
         if cursor - coordinate < diff {
-            return Swift.max(0, cursor - diff)
+            return Swift.min(Swift.max(0, cursor - diff), upper)
         } else if (coordinate + size) - cursor < diff {
-            return Swift.min(cursor + diff - size, maxValue - size)
+            return Swift.max(0, Swift.min(cursor + diff - size, upper))
         }
-        return coordinate
+        return Swift.min(Swift.max(0, coordinate), upper)
     }
 
     func contentPoint(for viewPoint: CGPoint, destinationBounds: CGRect, cursorLocation: CGPoint?) -> CGPoint {
+        guard destinationBounds.width > 0, destinationBounds.height > 0 else { return .zero }
         let source = sourceRect(for: destinationBounds, cursorLocation: cursorLocation)
         return CGPoint(
             x: source.minX + (viewPoint.x / destinationBounds.width) * source.width,
@@ -143,6 +148,9 @@ final class ZoomViewportController {
     }
 
     func contentToDestinationTransform(source: CGRect, destinationBounds: CGRect) -> CGAffineTransform {
+        guard source.width > 0, source.height > 0, destinationBounds.width > 0, destinationBounds.height > 0 else {
+            return .identity
+        }
         let scaleX = destinationBounds.width / source.width
         let scaleY = destinationBounds.height / source.height
 

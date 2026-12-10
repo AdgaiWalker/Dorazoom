@@ -1,352 +1,195 @@
 import AppKit
 import AVFoundation
 import AVKit
+import UniformTypeIdentifiers
 
-@MainActor
-private final class VideoEditorWindow: NSWindow {
-    weak var editorController: VideoClipEditorController?
-
+private final class ClipEditorWindow: NSWindow {
+    var onTogglePlay: (() -> Void)?
+    var onDeleteSelection: (() -> Bool)?
+    var onUndo: (() -> Bool)?
     override func keyDown(with event: NSEvent) {
-        if editorController?.handleEditorKey(event) == true { return }
+        if event.keyCode == 49 { onTogglePlay?(); return }
+        if (event.keyCode == 51 || event.keyCode == 117), onDeleteSelection?() == true { return }
+        if event.keyCode == 6, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, onUndo?() == true { return }
         super.keyDown(with: event)
     }
+    override func cancelOperation(_ sender: Any?) { close() }
+}
 
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if editorController?.handleEditorKey(event) == true { return true }
-        return super.performKeyEquivalent(with: event)
+private struct ClipSegment: @unchecked Sendable {
+    let url: URL
+    let asset: AVURLAsset
+    let timeRange: CMTimeRange
+    let naturalSize: CGSize
+    let preferredTransform: CGAffineTransform
+    let hasAudio: Bool
+    var durationSeconds: Double { timeRange.duration.seconds }
+
+    static func load(asset: AVURLAsset) async -> ClipSegment {
+        let dur = (try? await asset.load(.duration)) ?? .zero
+        let video = try? await asset.loadTracks(withMediaType: .video).first
+        let size = (try? await video?.load(.naturalSize)) ?? CGSize(width: 1920, height: 1080)
+        let xform = (try? await video?.load(.preferredTransform)) ?? .identity
+        let audio = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
+        return ClipSegment(url: asset.url, asset: asset, timeRange: CMTimeRange(start: .zero, duration: dur),
+                           naturalSize: size, preferredTransform: xform, hasAudio: !audio.isEmpty)
+    }
+
+    func sliced(startOffset: Double, endOffset: Double) -> ClipSegment? {
+        let len = endOffset - startOffset
+        guard len > 0.01 else { return nil }
+        let ts = timeRange.start.timescale > 0 ? timeRange.start.timescale : 600
+        let newStart = CMTimeAdd(timeRange.start, CMTime(seconds: startOffset, preferredTimescale: ts))
+        return ClipSegment(url: url, asset: asset, timeRange: CMTimeRange(start: newStart, duration: CMTime(seconds: len, preferredTimescale: ts)),
+                           naturalSize: naturalSize, preferredTransform: preferredTransform, hasAudio: hasAudio)
     }
 }
 
-/// Reuses one media editor in either a lightweight daily result presentation
-/// or an explicitly requested advanced composition presentation.
+/// Recording review & clip editor (lightweight trim/mute + advanced append/delete/transitions).
 @MainActor
 final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimelineViewDelegate {
+    enum JoinKind: Equatable { case append, delete }
     enum Transition: CaseIterable {
-        case fadeBlack, none, fadeWhite
-
+        case none, fadeThroughBlack
         var title: String {
             switch self {
-            case .fadeBlack:
-                AppLocalization.string(
-                    "recording.editor.transition.fade_to_black",
-                    defaultValue: "Fade to Black"
-                )
-            case .none:
-                AppLocalization.string(
-                    "recording.editor.transition.none",
-                    defaultValue: "No Transition"
-                )
-            case .fadeWhite:
-                AppLocalization.string(
-                    "recording.editor.transition.fade_to_white",
-                    defaultValue: "Fade to White"
-                )
+            case .none: AppLocalization.string("recording.editor.transition.none", defaultValue: "None")
+            case .fadeThroughBlack: AppLocalization.string("recording.editor.transition.fade_through_black", defaultValue: "Fade through Black")
             }
         }
     }
 
-    private enum JoinKind { case append, delete }
-
-    private struct EditorSnapshot {
-        let segments: [ClipSegment]
-        let joinTransitions: [Transition]
-        let joinKinds: [JoinKind]
-        let trimStart: Double
-        let trimEnd: Double
-        let seekPosition: Double
+    private struct EditSnapshot {
+        var segments: [ClipSegment]; var joinKinds: [JoinKind]; var joinTransitions: [Transition]
+        var trimStart: Double; var trimEnd: Double
     }
-
-    /// `AVURLAsset` is `Sendable`, while `AVAssetTrack` lacks a `Sendable`
-    /// conformance in the macOS 15 SDK. `load(asset:)` constructs a fresh
-    /// `ClipSegment` and transfers sole ownership back to `@MainActor`.
-    private struct ClipSegment: @unchecked Sendable {
-        var asset: AVURLAsset
-        var range: CMTimeRange
-        var videoTrack: AVAssetTrack?
-        var audioTracks: [AVAssetTrack]
-        var displaySize: CGSize?
-
-        var duration: CMTime { range.duration }
-        var durationSeconds: Double { max(range.duration.seconds, 0) }
-
-        func replacingRange(_ range: CMTimeRange) -> ClipSegment {
-            ClipSegment(
-                asset: asset,
-                range: range,
-                videoTrack: videoTrack,
-                audioTracks: audioTracks,
-                displaySize: displaySize
-            )
-        }
-
-        static func load(asset: AVURLAsset) async -> ClipSegment {
-            let assetDuration = (try? await asset.load(.duration)) ?? .zero
-            let videoTracks = (try? await asset.loadTracks(withMediaType: .video)) ?? []
-            let audioTracks = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
-            let videoTrack = videoTracks.first
-            let displaySize: CGSize?
-            if let videoTrack {
-                let naturalSize = (try? await videoTrack.load(.naturalSize)) ?? .zero
-                let preferredTransform = (try? await videoTrack.load(.preferredTransform)) ?? .identity
-                let transformedSize = naturalSize.applying(preferredTransform)
-                displaySize = CGSize(width: abs(transformedSize.width), height: abs(transformedSize.height))
-            } else {
-                displaySize = nil
-            }
-            return ClipSegment(
-                asset: asset,
-                range: CMTimeRange(start: .zero, duration: assetDuration),
-                videoTrack: videoTrack,
-                audioTracks: audioTracks,
-                displaySize: displaySize
-            )
-        }
+    private struct BuiltComposition {
+        let composition: AVMutableComposition
+        let videoComposition: AVMutableVideoComposition?
+        let audioMix: AVMutableAudioMix?
     }
+    private struct ActiveAudioSegment { let start: CMTime; let end: CMTime }
 
     private var window: NSWindow?
     private var playerView: AVPlayerView!
     private var player: AVPlayer?
     private var timeline: VideoTimelineView!
-    private var positionLabel: NSTextField!
     private var playButton: NSButton!
+    private var positionLabel: NSTextField!
+    private var deleteButton: NSButton?
+    private var transitionPopup: NSPopUpButton?
     private var volumeButton: NSButton!
     private var volumeSlider: NSSlider!
-    private var transitionPopup: NSPopUpButton!
-    private var deleteButton: NSButton!
 
-    /// The segments making up the composition (in order). The first starts as
-    /// the original recording; more are appended or split by delete edits.
     private var segments: [ClipSegment] = []
-    private var joinTransitions: [Transition] = []
     private var joinKinds: [JoinKind] = []
-    private var selectedTransition: Transition = .fadeBlack
+    private var joinTransitions: [Transition] = []
+    private var selectedTransition: Transition = .none
+    private var undoStack: [EditSnapshot] = []
+    private var pendingDeleteStart: Double?
+    private var pendingDeleteEnd: Double?
     private var duration: Double = 0
     private var trimStart: Double = 0
     private var trimEnd: Double = 0
-    private var timeObserver: Any?
     private var isPlaying = false
-    private var isMuted = false
-    private var lastAudibleVolume: Float = 1
     private var playbackVolume: Float = 1
-    private var pendingDeleteStart: Double?
-    private var pendingDeleteEnd: Double?
-    private var undoStack: [EditorSnapshot] = []
-
+    private var lastAudibleVolume: Float = 1
+    private var isMuted = false
+    private var timeObserver: Any?
+    private var exporting = false
+    private var didFinish = false
+    private var originalURL: URL!
+    private var suggestedName = ""
+    private var outputProfile = RecordingOutputStrategy.defaultMovieProfile
+    private var presentationMode: RecordingEditorPresentationMode = .lightweight
     private var onSave: ((URL) -> Void)?
     private var onCancel: (() -> Void)?
-    private var suggestedName = "DoraZoom.mov"
-    private var outputProfile = RecordingOutputStrategy.defaultMovieProfile
-    private var preferredWindowLevel: NSWindow.Level = .normal
-    private var originalURL: URL?
-    private var presentationMode = RecordingEditorPresentationMode.advanced
 
-    /// Shows the editor for `tempURL`. Calls `onSave` with an exported movie of
-    /// the edited result, or `onCancel` if dismissed.
+    var preferredWindowLevel: NSWindow.Level { .normal }
+
     func present(tempURL: URL, suggestedName: String,
                  outputProfile: MovieRecordingProfile = RecordingOutputStrategy.defaultMovieProfile,
-                 windowLevel: NSWindow.Level = .normal,
-                 mode: RecordingEditorPresentationMode,
+                 mode: RecordingEditorPresentationMode = .lightweight,
                  onSave: @escaping (URL) -> Void, onCancel: @escaping () -> Void) {
-        self.onSave = onSave
-        self.onCancel = onCancel
-        self.suggestedName = suggestedName
-        self.outputProfile = outputProfile
-        self.preferredWindowLevel = windowLevel
-        self.originalURL = tempURL
-        self.presentationMode = mode
-        let asset = AVURLAsset(url: tempURL)
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            let segment = await ClipSegment.load(asset: asset)
-            segments = [segment]
-            joinTransitions = []
-            joinKinds = []
-            selectedTransition = .fadeBlack
-            isMuted = false
-            playbackVolume = 1
-            lastAudibleVolume = 1
-            duration = max(segment.duration.seconds, 0.1)
-            trimStart = 0
-            trimEnd = duration
-            pendingDeleteStart = nil
-            pendingDeleteEnd = nil
-            undoStack = []
-            buildWindow()
-            rebuildPlayer()
+        self.originalURL = tempURL; self.suggestedName = suggestedName; self.presentationMode = mode
+        self.outputProfile = outputProfile; self.onSave = onSave; self.onCancel = onCancel
+        Task { @MainActor in
+            let seg = await ClipSegment.load(asset: AVURLAsset(url: tempURL))
+            self.segments = [seg]; self.joinKinds = []; self.joinTransitions = []; self.undoStack = []
+            self.selectedTransition = .none; self.pendingDeleteStart = nil; self.pendingDeleteEnd = nil
+            self.duration = max(seg.durationSeconds, 0.1); self.trimStart = 0; self.trimEnd = self.duration
+            self.playbackVolume = 1; self.lastAudibleVolume = 1; self.isMuted = false
+            self.buildWindow(); self.rebuildPlayer(); self.syncTimeline()
         }
     }
 
+    // MARK: - Window
+
     private func buildWindow() {
-        let win = VideoEditorWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 720, height: 560),
-            styleMask: [.titled, .closable, .resizable],
-            backing: .buffered, defer: false
-        )
-        win.editorController = self
-        win.title = presentationMode == .lightweight
-            ? AppLocalization.string(
-                "recording.editor.window.result_title",
-                defaultValue: "DoraZoom: Recording Result"
-            )
-            : AppLocalization.string(
-                "recording.editor.window.advanced_title",
-                defaultValue: "DoraZoom: Advanced Editor"
-            )
-        win.delegate = self
-        win.center()
-        win.isReleasedWhenClosed = false
-        // A normal-level window with a Dock tile: the user can switch away and
-        // return to it through the Dock or Cmd-Tab, so it is not pinned above
-        // other apps.
-        win.level = preferredWindowLevel
-        win.hidesOnDeactivate = false
+        let win = ClipEditorWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 540),
+                                   styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        win.title = AppLocalization.string(presentationMode == .lightweight ? "recording.editor.title.lightweight" : "recording.editor.title.advanced",
+                                           defaultValue: presentationMode == .lightweight ? "Recording Complete" : "Trim Video")
+        win.minSize = NSSize(width: 560, height: 400); win.center(); win.delegate = self; win.isReleasedWhenClosed = false
+        win.level = preferredWindowLevel; win.hidesOnDeactivate = false
+        win.onTogglePlay = { [weak self] in self?.togglePlay() }
+        win.onDeleteSelection = { [weak self] in self?.commitPendingDeleteFromShortcut() ?? false }
+        win.onUndo = { [weak self] in self?.undoLastEdit() ?? false }
 
-        let content = NSView()
-        win.contentView = content
+        let content = NSView(); win.contentView = content
+        playerView = AVPlayerView(); playerView.controlsStyle = .none; playerView.videoGravity = .resizeAspect
+        playerView.wantsLayer = true; playerView.layer?.backgroundColor = NSColor.black.cgColor
+        playerView.translatesAutoresizingMaskIntoConstraints = false; content.addSubview(playerView)
 
-        playerView = AVPlayerView()
-        playerView.controlsStyle = .none
-        playerView.videoGravity = .resizeAspect
-        playerView.wantsLayer = true
-        playerView.layer?.backgroundColor = NSColor.black.cgColor
-        playerView.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(playerView)
-
-        timeline = VideoTimelineView()
-        timeline.delegate = self
-        timeline.translatesAutoresizingMaskIntoConstraints = false
+        timeline = VideoTimelineView(); timeline.delegate = self; timeline.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(timeline)
 
         positionLabel = NSTextField(labelWithString: "0:00.00")
-        positionLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        positionLabel.textColor = .secondaryLabelColor
-
-        let skipStart = transportButton("backward.end.fill", #selector(skipStart))
-        let back = transportButton("backward.fill", #selector(stepBack))
+        positionLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular); positionLabel.textColor = .secondaryLabelColor
         playButton = transportButton("play.fill", #selector(togglePlay))
-        let forward = transportButton("forward.fill", #selector(stepForward))
-        let skipEnd = transportButton("forward.end.fill", #selector(skipEnd))
+        let controls = NSStackView(views: [transportButton("backward.end.fill", #selector(skipStart)),
+                                           transportButton("backward.fill", #selector(stepBack)), playButton,
+                                           transportButton("forward.fill", #selector(stepForward)),
+                                           transportButton("forward.end.fill", #selector(skipEnd))])
+        controls.spacing = 14; controls.alignment = .centerY
 
         volumeButton = transportButton("speaker.wave.2.fill", #selector(toggleMute))
         volumeButton.contentTintColor = .secondaryLabelColor
-        volumeButton.toolTip = AppLocalization.string(
-            "recording.editor.audio.mute",
-            defaultValue: "Mute"
-        )
-        volumeSlider = NSSlider(
-            value: Double(playbackVolume),
-            minValue: 0,
-            maxValue: 1,
-            target: self,
-            action: #selector(volumeChanged)
-        )
+        volumeButton.toolTip = AppLocalization.string("recording.editor.audio.mute", defaultValue: "Mute")
+        volumeSlider = NSSlider(value: Double(playbackVolume), minValue: 0, maxValue: 1, target: self, action: #selector(volumeChanged))
         volumeSlider.widthAnchor.constraint(equalToConstant: 80).isActive = true
+        let volume = NSStackView(views: [volumeButton, volumeSlider]); volume.spacing = 6; volume.alignment = .centerY
 
-        // Centered transport controls; time on the left, volume on the right.
-        let controls = NSStackView(views: [skipStart, back, playButton, forward, skipEnd])
-        controls.spacing = 14
-        controls.alignment = .centerY
-        let volume = NSStackView(views: [volumeButton, volumeSlider])
-        volume.spacing = 6
-        volume.alignment = .centerY
-        let transport = NSView()
-        transport.translatesAutoresizingMaskIntoConstraints = false
-        controls.translatesAutoresizingMaskIntoConstraints = false
-        positionLabel.translatesAutoresizingMaskIntoConstraints = false
-        volume.translatesAutoresizingMaskIntoConstraints = false
-        transport.addSubview(positionLabel)
-        transport.addSubview(controls)
-        transport.addSubview(volume)
+        let transport = NSView(); transport.translatesAutoresizingMaskIntoConstraints = false
+        [positionLabel!, controls, volume].forEach { $0.translatesAutoresizingMaskIntoConstraints = false; transport.addSubview($0) }
         content.addSubview(transport)
 
-        let cancel = NSButton(
-            title: AppLocalization.string(
-                "common.cancel",
-                defaultValue: "Cancel"
-            ),
-            target: self,
-            action: #selector(cancel)
-        )
-        cancel.bezelStyle = .rounded
-        let save = NSButton(
-            title: AppLocalization.string(
-                "recording.editor.action.export",
-                defaultValue: "Export…"
-            ),
-            target: self,
-            action: #selector(save)
-        )
-        save.bezelStyle = .rounded
-        save.keyEquivalent = "\r"
-        let reveal = NSButton(
-            title: AppLocalization.string(
-                "recording.editor.action.reveal_in_finder",
-                defaultValue: "Show in Finder"
-            ),
-            target: self,
-            action: #selector(revealOriginalInFinder)
-        )
-        reveal.bezelStyle = .rounded
+        func actionBtn(_ key: String, _ def: String, _ sel: Selector) -> NSButton {
+            let b = NSButton(title: AppLocalization.string(key, defaultValue: def), target: self, action: sel); b.bezelStyle = .rounded; return b
+        }
+        let cancel = actionBtn("common.cancel", "Cancel", #selector(cancel))
+        let save = actionBtn("recording.editor.action.export", "Export…", #selector(save)); save.keyEquivalent = "\r"
+        let reveal = actionBtn("recording.editor.action.reveal_in_finder", "Show in Finder", #selector(revealOriginalInFinder))
 
         let bottomViews: [NSView]
         if presentationMode == .lightweight {
-            deleteButton = nil
-            transitionPopup = nil
-            let advanced = NSButton(
-                title: AppLocalization.string(
-                    "recording.editor.action.advanced_editing",
-                    defaultValue: "Advanced Editing…"
-                ),
-                target: self,
-                action: #selector(showAdvancedEditor)
-            )
-            advanced.bezelStyle = .rounded
-            bottomViews = [reveal, advanced, NSView(), cancel, save]
+            deleteButton = nil; transitionPopup = nil
+            bottomViews = [reveal, actionBtn("recording.editor.action.advanced_editing", "Advanced Editing…", #selector(showAdvancedEditor)), NSView(), cancel, save]
         } else {
-            let append = NSButton(
-                title: AppLocalization.string(
-                    "recording.editor.action.append",
-                    defaultValue: "Append…"
-                ),
-                target: self,
-                action: #selector(appendClip)
-            )
-            append.bezelStyle = .rounded
-            deleteButton = NSButton(
-                title: AppLocalization.string(
-                    "recording.editor.action.delete_range",
-                    defaultValue: "Delete Range"
-                ),
-                target: self,
-                action: #selector(commitPendingDelete)
-            )
-            deleteButton.bezelStyle = .rounded
-            deleteButton.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
-            deleteButton.imagePosition = .imageLeading
-            deleteButton.contentTintColor = .systemRed
-            deleteButton.toolTip = AppLocalization.string(
-                "recording.editor.action.delete_range_help",
-                defaultValue: "Delete the selected timeline range (Delete). Use Command-Z to undo."
-            )
-            deleteButton.isEnabled = false
-            let transitionLabel = NSTextField(labelWithString: AppLocalization.string(
-                "recording.editor.transition.label",
-                defaultValue: "Transition:"
-            ))
-            transitionLabel.textColor = .secondaryLabelColor
-            transitionPopup = NSPopUpButton()
-            transitionPopup.addItems(withTitles: Transition.allCases.map(\.title))
-            transitionPopup.selectItem(at: Transition.allCases.firstIndex(of: selectedTransition) ?? 0)
-            transitionPopup.target = self
-            transitionPopup.action = #selector(transitionChanged)
-            let transitionControls = NSStackView(views: [transitionLabel, transitionPopup])
-            transitionControls.spacing = 6
-            transitionControls.alignment = .centerY
-            bottomViews = [reveal, append, deleteButton, transitionControls, NSView(), cancel, save]
+            let append = actionBtn("recording.editor.action.append", "Append…", #selector(appendClip))
+            let del = actionBtn("recording.editor.action.delete_range", "Delete Range", #selector(commitPendingDelete))
+            del.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil); del.imagePosition = .imageLeading
+            del.contentTintColor = .systemRed; del.isEnabled = false
+            del.toolTip = AppLocalization.string("recording.editor.action.delete_range_help", defaultValue: "Delete the selected timeline range (Delete). Use Command-Z to undo.")
+            deleteButton = del
+            let tLabel = NSTextField(labelWithString: AppLocalization.string("recording.editor.transition.label", defaultValue: "Transition:")); tLabel.textColor = .secondaryLabelColor
+            let popup = NSPopUpButton(); popup.addItems(withTitles: Transition.allCases.map(\.title))
+            popup.selectItem(at: Transition.allCases.firstIndex(of: selectedTransition) ?? 0)
+            popup.target = self; popup.action = #selector(transitionChanged); transitionPopup = popup
+            let tControls = NSStackView(views: [tLabel, popup]); tControls.spacing = 6; tControls.alignment = .centerY
+            bottomViews = [reveal, append, del, tControls, NSView(), cancel, save]
         }
-        let bottom = NSStackView(views: bottomViews)
-        bottom.spacing = 12
-        bottom.translatesAutoresizingMaskIntoConstraints = false
+        let bottom = NSStackView(views: bottomViews); bottom.spacing = 12; bottom.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(bottom)
 
         NSLayoutConstraint.activate([
@@ -361,661 +204,383 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
             transport.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             transport.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
             transport.heightAnchor.constraint(equalToConstant: 32),
-            positionLabel.leadingAnchor.constraint(equalTo: transport.leadingAnchor),
-            positionLabel.centerYAnchor.constraint(equalTo: transport.centerYAnchor),
-            controls.centerXAnchor.constraint(equalTo: transport.centerXAnchor),
-            controls.centerYAnchor.constraint(equalTo: transport.centerYAnchor),
-            volume.trailingAnchor.constraint(equalTo: transport.trailingAnchor),
-            volume.centerYAnchor.constraint(equalTo: transport.centerYAnchor),
+            positionLabel.leadingAnchor.constraint(equalTo: transport.leadingAnchor), positionLabel.centerYAnchor.constraint(equalTo: transport.centerYAnchor),
+            controls.centerXAnchor.constraint(equalTo: transport.centerXAnchor), controls.centerYAnchor.constraint(equalTo: transport.centerYAnchor),
+            volume.trailingAnchor.constraint(equalTo: transport.trailingAnchor), volume.centerYAnchor.constraint(equalTo: transport.centerYAnchor),
             bottom.topAnchor.constraint(equalTo: transport.bottomAnchor, constant: 16),
             bottom.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             bottom.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
             bottom.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16)
         ])
 
-        self.window = win
-        // Become a regular app while editing so the window appears in the Dock
-        // and Cmd-Tab, letting the user switch away and return; restored to
-        // accessory on close. Switching from .accessory needs a runloop hop to
-        // make the Dock tile appear reliably. Bring the editor to the front once
-        // when it first appears (it stays a normal-level window afterwards, so
-        // it can be sent behind other apps).
-        win.makeKeyAndOrderFront(nil)
+        self.window = win; win.makeKeyAndOrderFront(nil)
         DispatchQueue.main.async {
-            DoraZoomAppIcon.apply()
-            NSApp.setActivationPolicy(.regular)
-            DoraZoomAppIcon.apply()
-            NSApp.activate(ignoringOtherApps: true)
-            win.makeKeyAndOrderFront(nil)
+            DoraZoomAppIcon.apply(); NSApp.setActivationPolicy(.regular); DoraZoomAppIcon.apply()
+            NSApp.activate(ignoringOtherApps: true); win.makeKeyAndOrderFront(nil)
         }
         syncTimeline()
     }
 
     private func transportButton(_ symbol: String, _ action: Selector) -> NSButton {
-        let b = HoverButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage(),
-                            target: self, action: action)
-        b.bezelStyle = .regularSquare
-        b.isBordered = false
-        b.contentTintColor = .labelColor
-        b.widthAnchor.constraint(equalToConstant: 30).isActive = true
-        b.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        let b = HoverButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage(), target: self, action: action)
+        b.bezelStyle = .regularSquare; b.isBordered = false; b.contentTintColor = .labelColor
+        b.widthAnchor.constraint(equalToConstant: 30).isActive = true; b.heightAnchor.constraint(equalToConstant: 28).isActive = true
         return b
     }
 
-    // MARK: - Player
+    // MARK: - Player & Timeline
 
     private func rebuildPlayer() {
-        if let observer = timeObserver { player?.removeTimeObserver(observer); timeObserver = nil }
+        if let obs = timeObserver { player?.removeTimeObserver(obs); timeObserver = nil }
         let comp = buildComposition()
         duration = max(comp.composition.duration.seconds, 0.1)
         if trimEnd <= 0 || trimEnd > duration { trimEnd = duration }
         let item = AVPlayerItem(asset: comp.composition)
-        item.videoComposition = comp.videoComposition
-        item.audioMix = comp.audioMix
-        let p = AVPlayer(playerItem: item)
-        p.volume = playbackVolume
-        p.isMuted = isMuted
-        player = p
-        playerView.player = p
+        item.videoComposition = comp.videoComposition; item.audioMix = comp.audioMix
+        let p = AVPlayer(playerItem: item); p.volume = playbackVolume; p.isMuted = isMuted
+        player = p; playerView.player = p
         timeObserver = p.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
             MainActor.assumeIsolated { self?.tick(t.seconds) }
         }
-        seek(trimStart)
-        syncVolumeButton()
-        syncTimeline()
+        seek(trimStart); syncVolumeButton(); syncTimeline()
     }
 
     private func tick(_ pos: Double) {
-        timeline.position = pos
-        positionLabel.stringValue = VideoTimelineView.format(pos - trimStart)
+        timeline.position = pos; positionLabel.stringValue = VideoTimelineView.format(pos - trimStart)
         if isPlaying && pos >= trimEnd - 0.02 { seek(trimStart); pause() }
     }
 
     private func seek(_ t: Double) {
         let clamped = max(0, min(t, duration))
-        player?.seek(to: CMTime(seconds: clamped, preferredTimescale: 600),
-                     toleranceBefore: .zero, toleranceAfter: .zero)
-        timeline.position = clamped
-        positionLabel.stringValue = VideoTimelineView.format(clamped - trimStart)
+        player?.seek(to: CMTime(seconds: clamped, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        timeline.position = clamped; positionLabel.stringValue = VideoTimelineView.format(clamped - trimStart)
     }
 
     private func syncTimeline() {
-        timeline.duration = duration
-        timeline.trimStart = trimStart
-        timeline.trimEnd = trimEnd
-        var bound = 0.0; var appendMarks: [Double] = []; var deleteMarks: [Double] = []
-        for index in 0..<max(0, segments.count - 1) {
-            bound += segments[index].durationSeconds
-            switch joinKinds[index] {
-            case .append: appendMarks.append(bound)
-            case .delete: deleteMarks.append(bound)
-            }
+        timeline.duration = duration; timeline.trimStart = trimStart; timeline.trimEnd = trimEnd
+        var bound = 0.0, appMarks: [Double] = [], delMarks: [Double] = []
+        for i in 0..<max(0, segments.count - 1) {
+            bound += segments[i].durationSeconds
+            if joinKinds[i] == .append { appMarks.append(bound) } else { delMarks.append(bound) }
         }
-        timeline.clipBoundaries = appendMarks
-        timeline.deleteJoinMarkers = deleteMarks
+        timeline.clipBoundaries = appMarks; timeline.deleteJoinMarkers = delMarks
     }
 
     @objc private func togglePlay() { isPlaying ? pause() : play() }
     private func play() {
         if (player?.currentTime().seconds ?? 0) >= trimEnd - 0.02 { seek(trimStart) }
-        player?.play(); isPlaying = true
-        playButton.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: nil)
+        player?.play(); isPlaying = true; playButton.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: nil)
     }
     private func pause() {
-        player?.pause(); isPlaying = false
-        playButton.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
+        player?.pause(); isPlaying = false; playButton.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
     }
     @objc private func skipStart() { pause(); seek(trimStart) }
     @objc private func skipEnd() { pause(); seek(trimEnd) }
     @objc private func stepBack() { pause(); seek(max(trimStart, (player?.currentTime().seconds ?? 0) - 2)) }
     @objc private func stepForward() { pause(); seek(min(trimEnd, (player?.currentTime().seconds ?? 0) + 2)) }
     @objc private func volumeChanged() {
-        let volume = volumeSlider.floatValue
-        playbackVolume = volume
-        player?.volume = volume
-        if volume > 0 {
-            lastAudibleVolume = volume
-            isMuted = false
-        } else {
-            isMuted = true
-        }
-        player?.isMuted = isMuted
-        syncVolumeButton()
+        let v = volumeSlider.floatValue; playbackVolume = v; player?.volume = v
+        if v > 0 { lastAudibleVolume = v; isMuted = false } else { isMuted = true }
+        player?.isMuted = isMuted; syncVolumeButton()
     }
-
     @objc private func toggleMute() {
         if isMuted || volumeSlider.floatValue <= 0 {
             isMuted = false
-            if volumeSlider.floatValue <= 0 {
-                volumeSlider.floatValue = max(lastAudibleVolume, 0.5)
-                playbackVolume = volumeSlider.floatValue
-            }
-        } else {
-            lastAudibleVolume = volumeSlider.floatValue
-            isMuted = true
-        }
-        player?.volume = volumeSlider.floatValue
-        player?.isMuted = isMuted
-        syncVolumeButton()
+            if volumeSlider.floatValue <= 0 { volumeSlider.floatValue = max(lastAudibleVolume, 0.5); playbackVolume = volumeSlider.floatValue }
+        } else { lastAudibleVolume = volumeSlider.floatValue; isMuted = true }
+        player?.volume = volumeSlider.floatValue; player?.isMuted = isMuted; syncVolumeButton()
     }
 
     private func syncVolumeButton() {
         guard let volumeButton else { return }
-        let effectiveVolume = volumeSlider?.floatValue ?? 0
-        let muted = isMuted || effectiveVolume <= 0
-        let symbol = muted ? "speaker.slash.fill" : (effectiveVolume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.2.fill")
-        let actionTitle = muted
-            ? AppLocalization.string(
-                "recording.editor.audio.unmute",
-                defaultValue: "Unmute"
-            )
-            : AppLocalization.string(
-                "recording.editor.audio.mute",
-                defaultValue: "Mute"
-            )
-        volumeButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: actionTitle)
-        volumeButton.toolTip = actionTitle
-        volumeButton.contentTintColor = muted ? .secondaryLabelColor : .labelColor
+        let v = volumeSlider?.floatValue ?? 0, muted = isMuted || v <= 0
+        let sym = muted ? "speaker.slash.fill" : (v < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.2.fill")
+        let title = AppLocalization.string(muted ? "recording.editor.audio.unmute" : "recording.editor.audio.mute", defaultValue: muted ? "Unmute" : "Mute")
+        volumeButton.image = NSImage(systemSymbolName: sym, accessibilityDescription: title)
+        volumeButton.toolTip = title; volumeButton.contentTintColor = muted ? .secondaryLabelColor : .labelColor
         volumeSlider?.isEnabled = !muted
     }
 
-    // MARK: - Timeline delegate
+    private var exportVolume: Float { RecordingResultAudioPolicy.exportVolume(sliderVolume: playbackVolume, isMuted: isMuted) }
 
-    func timelineDidChangeSelection(start: Double, end: Double) { trimStart = start; trimEnd = end }
     func timelineDidScrub(to position: Double, scrubbing: Bool) { pause(); seek(position) }
+    func timelineDidChangeSelection(start: Double, end: Double) {
+        pause(); trimStart = start; trimEnd = end
+        if let p = player?.currentTime().seconds, p < start || p > end { seek(start) }
+        positionLabel.stringValue = VideoTimelineView.format((player?.currentTime().seconds ?? start) - trimStart)
+    }
     func timelineDidChangePendingDelete(start: Double, end: Double) {
-        guard presentationMode == .advanced else { return }
-        pendingDeleteStart = start
-        pendingDeleteEnd = end
-        syncDeleteButton()
+        pendingDeleteStart = start; pendingDeleteEnd = end; syncDeleteButton()
     }
-    func timelineDidCommitDeleteSelection() {
-        guard presentationMode == .advanced else { return }
-        commitPendingDelete()
-    }
-    func timelineDidRequestUndo() { undoLastEdit() }
-
-    fileprivate func handleEditorKey(_ event: NSEvent) -> Bool {
-        if presentationMode == .advanced,
-           event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command),
-           event.charactersIgnoringModifiers?.lowercased() == "z" {
-            undoLastEdit()
-            return true
-        }
-        if presentationMode == .advanced, (event.keyCode == 51 || event.keyCode == 117) {
-            commitPendingDelete()
-            return true
-        }
-        return false
-    }
-
-    @objc private func transitionChanged() {
-        let index = transitionPopup.indexOfSelectedItem
-        guard Transition.allCases.indices.contains(index) else { return }
-        selectedTransition = Transition.allCases[index]
-        // The popup is a single global control. Apply the newly chosen
-        // transition to the existing append boundaries and rebuild the preview
-        // so switching (e.g. Fade to Black -> Fade to White) takes effect
-        // immediately instead of keeping the transition captured at append time.
-        guard !joinTransitions.isEmpty else { return }
-        let isAppendJoin = joinKinds.map { kind -> Bool in
-            if case .append = kind { return true }
-            return false
-        }
-        let updated = Self.updatedJoinTransitions(current: joinTransitions,
-                                                  isAppendJoin: isAppendJoin,
-                                                  newTransition: selectedTransition)
-        guard updated != joinTransitions else { return }
-        pushUndoSnapshot()
-        joinTransitions = updated
-        rebuildPlayer()
-        syncTimeline()
-    }
-
-    /// Recomputes join transitions when the (global) transition popup changes:
-    /// every append boundary adopts the newly chosen transition, while
-    /// delete-seam joins keep their existing transition.
-    static func updatedJoinTransitions(current: [Transition], isAppendJoin: [Bool], newTransition: Transition) -> [Transition] {
-        zip(current, isAppendJoin).map { $0.1 ? newTransition : $0.0 }
-    }
+    func timelineDidCommitDeleteSelection() { _ = commitPendingDeleteFromShortcut() }
+    func timelineDidRequestUndo() { _ = undoLastEdit() }
 
     private func syncDeleteButton() {
-        let selectedDuration = (pendingDeleteEnd ?? 0) - (pendingDeleteStart ?? 0)
-        deleteButton?.isEnabled = selectedDuration >= 0.05
+        if let s = pendingDeleteStart, let e = pendingDeleteEnd { deleteButton?.isEnabled = (e - s) >= 0.05 }
+        else { deleteButton?.isEnabled = false }
     }
 
-    // MARK: - Append
+    // MARK: - Edits (Append, Delete, Transitions, Undo)
+
+    @objc private func revealOriginalInFinder() { NSWorkspace.shared.activateFileViewerSelecting([originalURL]) }
+    @objc private func showAdvancedEditor() {
+        guard presentationMode == .lightweight else { return }
+        let frame = window?.frame
+        presentationMode = .advanced; window?.delegate = nil; window?.orderOut(nil); window = nil
+        buildWindow(); if let frame { window?.setFrame(frame, display: true) }
+        rebuildPlayer(); syncTimeline()
+    }
+    @objc private func transitionChanged() {
+        guard let idx = transitionPopup?.indexOfSelectedItem, Transition.allCases.indices.contains(idx) else { return }
+        selectedTransition = Transition.allCases[idx]
+        guard !joinTransitions.isEmpty else { return }
+        pushUndoSnapshot(); pause()
+        joinTransitions = Array(repeating: selectedTransition, count: joinTransitions.count)
+        rebuildPlayer()
+    }
 
     @objc private func appendClip() {
         pause()
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie]
-        panel.title = AppLocalization.string(
-            "recording.editor.append.open_panel.title",
-            defaultValue: "Select a Video to Append"
-        )
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        let asset = AVURLAsset(url: url)
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            let segment = await ClipSegment.load(asset: asset)
-            segments.append(segment)
-            joinTransitions.append(selectedTransition)
-            joinKinds.append(.append)
-            trimEnd = .greatestFiniteMagnitude // rebuild clamps to the new full duration
-            rebuildPlayer()
-            trimEnd = duration
-            seek(trimStart)
-            syncTimeline()
+        let open = NSOpenPanel()
+        open.title = AppLocalization.string("recording.editor.append_panel.title", defaultValue: "Append Video")
+        open.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie]; open.canChooseDirectories = false; open.allowsMultipleSelection = false
+        guard open.runModal() == .OK, let url = open.url else { return }
+        Task { @MainActor in
+            let seg = await ClipSegment.load(asset: AVURLAsset(url: url))
+            guard seg.durationSeconds > 0.01 else { return }
+            self.pushUndoSnapshot()
+            let wasAtEnd = abs(self.trimEnd - self.duration) < 0.05
+            self.segments.append(seg); self.joinKinds.append(.append); self.joinTransitions.append(self.selectedTransition)
+            self.rebuildPlayer()
+            if wasAtEnd { self.trimEnd = self.duration; self.syncTimeline() }
         }
     }
 
-    @objc private func commitPendingDelete() {
-        guard let pendingDeleteStart, let pendingDeleteEnd else { return }
-        deleteRange(start: pendingDeleteStart, end: pendingDeleteEnd)
-    }
-
-    private func deleteRange(start: Double, end: Double) {
-        let deleteStart = max(0, min(start, duration))
-        let deleteEnd = max(0, min(end, duration))
-        let deleteDuration = deleteEnd - deleteStart
-        guard deleteDuration >= 0.05, duration - deleteDuration >= 0.05 else { return }
-        pushUndoSnapshot()
-        let oldJoinTransitions = joinTransitions
-        let oldJoinKinds = joinKinds
-        let oldTrimStart = trimStart
-        let oldTrimEnd = trimEnd
-
-        struct Piece {
-            var segment: ClipSegment
-            var index: Int
-            var oldStart: Double
-            var oldEnd: Double
-            var segmentOldStart: Double
-            var segmentOldEnd: Double
-        }
-
-        var pieces: [Piece] = []
-        var cursor = 0.0
-        for (index, segment) in segments.enumerated() {
-            let segmentStart = cursor
-            let segmentEnd = cursor + segment.durationSeconds
-            let leftEnd = min(segmentEnd, deleteStart)
-            if leftEnd > segmentStart {
-                let keptDuration = leftEnd - segmentStart
-                pieces.append(Piece(
-                    segment: segment.replacingRange(CMTimeRange(start: segment.range.start, duration: cmTime(keptDuration))),
-                    index: index,
-                    oldStart: segmentStart,
-                    oldEnd: leftEnd,
-                    segmentOldStart: segmentStart,
-                    segmentOldEnd: segmentEnd
-                ))
-            }
-            let rightStart = max(segmentStart, deleteEnd)
-            if rightStart < segmentEnd {
-                let sourceOffset = rightStart - segmentStart
-                let keptDuration = segmentEnd - rightStart
-                pieces.append(Piece(
-                    segment: segment.replacingRange(CMTimeRange(
-                        start: CMTimeAdd(segment.range.start, cmTime(sourceOffset)),
-                        duration: cmTime(keptDuration)
-                    )),
-                    index: index,
-                    oldStart: rightStart,
-                    oldEnd: segmentEnd,
-                    segmentOldStart: segmentStart,
-                    segmentOldEnd: segmentEnd
-                ))
-            }
-            cursor = segmentEnd
-        }
-
-        segments = pieces.map(\.segment)
-        joinTransitions = []
-        joinKinds = []
-        for index in 1..<pieces.count {
-            let previous = pieces[index - 1]
-            let current = pieces[index]
-            if current.oldStart - previous.oldEnd > 0.001 {
-                joinTransitions.append(selectedTransition)
-                joinKinds.append(.delete)
-            } else if previous.index + 1 == current.index,
-                      abs(previous.oldEnd - previous.segmentOldEnd) <= 0.001,
-                      abs(current.oldStart - current.segmentOldStart) <= 0.001,
-                      oldJoinTransitions.indices.contains(previous.index) {
-                joinTransitions.append(oldJoinTransitions[previous.index])
-                joinKinds.append(oldJoinKinds[previous.index])
-            } else {
-                joinTransitions.append(.none)
-                joinKinds.append(.append)
-            }
-        }
-
-        func mappedTimeAfterDelete(_ time: Double) -> Double {
-            if time <= deleteStart { return time }
-            if time >= deleteEnd { return time - deleteDuration }
-            return deleteStart
-        }
-
-        trimStart = mappedTimeAfterDelete(oldTrimStart)
-        trimEnd = max(trimStart + 0.05, mappedTimeAfterDelete(oldTrimEnd))
-        rebuildPlayer()
-        trimEnd = min(trimEnd, duration)
-        seek(min(deleteStart, duration))
-        pendingDeleteStart = nil
-        pendingDeleteEnd = nil
-        timeline.clearPendingDeleteSelection()
-        syncDeleteButton()
-        syncTimeline()
+    @objc private func commitPendingDelete() { _ = commitPendingDeleteFromShortcut() }
+    private func commitPendingDeleteFromShortcut() -> Bool {
+        guard presentationMode == .advanced, let s = pendingDeleteStart, let e = pendingDeleteEnd, (e - s) >= 0.05 else { return false }
+        deleteRange(start: s, end: e); return true
     }
 
     private func pushUndoSnapshot() {
-        undoStack.append(EditorSnapshot(
-            segments: segments,
-            joinTransitions: joinTransitions,
-            joinKinds: joinKinds,
-            trimStart: trimStart,
-            trimEnd: trimEnd,
-            seekPosition: player?.currentTime().seconds ?? trimStart
-        ))
+        undoStack.append(EditSnapshot(segments: segments, joinKinds: joinKinds, joinTransitions: joinTransitions, trimStart: trimStart, trimEnd: trimEnd))
+        if undoStack.count > 30 { undoStack.removeFirst() }
     }
 
-    private func undoLastEdit() {
-        guard let snapshot = undoStack.popLast() else { return }
-        segments = snapshot.segments
-        joinTransitions = snapshot.joinTransitions
-        joinKinds = snapshot.joinKinds
-        trimStart = snapshot.trimStart
-        trimEnd = snapshot.trimEnd
-        pendingDeleteStart = nil
-        pendingDeleteEnd = nil
-        timeline.clearPendingDeleteSelection()
-        rebuildPlayer()
-        trimEnd = min(trimEnd, duration)
-        seek(min(snapshot.seekPosition, duration))
-        syncDeleteButton()
-        syncTimeline()
-    }
-
-    // MARK: - Save / Cancel
-
-    @objc private func revealOriginalInFinder() {
-        guard let originalURL else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([originalURL])
-    }
-
-    @objc private func showAdvancedEditor() {
-        guard presentationMode == .lightweight else { return }
-        tearDownPlayback()
-        window?.orderOut(nil)
-        window = nil
-        presentationMode = .advanced
-        buildWindow()
-        rebuildPlayer()
-    }
-
-    @objc private func cancel() { closeWindow(); onCancel?() }
-
-    @objc private func save() {
+    private func undoLastEdit() -> Bool {
+        guard let snap = undoStack.popLast() else { return false }
         pause()
-        if canSaveOriginalWithoutExport(), let originalURL {
-            closeWindow()
-            onSave?(originalURL)
-            return
+        segments = snap.segments; joinKinds = snap.joinKinds; joinTransitions = snap.joinTransitions
+        trimStart = snap.trimStart; trimEnd = snap.trimEnd
+        pendingDeleteStart = nil; pendingDeleteEnd = nil
+        timeline.clearPendingDeleteSelection(); syncDeleteButton(); rebuildPlayer(); return true
+    }
+
+    private func deleteRange(start: Double, end: Double) {
+        let dStart = max(0, min(start, duration)), dEnd = max(0, min(end, duration)), dDur = dEnd - dStart
+        guard dDur >= 0.05 else { return }
+        guard duration - dDur >= 0.05 else { NSSound.beep(); return }
+
+        var newSegs: [ClipSegment] = [], newKinds: [JoinKind] = [], newTrans: [Transition] = []
+        var cursor = 0.0, deletedSinceLastKept = false, pendingKind: JoinKind = .append, pendingTr: Transition = selectedTransition
+        func appendKept(_ seg: ClipSegment, viaDelete: Bool) {
+            if !newSegs.isEmpty {
+                newKinds.append(viaDelete ? .delete : pendingKind)
+                newTrans.append(viaDelete ? selectedTransition : pendingTr)
+            }
+            newSegs.append(seg); deletedSinceLastKept = false
         }
-        export { [weak self] url in
-            self?.closeWindow()
-            if let url { self?.onSave?(url) } else { self?.onCancel?() }
+        for (i, seg) in segments.enumerated() {
+            let s0 = cursor, s1 = cursor + seg.durationSeconds
+            if i > 0 { pendingKind = joinKinds[i - 1]; pendingTr = joinTransitions[i - 1] }
+            if s1 <= dStart || s0 >= dEnd {
+                appendKept(seg, viaDelete: deletedSinceLastKept)
+            } else {
+                if dStart > s0, let left = seg.sliced(startOffset: 0, endOffset: dStart - s0) { appendKept(left, viaDelete: deletedSinceLastKept) }
+                deletedSinceLastKept = true
+                if dEnd < s1, let right = seg.sliced(startOffset: dEnd - s0, endOffset: seg.durationSeconds) { appendKept(right, viaDelete: true) }
+            }
+            cursor = s1
+        }
+        guard !newSegs.isEmpty else { NSSound.beep(); return }
+
+        pushUndoSnapshot(); pause()
+        let oldStart = trimStart, oldEnd = trimEnd
+        segments = newSegs; joinKinds = newKinds; joinTransitions = newTrans
+        let mapped = Self.mappedTrimAfterDelete(oldTrimStart: oldStart, oldTrimEnd: oldEnd, deleteStart: dStart, deleteEnd: dEnd, newDuration: max(0.05, duration - dDur))
+        trimStart = mapped.start; trimEnd = mapped.end
+        rebuildPlayer()
+        let clamped = Self.mappedTrimAfterDelete(oldTrimStart: trimStart, oldTrimEnd: trimEnd, deleteStart: 0, deleteEnd: 0, newDuration: duration)
+        trimStart = clamped.start; trimEnd = clamped.end
+        seek(min(dStart, duration))
+        pendingDeleteStart = nil; pendingDeleteEnd = nil
+        timeline.clearPendingDeleteSelection(); syncDeleteButton(); syncTimeline()
+    }
+
+    static func mappedTrimAfterDelete(oldTrimStart: Double, oldTrimEnd: Double, deleteStart: Double, deleteEnd: Double,
+                                      newDuration: Double, minSpan: Double = 0.05) -> (start: Double, end: Double) {
+        let dDur = max(0, deleteEnd - deleteStart)
+        func map(_ t: Double) -> Double { t <= deleteStart ? t : (t >= deleteEnd ? t - dDur : deleteStart) }
+        let safeDur = max(0, newDuration), span = min(minSpan, safeDur)
+        var s = min(max(0, map(oldTrimStart)), safeDur), e = min(max(0, map(oldTrimEnd)), safeDur)
+        if e - s < span {
+            if s + span <= safeDur { e = s + span } else { e = safeDur; s = max(0, safeDur - span) }
+        }
+        return (s, e)
+    }
+
+    static func nonOverlappingAudioFadeDurations(segmentDuration: Double, hasFadeIn: Bool, hasFadeOut: Bool, requestedFade: Double) -> (fadeIn: Double, fadeOut: Double) {
+        let safe = max(0, segmentDuration), req = max(0, requestedFade)
+        if hasFadeIn && hasFadeOut { let h = min(req, safe / 2); return (h, h) }
+        return (hasFadeIn ? min(req, safe) : 0, hasFadeOut ? min(req, safe) : 0)
+    }
+
+    // MARK: - Save & Composition
+
+    @objc private func cancel() { finish(result: nil) }
+    @objc private func save() {
+        guard !exporting else { return }
+        pause()
+        let untouched = segments.count == 1 && segments[0].url == originalURL &&
+            CMTimeCompare(segments[0].timeRange.start, .zero) == 0 && trimStart < 0.05 && (duration - trimEnd) < 0.05 &&
+            !RecordingResultAudioPolicy.requiresExport(sliderVolume: playbackVolume, isMuted: isMuted)
+        if untouched { finish(result: originalURL); return }
+
+        exporting = true
+        let comp = buildComposition()
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent(RecordingFileNaming.temporaryMovieFilename(profile: outputProfile))
+        try? FileManager.default.removeItem(at: out)
+        guard let session = AVAssetExportSession(asset: comp.composition, presetName: AVAssetExportPresetHighestQuality) else {
+            exporting = false; finish(result: originalURL); return
+        }
+        session.outputURL = out; session.outputFileType = outputProfile.avFileType
+        session.videoComposition = comp.videoComposition; session.audioMix = comp.audioMix
+        session.timeRange = CMTimeRange(start: CMTime(seconds: trimStart, preferredTimescale: 600),
+                                        end: CMTime(seconds: trimEnd, preferredTimescale: 600))
+        nonisolated(unsafe) let exp = session
+        exp.exportAsynchronously {
+            Task { @MainActor in
+                self.exporting = false
+                self.finish(result: exp.status == .completed ? out : self.originalURL)
+            }
         }
     }
 
-    private func canSaveOriginalWithoutExport() -> Bool {
-        guard segments.count == 1, joinTransitions.isEmpty else { return false }
-        guard !RecordingResultAudioPolicy.requiresExport(
-            sliderVolume: playbackVolume,
-            isMuted: isMuted
-        ) else { return false }
-        guard abs(segments[0].range.start.seconds) <= 1.0 / 600.0,
-              abs(segments[0].range.duration.seconds - duration) <= 1.0 / 600.0 else { return false }
-        let tolerance = 1.0 / 600.0
-        return trimStart <= tolerance && abs(trimEnd - duration) <= tolerance
-    }
+    func windowWillClose(_ notification: Notification) { if !didFinish { finish(result: nil) } }
 
-    func windowWillClose(_ notification: Notification) {
-        tearDownPlayback()
-        window = nil
+    private func finish(result: URL?) {
+        guard !didFinish else { return }
+        didFinish = true; pause()
+        if let obs = timeObserver { player?.removeTimeObserver(obs); timeObserver = nil }
+        player = nil; window?.delegate = nil; window?.orderOut(nil); window = nil
         NSApp.setActivationPolicy(.accessory)
-        onCancel?(); onCancel = nil; onSave = nil
+        if let result { onSave?(result) } else { onCancel?() }
+        onSave = nil; onCancel = nil
     }
 
-    private func closeWindow() {
-        tearDownPlayback()
-        window?.orderOut(nil)
-        window = nil
-        NSApp.setActivationPolicy(.accessory)
-    }
-
-    private func tearDownPlayback() {
-        if let observer = timeObserver {
-            player?.removeTimeObserver(observer)
-            timeObserver = nil
-        }
-        player?.pause()
-        playerView?.player = nil
-        player = nil
-        isPlaying = false
-        playButton?.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
-    }
-
-    // MARK: - Composition
-
-    private struct Built {
-        let composition: AVMutableComposition
-        let videoComposition: AVMutableVideoComposition?
-        let audioMix: AVMutableAudioMix?
-    }
-
-    private struct AudioSegment {
-        let track: AVMutableCompositionTrack
-        let start: CMTime
-        let end: CMTime
-    }
-
-    private func cmTime(_ seconds: Double) -> CMTime {
-        CMTime(seconds: seconds, preferredTimescale: 600)
-    }
-
-    private func buildComposition() -> Built {
+    private func buildComposition() -> BuiltComposition {
         let comp = AVMutableComposition()
-        guard let vTrack = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
-            return Built(composition: comp, videoComposition: nil, audioMix: nil)
-        }
-        var audioSegments: [AudioSegment] = []
-        var cursor = CMTime.zero
-        var boundaries: [CMTime] = []
-        var segments: [(start: CMTime, size: CGSize)] = []
-        var renderSize = CGSize(width: 1280, height: 720)
-        for (index, segment) in self.segments.enumerated() {
-            if let v = segment.videoTrack {
-                try? vTrack.insertTimeRange(segment.range, of: v, at: cursor)
-                let size = segment.displaySize ?? renderSize
-                segments.append((cursor, size))
-                if index == 0 { renderSize = size }
-                renderSize.width = max(renderSize.width, size.width)
-                renderSize.height = max(renderSize.height, size.height)
+        let vTrack = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
+        let aTracks = (0..<maxAudioTracks()).map { _ in comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) }.compactMap { $0 }
+        var aActive: [[ActiveAudioSegment]] = Array(repeating: [], count: aTracks.count)
+        var cursor = CMTime.zero, joinTimes: [CMTime] = [], instructions: [AVMutableVideoCompositionInstruction] = []
+        let targetSize = segments.first.map { displaySize(of: $0) } ?? CGSize(width: 1920, height: 1080)
+
+        for (i, seg) in segments.enumerated() {
+            if i > 0 { joinTimes.append(cursor) }
+            if let sv = seg.asset.tracks(withMediaType: .video).first, let vt = vTrack {
+                try? vt.insertTimeRange(seg.timeRange, of: sv, at: cursor)
+                let instr = AVMutableVideoCompositionInstruction(); instr.timeRange = CMTimeRange(start: cursor, duration: seg.timeRange.duration)
+                let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vt)
+                layer.setTransform(aspectFitTransform(for: seg, into: targetSize), at: cursor)
+                instr.layerInstructions = [layer]; instructions.append(instr)
             }
-            for a in segment.audioTracks {
-                if let track = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-                    try? track.insertTimeRange(segment.range, of: a, at: cursor)
-                    audioSegments.append(AudioSegment(track: track, start: cursor, end: CMTimeAdd(cursor, segment.duration)))
-                }
+            for (ti, sa) in seg.asset.tracks(withMediaType: .audio).enumerated() where ti < aTracks.count {
+                try? aTracks[ti].insertTimeRange(seg.timeRange, of: sa, at: cursor)
+                aActive[ti].append(ActiveAudioSegment(start: cursor, end: CMTimeAdd(cursor, seg.timeRange.duration)))
             }
-            cursor = CMTimeAdd(cursor, segment.duration)
-            if index < self.segments.count - 1 { boundaries.append(cursor) }
+            cursor = CMTimeAdd(cursor, seg.timeRange.duration)
         }
 
-        // Keep the original media graph when no visual or audio adjustment is
-        // required. Volume/mute still creates an audio mix even for one clip.
-        let fades = zip(boundaries, joinTransitions).filter { $0.1 != .none }
-        let needsScaling = segments.contains { abs($0.size.width - renderSize.width) > 1 || abs($0.size.height - renderSize.height) > 1 }
-        let needsAudioAdjustment = RecordingResultAudioPolicy.requiresExport(
-            sliderVolume: playbackVolume,
-            isMuted: isMuted
-        )
-        guard !fades.isEmpty || needsScaling || needsAudioAdjustment else {
-            return Built(composition: comp, videoComposition: nil, audioMix: nil)
+        let fadeDur = CMTime(seconds: 1.0, preferredTimescale: 600)
+        var vComp: AVMutableVideoComposition?
+        if segments.count > 1 || joinTransitions.contains(.fadeThroughBlack) {
+            let vc = AVMutableVideoComposition(); vc.renderSize = targetSize; vc.frameDuration = CMTime(value: 1, timescale: 30)
+            vc.instructions = applyTransitions(to: instructions, joinTimes: joinTimes, fadeDuration: fadeDur)
+            vComp = vc
         }
-
-        let fadeDur = CMTime(seconds: 1, preferredTimescale: 600)
-        let audioMix = buildAudioMix(
-            for: audioSegments,
-            fades: fades,
-            fadeDuration: fadeDur
-        )
-        guard !fades.isEmpty || needsScaling else {
-            return Built(composition: comp, videoComposition: nil, audioMix: audioMix)
-        }
-        let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vTrack)
-        // Aspect-fill each clip into the (largest) render size, centered, so
-        // smaller segments magnify to fill instead of leaving blank borders.
-        for seg in segments {
-            let scale = max(renderSize.width / seg.size.width, renderSize.height / seg.size.height)
-            let tx = (renderSize.width - seg.size.width * scale) / 2
-            let ty = (renderSize.height - seg.size.height * scale) / 2
-            let transform = CGAffineTransform(scaleX: scale, y: scale).concatenating(CGAffineTransform(translationX: tx, y: ty))
-            layer.setTransform(transform, at: seg.start)
-        }
-        // Opacity ramps for all fades live on a single layer instruction, so
-        // adjacent fades must not overlap or `setOpacityRamp` throws. Clamp each
-        // fade against its neighbouring faded boundaries (splitting the gap so
-        // ramps meet at the midpoint) and against the composition edges.
-        for (index, entry) in fades.enumerated() {
-            let time = entry.0
-            let previousBoundary = index > 0 ? fades[index - 1].0 : nil
-            let nextBoundary = index < fades.count - 1 ? fades[index + 1].0 : nil
-            let ranges = transitionRanges(at: time, fadeDuration: fadeDur, compositionDuration: comp.duration,
-                                          previousBoundary: previousBoundary, nextBoundary: nextBoundary)
-            if let outRange = ranges.out {
-                layer.setOpacityRamp(fromStartOpacity: 1, toEndOpacity: 0, timeRange: outRange)
-            }
-            if let inRange = ranges.in {
-                layer.setOpacityRamp(fromStartOpacity: 0, toEndOpacity: 1, timeRange: inRange)
-            }
-        }
-        let instruction = AVMutableVideoCompositionInstruction()
-        instruction.timeRange = CMTimeRange(start: .zero, duration: comp.duration)
-        instruction.layerInstructions = [layer]
-        // Use an explicit sRGB color; NSColor.white.cgColor is in a gray color
-        // space that AVFoundation can misinterpret (greenish/black fades).
-        let wantsWhite = fades.contains { $0.1 == .fadeWhite }
-        instruction.backgroundColor = CGColor(srgbRed: wantsWhite ? 1 : 0,
-                                              green: wantsWhite ? 1 : 0,
-                                              blue: wantsWhite ? 1 : 0, alpha: 1)
-        let vc = AVMutableVideoComposition()
-        vc.instructions = [instruction]
-        vc.renderSize = renderSize
-        vc.frameDuration = CMTime(value: 1, timescale: 30)
-        return Built(composition: comp, videoComposition: vc, audioMix: audioMix)
+        return BuiltComposition(composition: comp, videoComposition: vComp,
+                                audioMix: buildAudioMix(audioTracks: aTracks, activeSegments: aActive, joinTimes: joinTimes, fadeDuration: fadeDur))
     }
 
-    private func transitionRanges(at time: CMTime, fadeDuration: CMTime, compositionDuration: CMTime,
-                                  previousBoundary: CMTime? = nil, nextBoundary: CMTime? = nil) -> (out: CMTimeRange?, in: CMTimeRange?) {
-        let timescale = fadeDuration.timescale
-        // Available space before this boundary: to the composition start, or to
-        // the midpoint with the previous faded boundary so the two ramps meet
-        // instead of overlapping.
-        let spaceBefore: Double
-        if let previousBoundary {
-            spaceBefore = max(0, (time.seconds - previousBoundary.seconds) / 2)
-        } else {
-            spaceBefore = max(0, time.seconds)
-        }
-        let spaceAfter: Double
-        if let nextBoundary {
-            spaceAfter = max(0, (nextBoundary.seconds - time.seconds) / 2)
-        } else {
-            spaceAfter = max(0, compositionDuration.seconds - time.seconds)
-        }
-        let outSeconds = min(fadeDuration.seconds, spaceBefore)
-        let inSeconds = min(fadeDuration.seconds, spaceAfter)
-        let outDuration = CMTime(seconds: outSeconds, preferredTimescale: timescale)
-        let inDuration = CMTime(seconds: inSeconds, preferredTimescale: timescale)
-        let outRange = outSeconds > 0 ? CMTimeRange(start: CMTimeSubtract(time, outDuration), duration: outDuration) : nil
-        let inRange = inSeconds > 0 ? CMTimeRange(start: time, duration: inDuration) : nil
-        return (outRange, inRange)
+    private func maxAudioTracks() -> Int {
+        segments.map { $0.asset.tracks(withMediaType: .audio).count }.max() ?? 0
     }
 
-    private func buildAudioMix(for audioSegments: [AudioSegment], fades: [(CMTime, Transition)], fadeDuration: CMTime) -> AVMutableAudioMix? {
-        guard !audioSegments.isEmpty else { return nil }
-        let exportVolume = RecordingResultAudioPolicy.exportVolume(
-            sliderVolume: playbackVolume,
-            isMuted: isMuted
-        )
-        guard !fades.isEmpty || abs(exportVolume - 1) > 0.0001 else { return nil }
-        let parameters = audioSegments.map { audioSegment in
-            let parameter = AVMutableAudioMixInputParameters(track: audioSegment.track)
-            parameter.setVolume(exportVolume, at: .zero)
-            for (time, _) in fades {
-                if sameTime(audioSegment.end, time) {
-                    let duration = min(fadeDuration.seconds, max(0, CMTimeSubtract(audioSegment.end, audioSegment.start).seconds))
-                    if duration > 0 {
-                        let fade = CMTime(seconds: duration, preferredTimescale: fadeDuration.timescale)
-                        let fadeStart = CMTimeSubtract(audioSegment.end, fade)
-                        parameter.setVolume(exportVolume, at: fadeStart)
-                        parameter.setVolumeRamp(
-                            fromStartVolume: exportVolume,
-                            toEndVolume: 0,
-                            timeRange: CMTimeRange(start: fadeStart, duration: fade)
-                        )
-                        parameter.setVolume(0, at: audioSegment.end)
-                    }
-                }
-                if sameTime(audioSegment.start, time) {
-                    let duration = min(fadeDuration.seconds, max(0, CMTimeSubtract(audioSegment.end, audioSegment.start).seconds))
-                    if duration > 0 {
-                        let fade = CMTime(seconds: duration, preferredTimescale: fadeDuration.timescale)
-                        parameter.setVolume(0, at: audioSegment.start)
-                        parameter.setVolumeRamp(
-                            fromStartVolume: 0,
-                            toEndVolume: exportVolume,
-                            timeRange: CMTimeRange(start: audioSegment.start, duration: fade)
-                        )
-                        parameter.setVolume(exportVolume, at: CMTimeAdd(audioSegment.start, fade))
-                    }
+    private func displaySize(of seg: ClipSegment) -> CGSize {
+        let r = CGRect(origin: .zero, size: seg.naturalSize).applying(seg.preferredTransform)
+        return CGSize(width: max(2, round(abs(r.width))), height: max(2, round(abs(r.height))))
+    }
+
+    private func aspectFitTransform(for seg: ClipSegment, into target: CGSize) -> CGAffineTransform {
+        let r = CGRect(origin: .zero, size: seg.naturalSize).applying(seg.preferredTransform)
+        let norm = seg.preferredTransform.concatenating(CGAffineTransform(translationX: -r.minX, y: -r.minY))
+        let scale = min(target.width / max(1, r.width), target.height / max(1, r.height))
+        let dx = (target.width - r.width * scale) / 2, dy = (target.height - r.height * scale) / 2
+        return norm.concatenating(CGAffineTransform(scaleX: scale, y: scale)).concatenating(CGAffineTransform(translationX: dx, y: dy))
+    }
+
+    private func applyTransitions(to instructions: [AVMutableVideoCompositionInstruction], joinTimes: [CMTime], fadeDuration: CMTime) -> [AVMutableVideoCompositionInstruction] {
+        guard instructions.count > 1 else { return instructions }
+        for (i, jt) in joinTimes.enumerated() where i < joinTransitions.count && joinTransitions[i] == .fadeThroughBlack {
+            if let prev = instructions[i].layerInstructions.first as? AVMutableVideoCompositionLayerInstruction {
+                let d = min(fadeDuration.seconds, instructions[i].timeRange.duration.seconds / 2)
+                if d > 0 {
+                    let f = CMTime(seconds: d, preferredTimescale: fadeDuration.timescale)
+                    prev.setOpacityRamp(fromStartOpacity: 1, toEndOpacity: 0, timeRange: CMTimeRange(start: CMTimeSubtract(jt, f), duration: f))
                 }
             }
-            return parameter
+            if let next = instructions[i + 1].layerInstructions.first as? AVMutableVideoCompositionLayerInstruction {
+                let d = min(fadeDuration.seconds, instructions[i + 1].timeRange.duration.seconds / 2)
+                if d > 0 {
+                    next.setOpacityRamp(fromStartOpacity: 0, toEndOpacity: 1, timeRange: CMTimeRange(start: jt, duration: CMTime(seconds: d, preferredTimescale: fadeDuration.timescale)))
+                }
+            }
         }
+        return instructions
+    }
+
+    private func buildAudioMix(audioTracks: [AVMutableCompositionTrack], activeSegments: [[ActiveAudioSegment]], joinTimes: [CMTime], fadeDuration: CMTime) -> AVMutableAudioMix? {
+        guard !audioTracks.isEmpty else { return nil }
+        let fades = zip(joinTimes, joinTransitions).filter { $0.1 == .fadeThroughBlack }
+        let needsVol = RecordingResultAudioPolicy.requiresExport(sliderVolume: playbackVolume, isMuted: isMuted)
+        guard !fades.isEmpty || needsVol else { return nil }
         let mix = AVMutableAudioMix()
-        mix.inputParameters = parameters
+        let sameTime: (CMTime, CMTime) -> Bool = { abs(CMTimeSubtract($0, $1).seconds) < 0.01 }
+        mix.inputParameters = audioTracks.enumerated().map { idx, track in
+            let p = AVMutableAudioMixInputParameters(track: track)
+            p.setVolume(exportVolume, at: .zero)
+            for seg in activeSegments[idx] {
+                let d = Self.nonOverlappingAudioFadeDurations(
+                    segmentDuration: max(0, CMTimeSubtract(seg.end, seg.start).seconds),
+                    hasFadeIn: fades.contains { sameTime(seg.start, $0.0) },
+                    hasFadeOut: fades.contains { sameTime(seg.end, $0.0) },
+                    requestedFade: fadeDuration.seconds
+                )
+                if d.fadeIn > 0 {
+                    let f = CMTime(seconds: d.fadeIn, preferredTimescale: fadeDuration.timescale)
+                    p.setVolume(0, at: seg.start); p.setVolumeRamp(fromStartVolume: 0, toEndVolume: exportVolume, timeRange: CMTimeRange(start: seg.start, duration: f))
+                    p.setVolume(exportVolume, at: CMTimeAdd(seg.start, f))
+                }
+                if d.fadeOut > 0 {
+                    let f = CMTime(seconds: d.fadeOut, preferredTimescale: fadeDuration.timescale)
+                    let fs = CMTimeSubtract(seg.end, f)
+                    p.setVolume(exportVolume, at: fs); p.setVolumeRamp(fromStartVolume: exportVolume, toEndVolume: 0, timeRange: CMTimeRange(start: fs, duration: f))
+                    p.setVolume(0, at: seg.end)
+                }
+            }
+            return p
+        }
         return mix
-    }
-
-    private func sameTime(_ lhs: CMTime, _ rhs: CMTime) -> Bool {
-        abs(lhs.seconds - rhs.seconds) <= 1.0 / 600.0
-    }
-
-    private func export(completion: @escaping (URL?) -> Void) {
-        let built = buildComposition()
-        let range = CMTimeRange(
-            start: CMTime(seconds: trimStart, preferredTimescale: 600),
-            end: CMTime(seconds: trimEnd, preferredTimescale: 600)
-        )
-        let out = FileManager.default.temporaryDirectory.appendingPathComponent(RecordingFileNaming.temporaryEditFilename(profile: outputProfile))
-        guard let session = AVAssetExportSession(asset: built.composition, presetName: AVAssetExportPresetHighestQuality) else {
-            completion(nil); return
-        }
-        session.outputURL = out
-        session.outputFileType = outputProfile.avFileType
-        session.timeRange = range
-        session.videoComposition = built.videoComposition
-        session.audioMix = built.audioMix
-        nonisolated(unsafe) let unsafeSession = session
-        nonisolated(unsafe) let cb = completion
-        session.exportAsynchronously {
-            let ok = unsafeSession.status == .completed
-            Task { @MainActor in cb(ok ? out : nil) }
-        }
     }
 }

@@ -13,13 +13,11 @@ enum ZoomScrollInputPolicy {
         minimum: CGFloat,
         maximum: CGFloat
     ) -> CGFloat {
-        guard current.isFinite,
-              scrollingDeltaY.isFinite,
-              minimum.isFinite,
-              maximum.isFinite,
-              minimum > 0,
-              maximum >= minimum,
-              scrollingDeltaY != 0 else {
+        guard minimum.isFinite, maximum.isFinite, minimum > 0, maximum >= minimum else {
+            return current.isFinite ? current : 1
+        }
+        guard current.isFinite else { return minimum }
+        guard scrollingDeltaY.isFinite, scrollingDeltaY != 0 else {
             return min(max(current, minimum), maximum)
         }
 

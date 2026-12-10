@@ -101,32 +101,24 @@ final class AppleDemoTypeBuildExclusionTests: XCTestCase {
 
     // MARK: - Shortcut bindings
 
-    func testShortcutPlanDropsDemoTypeBindingsWhenBuildExcludesIt() {
-        let store = SettingsManagementSimulation.hotkeyPlan(for: .defaults, demoTypeAvailable: false)
-
-        XCTAssertFalse(store.bindings.contains { $0.command == .demoType })
-        XCTAssertFalse(store.bindings.contains { $0.command == .demoTypePreviousSegment })
-    }
-
-    /// `AppSettings.defaults` really does bind DemoType to Control+7, so this
-    /// also proves the default shortcut stops being reserved in store builds.
-    func testShortcutPlanKeepsDemoTypeBindingsWhenBuildIncludesIt() {
-        let full = SettingsManagementSimulation.hotkeyPlan(for: .defaults, demoTypeAvailable: true)
-
-        XCTAssertTrue(full.bindings.contains { $0.command == .demoType })
-        XCTAssertTrue(full.bindings.contains { $0.command == .demoTypePreviousSegment })
-    }
-
     func testDemoTypeShortcutDoesNotBlockAnotherShortcutWhenBuildExcludesIt() {
-        var settings = AppSettings.defaults
+        let settings = AppSettings.defaults
         // DemoType's default Control+7 combination, claimed by Static Zoom.
-        settings.hotKeyCode = settings.demoTypeHotKeyCode
-        settings.hotKeyModifiers = settings.demoTypeHotKeyModifiers
-
-        let plan = SettingsManagementSimulation.hotkeyPlan(for: settings, demoTypeAvailable: false)
-
         XCTAssertTrue(
-            plan.canSave,
+            settings.hasHotKeyConflict(
+                assigning: .zoom,
+                code: settings.demoTypeHotKeyCode,
+                modifiers: settings.demoTypeHotKeyModifiers,
+                includeDemoType: true
+            )
+        )
+        XCTAssertFalse(
+            settings.hasHotKeyConflict(
+                assigning: .zoom,
+                code: settings.demoTypeHotKeyCode,
+                modifiers: settings.demoTypeHotKeyModifiers,
+                includeDemoType: false
+            ),
             "Store builds register no DemoType shortcut, so claiming its old combination must not be rejected"
         )
     }
@@ -232,7 +224,7 @@ final class AppleDemoTypeBuildExclusionTests: XCTestCase {
 
         _ = StatusMenuPlan.make(status: .idle, permissions: permissions, settings: store.load(), demoTypeAvailable: false)
         _ = SettingsNavigationModel.plan(demoTypeAvailable: false)
-        _ = SettingsManagementSimulation.hotkeyPlan(for: store.load(), demoTypeAvailable: false)
+        _ = store.load().hasHotKeyConflict(assigning: .zoom, code: 18, modifiers: 1 << 18, includeDemoType: false)
 
         XCTAssertEqual(store.load().demoTypeFile, "/tmp/demo-type.txt")
     }

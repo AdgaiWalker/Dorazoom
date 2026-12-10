@@ -1,5 +1,7 @@
-#if DORAZOOM_APP_STORE
 import AppKit
+#if !DORAZOOM_APP_STORE
+import PasteTapBridge
+#endif
 
 struct HotkeyFallbackBinding: Equatable, Sendable {
     var command: AppCommand
@@ -13,9 +15,7 @@ enum HotkeyFallbackPermissionAction: Equatable, Sendable {
     case waitForRelaunch
 }
 
-/// The sandboxed store build does not install a global event tap. Carbon
-/// hotkeys remain available when macOS accepts them; this fallback is a
-/// deliberate no-op because it would require Input Monitoring.
+#if DORAZOOM_APP_STORE
 @MainActor
 final class HotkeyFallbackPermissionSession {
     func action(hasListenAccess: Bool) -> HotkeyFallbackPermissionAction {
@@ -25,48 +25,19 @@ final class HotkeyFallbackPermissionSession {
 
 @MainActor
 final class SystemHotkeyFallbackEventTap {
-    init(
-        bindings: [HotkeyFallbackBinding],
-        permissionRelaunchCoordinator: PermissionRelaunchCoordinator?,
-        permissionSession: HotkeyFallbackPermissionSession = HotkeyFallbackPermissionSession(),
-        commandHandler: @escaping (AppCommand) -> Void,
-        installer: AnyObject? = nil
-    ) {}
-
+    init(bindings: [HotkeyFallbackBinding], permissionRelaunchCoordinator: PermissionRelaunchCoordinator?,
+         permissionSession: HotkeyFallbackPermissionSession = HotkeyFallbackPermissionSession(),
+         commandHandler: @escaping (AppCommand) -> Void, installer: AnyObject? = nil) {}
     func start() -> Bool { false }
     func stop() {}
 }
-
 #else
-import AppKit
-import PasteTapBridge
-
-struct HotkeyFallbackBinding: Equatable, Sendable {
-    var command: AppCommand
-    var keyCode: Int
-    var modifiers: Set<KeyboardModifier>
-}
-
-enum HotkeyFallbackPermissionAction: Equatable, Sendable {
-    case installEventTap
-    case promptForAuthorization
-    case waitForRelaunch
-}
-
-/// Keeps the keyboard-listen permission prompt one-shot for the lifetime of the
-/// app. Settings changes recreate the fallback event tap, so the prompt state
-/// must live above an individual tap instance.
 @MainActor
 final class HotkeyFallbackPermissionSession {
     private var didPromptForAuthorization = false
-
     func action(hasListenAccess: Bool) -> HotkeyFallbackPermissionAction {
-        if hasListenAccess {
-            return .installEventTap
-        }
-        guard !didPromptForAuthorization else {
-            return .waitForRelaunch
-        }
+        if hasListenAccess { return .installEventTap }
+        guard !didPromptForAuthorization else { return .waitForRelaunch }
         didPromptForAuthorization = true
         return .promptForAuthorization
     }
@@ -76,18 +47,13 @@ final class HotkeyFallbackPermissionSession {
 final class HotkeyFallbackEventTapController {
     private let bindings: [HotkeyFallbackBinding]
     private let commandHandler: (AppCommand) -> Void
-
     init(bindings: [HotkeyFallbackBinding], commandHandler: @escaping (AppCommand) -> Void) {
-        self.bindings = bindings
-        self.commandHandler = commandHandler
+        self.bindings = bindings; self.commandHandler = commandHandler
     }
-
     func handle(keyCode: Int64, modifiers: Set<KeyboardModifier>, isSynthetic: Bool) -> EventTapHandlingDecision {
-        guard !isSynthetic else { return .passThrough }
-        guard let binding = bindings.first(where: { $0.keyCode == Int(keyCode) && $0.modifiers == modifiers }) else {
+        guard !isSynthetic, let binding = bindings.first(where: { $0.keyCode == Int(keyCode) && $0.modifiers == modifiers }) else {
             return .passThrough
         }
-
         commandHandler(binding.command)
         return .suppressOriginal
     }
@@ -107,13 +73,9 @@ final class SystemHotkeyFallbackEventTap {
     private let installer: HotkeyFallbackEventTapInstalling
     private var isRunning = false
 
-    init(
-        bindings: [HotkeyFallbackBinding],
-        permissionRelaunchCoordinator: PermissionRelaunchCoordinator?,
-        permissionSession: HotkeyFallbackPermissionSession = HotkeyFallbackPermissionSession(),
-        commandHandler: @escaping (AppCommand) -> Void,
-        installer: HotkeyFallbackEventTapInstalling? = nil
-    ) {
+    init(bindings: [HotkeyFallbackBinding], permissionRelaunchCoordinator: PermissionRelaunchCoordinator?,
+         permissionSession: HotkeyFallbackPermissionSession = HotkeyFallbackPermissionSession(),
+         commandHandler: @escaping (AppCommand) -> Void, installer: HotkeyFallbackEventTapInstalling? = nil) {
         self.bindings = bindings
         self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
         self.permissionSession = permissionSession
@@ -123,15 +85,11 @@ final class SystemHotkeyFallbackEventTap {
 
     @discardableResult
     func start() -> Bool {
-        guard !bindings.isEmpty else { return true }
-        guard !isRunning else { return true }
+        guard !bindings.isEmpty, !isRunning else { return true }
         guard ensureListenAccess() else { return false }
-
         let installed = installer.install()
         isRunning = installed
-        if !installed {
-            NSLog("DoraZoom hotkey fallback event tap could not be installed.")
-        }
+        if !installed { NSLog("DoraZoom hotkey fallback event tap could not be installed.") }
         return installed
     }
 
@@ -143,37 +101,16 @@ final class SystemHotkeyFallbackEventTap {
 
     private func ensureListenAccess() -> Bool {
         switch permissionSession.action(hasListenAccess: CGPreflightListenEventAccess()) {
-        case .installEventTap:
-            return true
-        case .waitForRelaunch:
-            return false
-        case .promptForAuthorization:
-            break
+        case .installEventTap: return true
+        case .waitForRelaunch: return false
+        case .promptForAuthorization: break
         }
-
         let alert = NSAlert()
-        alert.messageText = AppLocalization.string(
-            "hotkey_fallback.permission.title",
-            defaultValue: "Enable DoraZoom Shortcuts"
-        )
-        alert.informativeText = AppLocalization.string(
-            "hotkey_fallback.permission.message",
-            defaultValue: """
-            macOS reserves some Control+number shortcuts. DoraZoom needs permission to monitor keyboard input so it can use fallback shortcuts that match ZoomIt.
-
-            If DoraZoom is already enabled in System Settings but the shortcuts still do not work, quit and reopen DoraZoom. You will not be asked again during this session.
-            """
-        )
-        alert.addButton(withTitle: AppLocalization.string(
-            "permission_prompt.continue",
-            defaultValue: "Continue"
-        ))
-        alert.addButton(withTitle: AppLocalization.string(
-            "permission_prompt.not_now",
-            defaultValue: "Not Now"
-        ))
+        alert.messageText = AppLocalization.string("hotkey_fallback.permission.title", defaultValue: "Enable DoraZoom Shortcuts")
+        alert.informativeText = AppLocalization.string("hotkey_fallback.permission.message", defaultValue: "macOS reserves some Control+number shortcuts. DoraZoom needs permission to monitor keyboard input so it can use fallback shortcuts that match ZoomIt.\n\nIf DoraZoom is already enabled in System Settings but the shortcuts still do not work, quit and reopen DoraZoom. You will not be asked again during this session.")
+        alert.addButton(withTitle: AppLocalization.string("permission_prompt.continue", defaultValue: "Continue"))
+        alert.addButton(withTitle: AppLocalization.string("permission_prompt.not_now", defaultValue: "Not Now"))
         guard alert.runModal() == .alertFirstButtonReturn else { return false }
-
         permissionRelaunchCoordinator?.notePermissionFlowMayRequireRelaunch()
         _ = CGRequestListenEventAccess()
         return CGPreflightListenEventAccess()
@@ -183,68 +120,37 @@ final class SystemHotkeyFallbackEventTap {
 @MainActor
 final class CGHotkeyFallbackEventTapInstaller: HotkeyFallbackEventTapInstalling {
     private static let injectedEventMarker: Int64 = 0x445A484B
-
     private let controller: HotkeyFallbackEventTapController
     private var handle: OpaquePointer?
 
-    init(controller: HotkeyFallbackEventTapController) {
-        self.controller = controller
-    }
+    init(controller: HotkeyFallbackEventTapController) { self.controller = controller }
 
     func install() -> Bool {
         stop()
-
-        let selfPointer = Unmanaged.passUnretained(self).toOpaque()
-        guard let handle = DZPasteTapStart(DoraZoomHotkeyFallbackHandleEvent, selfPointer, Self.injectedEventMarker) else {
-            return false
-        }
-        self.handle = handle
-        return true
+        guard let h = DZPasteTapStart(DoraZoomHotkeyFallbackHandleEvent, Unmanaged.passUnretained(self).toOpaque(), Self.injectedEventMarker) else { return false }
+        handle = h; return true
     }
 
     func stop() {
-        if let handle {
-            DZPasteTapStop(handle)
-        }
+        if let handle { DZPasteTapStop(handle) }
         handle = nil
     }
 
-    fileprivate func handle(keyCode: Int64, modifiers rawModifiers: UInt32, isSynthetic: Bool) -> EventTapHandlingDecision {
-        controller.handle(
-            keyCode: keyCode,
-            modifiers: Self.keyboardModifiers(from: rawModifiers),
-            isSynthetic: isSynthetic
-        )
-    }
-
-    private static func keyboardModifiers(from rawModifiers: UInt32) -> Set<KeyboardModifier> {
-        var modifiers: Set<KeyboardModifier> = []
-        if (rawModifiers & UInt32(DZPasteModifierControl.rawValue)) != 0 { modifiers.insert(.control) }
-        if (rawModifiers & UInt32(DZPasteModifierCommand.rawValue)) != 0 { modifiers.insert(.command) }
-        if (rawModifiers & UInt32(DZPasteModifierShift.rawValue)) != 0 { modifiers.insert(.shift) }
-        if (rawModifiers & UInt32(DZPasteModifierOption.rawValue)) != 0 { modifiers.insert(.option) }
-        return modifiers
+    fileprivate func handle(keyCode: Int64, modifiers raw: UInt32, isSynthetic: Bool) -> EventTapHandlingDecision {
+        var mods: Set<KeyboardModifier> = []
+        if (raw & UInt32(DZPasteModifierControl.rawValue)) != 0 { mods.insert(.control) }
+        if (raw & UInt32(DZPasteModifierCommand.rawValue)) != 0 { mods.insert(.command) }
+        if (raw & UInt32(DZPasteModifierShift.rawValue)) != 0 { mods.insert(.shift) }
+        if (raw & UInt32(DZPasteModifierOption.rawValue)) != 0 { mods.insert(.option) }
+        return controller.handle(keyCode: keyCode, modifiers: mods, isSynthetic: isSynthetic)
     }
 }
 
 @_cdecl("DoraZoomHotkeyFallbackHandleEvent")
-func DoraZoomHotkeyFallbackHandleEvent(
-    keyCode: Int64,
-    modifiers: UInt32,
-    isSynthetic: Bool,
-    context: UnsafeMutableRawPointer?
-) -> DZPasteTapDecision {
+func DoraZoomHotkeyFallbackHandleEvent(keyCode: Int64, modifiers: UInt32, isSynthetic: Bool, context: UnsafeMutableRawPointer?) -> DZPasteTapDecision {
     guard let context else { return DZPasteTapDecisionPassThrough }
     let installer = Unmanaged<CGHotkeyFallbackEventTapInstaller>.fromOpaque(context).takeUnretainedValue()
-    let decision = MainActor.assumeIsolated {
-        installer.handle(keyCode: keyCode, modifiers: modifiers, isSynthetic: isSynthetic)
-    }
-    switch decision {
-    case .passThrough:
-        return DZPasteTapDecisionPassThrough
-    case .suppressOriginal:
-        return DZPasteTapDecisionSuppressOriginal
-    }
+    let decision = MainActor.assumeIsolated { installer.handle(keyCode: keyCode, modifiers: modifiers, isSynthetic: isSynthetic) }
+    return decision == .suppressOriginal ? DZPasteTapDecisionSuppressOriginal : DZPasteTapDecisionPassThrough
 }
-
 #endif
