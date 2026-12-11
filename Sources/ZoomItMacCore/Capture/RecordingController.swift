@@ -2,7 +2,7 @@ import AppKit
 import AVFoundation
 import CoreImage
 import CoreMedia
-import ScreenCaptureKit
+@preconcurrency import ScreenCaptureKit
 import UniformTypeIdentifiers
 
 private struct SampleBufferBox: @unchecked Sendable { let buffer: CMSampleBuffer }
