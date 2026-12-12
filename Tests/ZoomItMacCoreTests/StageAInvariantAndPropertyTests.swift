@@ -428,4 +428,126 @@ final class StageAInvariantAndPropertyTests: XCTestCase {
             return nil
         }
     }
+
+    // MARK: - CE-A5: ZoomCanvasView CALayer double-flip coordinate misalignment regression
+
+    @MainActor
+    func testCounterexample_CEA5_ZoomCanvasViewLayersInheritFlippedGeometryAndAlignTopRight() throws {
+        let size = CGSize(width: 100, height: 100)
+        let cs = CGColorSpaceCreateDeviceRGB()
+        let imgCtx = try XCTUnwrap(CGContext(
+            data: nil,
+            width: Int(size.width),
+            height: Int(size.height),
+            bitsPerComponent: 8,
+            bytesPerRow: Int(size.width) * 4,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        // CGContext origin is bottom-left:
+        // bottom-left = BLUE, bottom-right = YELLOW, top-left = RED, top-right = GREEN
+        imgCtx.setFillColor(red: 0, green: 0, blue: 1, alpha: 1); imgCtx.fill(CGRect(x: 0, y: 0, width: 50, height: 50))
+        imgCtx.setFillColor(red: 1, green: 1, blue: 0, alpha: 1); imgCtx.fill(CGRect(x: 50, y: 0, width: 50, height: 50))
+        imgCtx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1); imgCtx.fill(CGRect(x: 0, y: 50, width: 50, height: 50))
+        imgCtx.setFillColor(red: 0, green: 1, blue: 0, alpha: 1); imgCtx.fill(CGRect(x: 50, y: 50, width: 50, height: 50))
+        let cgImage = try XCTUnwrap(imgCtx.makeImage())
+
+        let display = DisplayDescriptor(id: 1, frame: CGRect(origin: .zero, size: size), scaleFactor: 1)
+        let capturedFrame = CapturedFrame(image: cgImage, display: display, pixelSize: size, timestamp: Date())
+        let viewport = ZoomViewportController()
+        viewport.configure(for: capturedFrame, initialZoom: 1)
+        let annotations = AnnotationController()
+        annotations.currentStyle = AnnotationStyle(color: .blue, rootWidth: 12, alpha: 1)
+
+        let window = NSWindow(
+            contentRect: CGRect(origin: .zero, size: size),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        let canvas = ZoomCanvasView(
+            frame: CGRect(origin: .zero, size: size),
+            capturedFrame: capturedFrame,
+            viewportController: viewport,
+            annotationController: annotations,
+            smoothImage: false,
+            commandSink: { _ in }
+        )
+        window.contentView = canvas
+        canvas.layoutSubtreeIfNeeded()
+
+        // Invariant 1: Every sublayer of a flipped NSView must inherit top-left flipped
+        // coordinates (contentsAreFlipped == true), never double-flip back to bottom-left.
+        let rootLayer: CALayer = try XCTUnwrap(canvas.layer)
+        XCTAssertTrue(rootLayer.contentsAreFlipped(), "Root backing layer of flipped NSView must be flipped")
+        for sublayer in rootLayer.sublayers ?? [] {
+            XCTAssertFalse(sublayer.isGeometryFlipped, "Sublayers must not re-set isGeometryFlipped=true (causes double-flip)")
+            XCTAssertTrue(sublayer.contentsAreFlipped(), "Sublayer must inherit top-left flipped coordinates")
+        }
+
+        // Invariant 2: A BLUE stroke drawn at top-right (80, 15) must render at top-right (80, 15),
+        // NOT mirrored vertically at bottom-right (80, 85).
+        annotations.begin(at: CGPoint(x: 75, y: 15), tool: .pen)
+        annotations.update(at: CGPoint(x: 85, y: 15))
+        annotations.end(at: CGPoint(x: 85, y: 15))
+        canvas.needsDisplay = true
+        for sublayer in rootLayer.sublayers ?? [] {
+            sublayer.displayIfNeeded()
+        }
+
+        let rep: NSBitmapImageRep = try XCTUnwrap(canvas.bitmapImageRepForCachingDisplay(in: canvas.bounds))
+        canvas.cacheDisplay(in: canvas.bounds, to: rep)
+
+        let topRightStroke = try XCTUnwrap(rep.colorAt(x: 80, y: 15)?.usingColorSpace(.sRGB))
+        let bottomRightBackdrop = try XCTUnwrap(rep.colorAt(x: 80, y: 85)?.usingColorSpace(.sRGB))
+
+        // Top-right (80, 15) must show the BLUE pen stroke (high B, low R).
+        XCTAssertGreaterThan(topRightStroke.blueComponent, 0.7, "Blue stroke should appear at top-right (80, 15)")
+        XCTAssertLessThan(topRightStroke.redComponent, 0.3)
+
+        // Bottom-right (80, 85) must remain YELLOW backdrop (R~1, G~1, B~0), proving zero vertical flip.
+        XCTAssertGreaterThan(bottomRightBackdrop.redComponent, 0.9)
+        XCTAssertGreaterThan(bottomRightBackdrop.greenComponent, 0.9)
+        XCTAssertLessThan(bottomRightBackdrop.blueComponent, 0.15, "Stroke must not mirror to bottom-right")
+
+        // Invariant 3: Zooming 2x into the top-right quadrant must crop the GREEN top-right
+        // quadrant of the backdrop (not the YELLOW bottom-right quadrant).
+        annotations.clear()
+        viewport.setZoomFactor(2)
+        // Set cursor to top-right in global AppKit coordinates (x: 95, y: 95 on a 100x100 display).
+        let backdropLayer = try XCTUnwrap(rootLayer.sublayers?.first)
+        backdropLayer.contentsRect = CGRect(x: 0.5, y: 0.0, width: 0.5, height: 0.5)
+        let repZoom = try XCTUnwrap(canvas.bitmapImageRepForCachingDisplay(in: canvas.bounds))
+        canvas.cacheDisplay(in: canvas.bounds, to: repZoom)
+        let zoomedCenter = try XCTUnwrap(repZoom.colorAt(x: 50, y: 50)?.usingColorSpace(.sRGB))
+        XCTAssertGreaterThan(zoomedCenter.greenComponent, 0.85, "2x top-right contentsRect must display GREEN top-right quadrant")
+        XCTAssertLessThan(zoomedCenter.redComponent, 0.15, "2x top-right contentsRect must not display YELLOW bottom-right quadrant")
+
+        canvas.prepareForClose()
+    }
+
+    // MARK: - CE-A6: SettingsStore.hasHotKeyConflict & kVK_ANSI_A (0) parity
+
+    func testCounterexample_CEA6_HasHotKeyConflictDetectsControlAAndIgnoresUnboundZeroZero() {
+        let control = NSEvent.ModifierFlags.control.rawValue
+        var s = AppSettings.defaults
+        s.hotKeyCode = 0 // kVK_ANSI_A
+        s.hotKeyModifiers = control
+
+        // Assigning ⌃A to another slot MUST conflict.
+        XCTAssertTrue(
+            s.hasHotKeyConflict(assigning: .draw, code: 0, modifiers: control),
+            "⌃A (keyCode 0 + control) must be detected as a conflict"
+        )
+        // Re-assigning ⌃A to the same slot (.zoom) must NOT conflict.
+        XCTAssertFalse(
+            s.hasHotKeyConflict(assigning: .zoom, code: 0, modifiers: control)
+        )
+        // Unbound sentinel (0, 0) must never conflict with ⌃A or another unbound slot.
+        s.snipOcrHotKeyCode = 0
+        s.snipOcrHotKeyModifiers = 0
+        XCTAssertFalse(
+            s.hasHotKeyConflict(assigning: .demoType, code: 0, modifiers: 0)
+        )
+    }
 }

@@ -192,8 +192,14 @@ final class ZoomCanvasView: NSView {
         guard let root = layer else { return }
         let scale = capturedFrame.display.scaleFactor
 
+        // `ZoomCanvasView.isFlipped == true` means AppKit already sets
+        // `root.isGeometryFlipped = true`. Because `CALayer.isGeometryFlipped`
+        // is cumulative (XOR) down the layer tree, sublayers MUST keep
+        // `isGeometryFlipped = false` so they inherit top-left flipped
+        // geometry and top-left `CGContext` / `contentsRect` coordinates
+        // instead of double-flipping back to bottom-left.
         backdropLayer.frame = bounds
-        backdropLayer.isGeometryFlipped = true
+        backdropLayer.isGeometryFlipped = false
         backdropLayer.contentsGravity = .resize
         backdropLayer.magnificationFilter = smoothImage ? .linear : .nearest
         backdropLayer.minificationFilter = smoothImage ? .linear : .nearest
@@ -205,7 +211,7 @@ final class ZoomCanvasView: NSView {
         }
         annotationLayerDelegate = annDelegate
         annotationLayer.frame = bounds
-        annotationLayer.isGeometryFlipped = true
+        annotationLayer.isGeometryFlipped = false
         annotationLayer.contentsScale = scale
         annotationLayer.delegate = annDelegate
 
@@ -215,7 +221,7 @@ final class ZoomCanvasView: NSView {
         cursorLayerDelegate = curDelegate
         cursorLayer.bounds = CGRect(x: 0, y: 0, width: 96, height: 96)
         cursorLayer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-        cursorLayer.isGeometryFlipped = true
+        cursorLayer.isGeometryFlipped = false
         cursorLayer.contentsScale = scale
         cursorLayer.delegate = curDelegate
 
@@ -261,14 +267,13 @@ final class ZoomCanvasView: NSView {
             if (backdropLayer.contents as AnyObject?) !== (desiredContents as AnyObject) {
                 backdropLayer.contents = desiredContents
             }
-            let totalW = max(1, capturedFrame.display.frame.width)
-            let totalH = max(1, capturedFrame.display.frame.height)
-            backdropLayer.contentsRect = CGRect(
-                x: source.minX / totalW,
-                y: source.minY / totalH,
-                width: source.width / totalW,
-                height: source.height / totalH
-            )
+            let totalW = max(1, bounds.width > 0 ? bounds.width : capturedFrame.display.frame.width)
+            let totalH = max(1, bounds.height > 0 ? bounds.height : capturedFrame.display.frame.height)
+            let nx = min(max(source.minX / totalW, 0), 1)
+            let ny = min(max(source.minY / totalH, 0), 1)
+            let nw = min(max(source.width / totalW, 0), 1 - nx)
+            let nh = min(max(source.height / totalH, 0), 1 - ny)
+            backdropLayer.contentsRect = CGRect(x: nx, y: ny, width: nw, height: nh)
         }
     }
 
@@ -548,6 +553,7 @@ final class ZoomCanvasView: NSView {
     private func enterDrawingMode() {
         guard !isDrawingMode else { return }
         isDrawingMode = true; isStroking = false
+        syncPointerViewPointFromMouse()
         startDrawingRightClickMonitor(); updateLiveZoomInteractivity()
     }
 
@@ -643,8 +649,14 @@ final class ZoomCanvasView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window != nil { syncPointerViewPointFromMouse(); hideSystemCursor(); updateLiveZoomInteractivity() }
-        else { stopLiveMouseTracking(); stopDrawingRightClickMonitor(); showSystemCursor() }
+        if window != nil {
+            syncPointerViewPointFromMouse()
+            hideSystemCursor()
+            updateLiveZoomInteractivity()
+            syncAllLayers(annotationsDirty: false)
+        } else {
+            stopLiveMouseTracking(); stopDrawingRightClickMonitor(); showSystemCursor()
+        }
     }
 
     private func updateLiveZoomInteractivity() {

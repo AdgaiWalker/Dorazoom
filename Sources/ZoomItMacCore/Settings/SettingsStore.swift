@@ -118,12 +118,17 @@ struct AppSettings: Equatable, Sendable {
     )
 
     /// Symmetric pairwise hotkey conflict check across all active slots.
+    /// Treats `(0, 0)` as the unbound sentinel while allowing `kVK_ANSI_A == 0`
+    /// paired with modifiers (e.g. `⌃A`, `⌃⌥A`).
     func hasHotKeyConflict(assigning slot: HotKeySlot, code: Int, modifiers: UInt, includeDemoType: Bool = true) -> Bool {
-        guard code != 0 else { return false }
+        guard HotkeyService.isShortcutBound(keyCode: code, modifiers: modifiers) else { return false }
         for other in HotKeySlot.allCases where other != slot {
             if !includeDemoType && other == .demoType { continue }
             let otherCode = self[keyPath: other.codeKeyPath]
-            if otherCode != 0 && otherCode == code && self[keyPath: other.modifiersKeyPath] == modifiers {
+            let otherMods = self[keyPath: other.modifiersKeyPath]
+            if HotkeyService.isShortcutBound(keyCode: otherCode, modifiers: otherMods),
+               otherCode == code,
+               otherMods == modifiers {
                 return true
             }
         }

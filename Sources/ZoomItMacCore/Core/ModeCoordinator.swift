@@ -50,6 +50,7 @@ final class ModeCoordinator {
         }
     }
     private var modeBeforeTyping: AppMode = .staticZoom
+    private var isActivatingOverlay = false
     private var isExiting = false
     private var isSnipping = false
     private var isRecordingActive = false
@@ -174,11 +175,13 @@ final class ModeCoordinator {
     }
 
     private func activateOverlay(target: AppMode) {
+        guard !isActivatingOverlay else { return }
         guard mode == .idle else { animateExit(); return }
         guard ScreenRecordingPrompt.ensureGranted(permissionService, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
                                                   permissionArbiter: screenRecordingPermissionArbiter) else { return }
         guard let display = displayManager.activeDisplay() else { NSSound.beep(); return }
 
+        isActivatingOverlay = true
         switch target {
         case .staticZoom: feedbackAdapter.present(.modeEntered(.staticZoom))
         case .liveZoom: feedbackAdapter.present(.modeEntered(.liveZoom))
@@ -187,8 +190,10 @@ final class ModeCoordinator {
         }
 
         Task { @MainActor in
+            defer { isActivatingOverlay = false }
             do {
                 let frame = try await captureDisplayForOverlay(display)
+                guard mode == .idle, !isExiting else { return }
                 let s = settingsStore.load()
                 let isDrawOnly = target == .drawOnly
                 viewportController.configure(for: frame, initialZoom: isDrawOnly ? 1 : s.defaultZoomFactor)
@@ -225,11 +230,19 @@ final class ModeCoordinator {
                     liveCaptureSession = session
                     let excluded = [overlayController.overlayWindowNumber, recordingController.webcamWindowNumberForScreenCaptureExclusion].compactMap { $0 }
                     try await session.start(display: display, excludingWindowNumbers: excluded)
+                    guard mode == .liveZoom, !isExiting else {
+                        stopLiveCapture()
+                        return
+                    }
                     onBeginLiveZoomNavigation?()
                 }
                 if !isDrawOnly && s.animateZoom { overlayController.runZoomAnimation() }
             } catch {
-                if target == .liveZoom { stopLiveCapture() }
+                if mode != .idle {
+                    exitActiveMode()
+                } else if target == .liveZoom {
+                    stopLiveCapture()
+                }
                 feedbackAdapter.present(.error(error.localizedDescription))
             }
         }

@@ -786,7 +786,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
 
     private func hotKeyDisplayString(for slot: AppSettings.HotKeySlot) -> String {
         let hk = settings.hotKey(for: slot)
-        if (slot == .snipOcr || slot == .demoType) && hk.code == 0 {
+        if !HotkeyService.isShortcutBound(keyCode: hk.code, modifiers: hk.modifiers) {
             return localized("common.none", "None")
         }
         return Self.describe(keyCode: hk.code, modifiers: NSEvent.ModifierFlags(rawValue: hk.modifiers))
