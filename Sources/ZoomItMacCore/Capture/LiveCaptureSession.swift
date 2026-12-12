@@ -1,47 +1,100 @@
 import CoreImage
 import CoreMedia
+import IOSurface
 @preconcurrency import ScreenCaptureKit
 
-/// A CGImage that is safe to hand across concurrency domains. CGImage is an
-/// immutable, thread-safe Core Foundation type, but it is not formally Sendable,
-/// so this box carries it from the capture queue to the main actor.
+/// A CGImage that is safe to hand across concurrency domains.
 struct SendableCGImage: @unchecked Sendable {
     let image: CGImage
 }
 
-/// Streams a live, continuously updating image of a display via ScreenCaptureKit.
-///
-/// macOS has no public third-party magnification API equivalent to Windows'
-/// `magnification.dll`, so live zoom is implemented by capturing the screen with
-/// `SCStream` and magnifying each delivered frame in the overlay. The session
-/// excludes ZoomIt's own process so the magnified overlay is never captured
-/// back into itself.
-final class LiveCaptureSession: NSObject, SCStreamOutput, @unchecked Sendable {
-    private var stream: SCStream?
-    private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-    private let sampleQueue = DispatchQueue(label: "com.zoomitmac.livecapture")
-    private let frameHandler: @MainActor (CGImage) -> Void
+/// Zero-copy live video frame backed directly by the ScreenCaptureKit GPU
+/// `IOSurface`. Preview layers bind `surface` directly to `CALayer.contents`
+/// with zero GPU→CPU readback; `makeCGImage()` materializes a `CGImage` lazily
+/// only when a screenshot or recording snapshot is explicitly requested.
+struct LiveVideoFrame: @unchecked Sendable {
+    let pixelBuffer: CVPixelBuffer
+    let surface: IOSurfaceRef
 
-    /// - Parameter frameHandler: invoked on the main actor with each new frame.
-    init(frameHandler: @escaping @MainActor (CGImage) -> Void) {
+    init?(pixelBuffer: CVPixelBuffer) {
+        guard let ioSurface = CVPixelBufferGetIOSurface(pixelBuffer)?.takeUnretainedValue() else {
+            return nil
+        }
+        self.pixelBuffer = pixelBuffer
+        self.surface = ioSurface
+    }
+
+    func makeCGImage() -> CGImage? {
+        let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
+        return SharedGPUContext.ciContext.createCGImage(ciImage, from: ciImage.extent)
+    }
+}
+
+/// Single-slot lock-protected coalescing buffer that drops stale frames under
+/// backpressure so at most one frame and one MainActor drain task are in flight.
+final class LatestFrameSlot<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var latest: Value?
+    private var drainScheduled = false
+
+    /// Stores the newest value (overwriting any unconsumed previous value).
+    /// Returns `true` when the caller should schedule a drain task.
+    func store(_ value: Value) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        latest = value
+        if drainScheduled { return false }
+        drainScheduled = true
+        return true
+    }
+
+    /// Takes the latest stored value and clears the scheduled flag.
+    func take() -> Value? {
+        lock.lock()
+        defer { lock.unlock() }
+        let value = latest
+        latest = nil
+        drainScheduled = false
+        return value
+    }
+
+    func clear() {
+        lock.lock()
+        latest = nil
+        drainScheduled = false
+        lock.unlock()
+    }
+}
+
+/// Streams a live, continuously updating display surface via ScreenCaptureKit.
+/// Uses zero-copy `IOSurface` delivery, single-slot backpressure coalescing,
+/// and `SCStreamDelegate` error handling so display changes or permission
+/// revocations never freeze the overlay silently.
+final class LiveCaptureSession: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
+    private var stream: SCStream?
+    private let sampleQueue = DispatchQueue(label: "com.zoomitmac.livecapture", qos: .userInteractive)
+    private let frameSlot = LatestFrameSlot<LiveVideoFrame>()
+    private let frameHandler: @MainActor (LiveVideoFrame) -> Void
+    private let onStreamStopped: (@MainActor (Error?) -> Void)?
+
+    init(
+        frameHandler: @escaping @MainActor (LiveVideoFrame) -> Void,
+        onStreamStopped: (@MainActor (Error?) -> Void)? = nil
+    ) {
         self.frameHandler = frameHandler
+        self.onStreamStopped = onStreamStopped
         super.init()
     }
 
     @MainActor
     func start(display: DisplayDescriptor, excludingWindowNumbers: [Int] = []) async throws {
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let content = try await DisplayCaptureEngine.shared.shareableContent(excludingDesktopWindows: false)
         guard let captureDisplay = content.displays.first(where: { $0.displayID == display.id }) else {
             throw ScreenCaptureError.displayNotFound
         }
 
-        // Exclude only ZoomIt's source-capture windows by ID: the live overlay
-        // to prevent feedback, plus the webcam PiP when recording so it stays a
-        // fixed overlay instead of becoming part of the magnified source.
         let excludedWindowIDs = Set(excludingWindowNumbers.map { CGWindowID($0) })
-        let ownWindows = content.windows.filter { window in
-            excludedWindowIDs.contains(window.windowID)
-        }
+        let ownWindows = content.windows.filter { excludedWindowIDs.contains($0.windowID) }
         let filter = SCContentFilter(display: captureDisplay, excludingWindows: ownWindows)
 
         let configuration = SCStreamConfiguration()
@@ -52,13 +105,14 @@ final class LiveCaptureSession: NSObject, SCStreamOutput, @unchecked Sendable {
         configuration.queueDepth = 3
         configuration.minimumFrameInterval = CMTime(value: 1, timescale: 60)
 
-        let stream = SCStream(filter: filter, configuration: configuration, delegate: nil)
+        let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
         try await stream.startCapture()
         self.stream = stream
     }
 
     func stop() async {
+        frameSlot.clear()
         guard let stream else { return }
         self.stream = nil
         try? await stream.stopCapture()
@@ -69,15 +123,26 @@ final class LiveCaptureSession: NSObject, SCStreamOutput, @unchecked Sendable {
     nonisolated func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen,
               sampleBuffer.isValid,
-              let pixelBuffer = sampleBuffer.imageBuffer else { return }
+              let pixelBuffer = sampleBuffer.imageBuffer,
+              let frame = LiveVideoFrame(pixelBuffer: pixelBuffer) else { return }
 
-        let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-        guard let cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else { return }
-
-        let boxed = SendableCGImage(image: cgImage)
+        guard frameSlot.store(frame) else { return }
+        let slot = frameSlot
         let handler = frameHandler
         Task { @MainActor in
-            handler(boxed.image)
+            if let latest = slot.take() {
+                handler(latest)
+            }
+        }
+    }
+
+    // MARK: - SCStreamDelegate
+
+    nonisolated func stream(_ stream: SCStream, didStopWithError error: any Error) {
+        frameSlot.clear()
+        guard let onStreamStopped else { return }
+        Task { @MainActor in
+            onStreamStopped(error)
         }
     }
 }

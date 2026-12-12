@@ -123,4 +123,4 @@ Mit dem Projekt-Validator geprüft. Die gemessenen Werte stehen im Implementieru
 - Die App folgt der App- bzw. Systemsprache von macOS; es gibt keinen Sprachschalter in der App.
 - Berechtigungsdialoge folgen der macOS-Sprache und verwenden die lokalisierte `InfoPlist.strings`.
 - App-Name, Statusmenü, Einstellungen, Aufnahme/OCR, Bildschirmaufnahme und Panorama bei einem sauberen deutschen Start prüfen.
-- **Release-Blocker:** Beide the public legal pages-Rechtslinks vor der App-Store-Einreichung durch freigegebene öffentliche URLs ersetzen.
+- **Release-Blocker:** Beide öffentlichen Rechtslinks vor der App-Store-Einreichung durch freigegebene öffentliche URLs ersetzen.

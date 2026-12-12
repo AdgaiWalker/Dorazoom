@@ -14,18 +14,49 @@ enum ImageExporter {
         return pb.changeCount
     }
 
-    static func saveImage(_ image: CGImage, settings: AppSettings, onWillShowSaveDialog: (() -> Void)? = nil) {
+    static func saveImage(
+        _ image: CGImage,
+        settings: AppSettings,
+        fileAccess: FileAccessService = FileAccessService(),
+        onWillShowSaveDialog: (() -> Void)? = nil
+    ) {
         if settings.copySnipToClipboardOnSave { copyToPasteboard(image) }
-        if settings.saveSnipToDirectory { writeToDirectory(image, directoryPath: settings.snipSaveDirectory) }
-        else { onWillShowSaveDialog?(); presentSavePanel(for: image) }
+        if settings.saveSnipToDirectory {
+            writeToDirectory(image, directoryPath: settings.snipSaveDirectory, fileAccess: fileAccess)
+        } else {
+            onWillShowSaveDialog?()
+            presentSavePanel(for: image)
+        }
     }
 
     static func presentSavePanel(for image: CGImage) {
-        let panel = NSSavePanel(); panel.nameFieldStringValue = suggestedFilename()
-        panel.allowedContentTypes = [.png]; panel.canCreateDirectories = true
-        NSApp.activate(ignoringOtherApps: true)
-        guard panel.runModal() == .OK, let url = panel.url, let png = pngData(for: image) else { return }
-        do { try png.write(to: url) } catch { NSAlert(error: error).runModal() }
+        guard let png = pngData(for: image) else {
+            presentSaveFailure(.encodingFailed("PNG encoding returned no data"), for: image, fileAccess: FileAccessService())
+            return
+        }
+        while true {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = suggestedFilename()
+            panel.allowedContentTypes = [.png]
+            panel.canCreateDirectories = true
+            NSApp.activate(ignoringOtherApps: true)
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            do {
+                try png.write(to: url, options: .atomic)
+                return
+            } catch {
+                copyToPasteboard(image)
+                let alert = NSAlert()
+                alert.messageText = AppLocalization.string("save_failure.title", defaultValue: "DoraZoom could not save the image")
+                alert.informativeText = error.localizedDescription + "\n\n" + AppLocalization.string(
+                    "save_failure.clipboard_notice",
+                    defaultValue: "The image is on the clipboard, so it is not lost."
+                )
+                alert.addButton(withTitle: AppLocalization.string("save_failure.save_as", defaultValue: "Save As…"))
+                alert.addButton(withTitle: AppLocalization.string("common.cancel", defaultValue: "Cancel"))
+                if alert.runModal() != .alertFirstButtonReturn { return }
+            }
+        }
     }
 
     @discardableResult
@@ -45,7 +76,7 @@ enum ImageExporter {
         do { try fm.createDirectory(at: folder, withIntermediateDirectories: true) } catch { throw FileAccessError.folderUnavailable(folder.path) }
         guard fm.isWritableFile(atPath: folder.path) else { throw FileAccessError.folderUnavailable(folder.path) }
         let url = folder.appendingPathComponent(suggestedFilename())
-        do { try png.write(to: url) } catch { throw FileAccessError.writeFailed(error.localizedDescription) }
+        do { try png.write(to: url, options: .atomic) } catch { throw FileAccessError.writeFailed(error.localizedDescription) }
         return url
     }
 

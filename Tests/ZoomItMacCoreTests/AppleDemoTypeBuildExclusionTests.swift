@@ -34,7 +34,7 @@ final class AppleDemoTypeBuildExclusionTests: XCTestCase {
         XCTAssertNil(plan.item(.demoType), "A store build must not offer a menu item it cannot dispatch")
         XCTAssertEqual(
             plan.item(.moreFeatures)?.children.map(\.id),
-            [.panorama, .breakTimer, .advancedEditor]
+            [.liveZoom, .snipOCR, .snipPreviousRegion, .snipWindow, .panorama, .breakTimer, .advancedEditor]
         )
     }
 
@@ -48,7 +48,7 @@ final class AppleDemoTypeBuildExclusionTests: XCTestCase {
 
         XCTAssertEqual(
             plan.item(.moreFeatures)?.children.map(\.id),
-            [.panorama, .demoType, .breakTimer, .advancedEditor]
+            [.liveZoom, .snipOCR, .snipPreviousRegion, .snipWindow, .panorama, .demoType, .breakTimer, .advancedEditor]
         )
     }
 

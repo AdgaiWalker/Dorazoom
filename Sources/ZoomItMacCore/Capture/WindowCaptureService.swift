@@ -32,7 +32,7 @@ protocol WindowCaptureService {
 @MainActor
 final class ScreenCaptureKitWindowCaptureService: WindowCaptureService {
     func candidatesFrontToBack() async throws -> [WindowSnipCandidate] {
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        let content = try await DisplayCaptureEngine.shared.shareableContent(excludingDesktopWindows: true)
         return content.windows.map { window in
             WindowSnipCandidate(
                 windowID: window.windowID,
@@ -53,7 +53,7 @@ final class ScreenCaptureKitWindowCaptureService: WindowCaptureService {
     }
 
     func capture(_ plan: WindowSnipRequestPlan) async throws -> CGImage {
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        let content = try await DisplayCaptureEngine.shared.shareableContent(excludingDesktopWindows: true)
         guard let window = content.windows.first(where: { $0.windowID == plan.windowID }) else {
             throw WindowCaptureError.windowDisappeared(plan.windowID)
         }

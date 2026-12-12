@@ -6,6 +6,7 @@ final class ModeCoordinator {
     private let displayManager: DisplayManager
     private let permissionService: PermissionService
     private let settingsStore: SettingsStore
+    private let fileAccess: FileAccessService
     private let viewportController: ZoomViewportController
     private let annotationController: AnnotationController
     private let overlayController: OverlayWindowController
@@ -18,7 +19,7 @@ final class ModeCoordinator {
 
     private lazy var snipController = SnipController(
         captureService: captureService, displayManager: displayManager, permissionService: permissionService,
-        settingsStore: settingsStore, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
+        settingsStore: settingsStore, fileAccess: fileAccess, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
         screenRecordingPermissionArbiter: screenRecordingPermissionArbiter, windowCaptureService: windowCaptureService,
         onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) }
     )
@@ -32,7 +33,7 @@ final class ModeCoordinator {
     )
     private lazy var panoramaController = PanoramaController(
         displayManager: displayManager, permissionService: permissionService, settingsStore: settingsStore,
-        permissionRelaunchCoordinator: permissionRelaunchCoordinator,
+        fileAccess: fileAccess, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
         screenRecordingPermissionArbiter: screenRecordingPermissionArbiter
     )
     private lazy var breakTimerController = BreakTimerController(
@@ -51,7 +52,14 @@ final class ModeCoordinator {
     private var modeBeforeTyping: AppMode = .staticZoom
     private var isExiting = false
     private var isSnipping = false
+    private var isRecordingActive = false
+    private var isRecordingPaused = false
     private var liveCaptureSession: LiveCaptureSession?
+
+    var currentLauncherRecordingStatus: LauncherRecordingStatus {
+        guard isRecordingActive else { return .idle }
+        return isRecordingPaused ? .paused : .recording
+    }
 
     var onModeChanged: ((AppMode) -> Void)?
     var onBeginLiveZoomNavigation: (() -> Void)?
@@ -60,7 +68,8 @@ final class ModeCoordinator {
     var onTextEditingStateChanged: ((Bool) -> Void)?
 
     init(
-        settingsStore: SettingsStore, permissionService: PermissionService, displayManager: DisplayManager,
+        settingsStore: SettingsStore, fileAccess: FileAccessService = FileAccessService(),
+        permissionService: PermissionService, displayManager: DisplayManager,
         captureService: ScreenCaptureService, windowCaptureService: WindowCaptureService,
         overlayController: OverlayWindowController, annotationController: AnnotationController,
         viewportController: ZoomViewportController, feedbackAdapter: FeedbackPresentationAdapter,
@@ -71,7 +80,7 @@ final class ModeCoordinator {
             permissionRequester: SystemInputCompatibilityPermissionRequester()
         )
     ) {
-        self.settingsStore = settingsStore; self.permissionService = permissionService
+        self.settingsStore = settingsStore; self.fileAccess = fileAccess; self.permissionService = permissionService
         self.displayManager = displayManager; self.captureService = captureService
         self.windowCaptureService = windowCaptureService; self.overlayController = overlayController
         self.annotationController = annotationController; self.viewportController = viewportController
@@ -104,8 +113,14 @@ final class ModeCoordinator {
         case .toggleRecording(let region): toggleRecording(region: region)
         case .toggleRecordingPause:
             switch recordingController.togglePause() {
-            case .pause: feedbackAdapter.present(.warning(AppLocalization.string("recording_feedback.paused", defaultValue: "Recording paused")))
-            case .resume: feedbackAdapter.present(.warning(AppLocalization.string("recording_feedback.resumed", defaultValue: "Recording resumed")))
+            case .pause:
+                isRecordingPaused = true
+                feedbackAdapter.present(.warning(AppLocalization.string("recording_feedback.paused", defaultValue: "Recording paused")))
+                onRecordingStateChanged?(isRecordingActive)
+            case .resume:
+                isRecordingPaused = false
+                feedbackAdapter.present(.warning(AppLocalization.string("recording_feedback.resumed", defaultValue: "Recording resumed")))
+                onRecordingStateChanged?(isRecordingActive)
             case .reject: break
             }
         case .startPanorama(let save): togglePanorama(save: save)
@@ -186,17 +201,27 @@ final class ModeCoordinator {
                 }
                 overlayController.show(
                     frame: frame, viewportController: viewportController, annotationController: annotationController,
-                    smoothImage: s.smoothImage, excludeFromScreenCapture: target == .liveZoom,
+                    smoothImage: s.smoothImage, settingsStore: settingsStore, fileAccess: fileAccess,
+                    excludeFromScreenCapture: target == .liveZoom,
                     commandSink: { [weak self] in self?.handle($0) },
                     onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) }
                 )
                 mode = target
                 if target == .liveZoom || target == .drawOnly { overlayController.updateInteractionMode(target) }
                 if target == .liveZoom {
-                    let session = LiveCaptureSession { [weak self] img in
-                        guard let self, self.mode == .liveZoom || self.isExiting else { return }
-                        self.overlayController.updateLiveImage(img)
-                    }
+                    let session = LiveCaptureSession(
+                        frameHandler: { [weak self] liveFrame in
+                            guard let self, self.mode == .liveZoom || self.isExiting else { return }
+                            self.overlayController.updateLiveFrame(liveFrame)
+                        },
+                        onStreamStopped: { [weak self] error in
+                            guard let self, self.mode == .liveZoom else { return }
+                            self.exitActiveMode()
+                            if let error {
+                                self.feedbackAdapter.present(.error(error.localizedDescription))
+                            }
+                        }
+                    )
                     liveCaptureSession = session
                     let excluded = [overlayController.overlayWindowNumber, recordingController.webcamWindowNumberForScreenCaptureExclusion].compactMap { $0 }
                     try await session.start(display: display, excludingWindowNumbers: excluded)
@@ -306,7 +331,11 @@ final class ModeCoordinator {
     private func toggleRecording(region: Bool) {
         recordingController.overlayFrameProvider = { [weak self] r in self?.overlayController.captureFrameForRecording(sourceRect: r) }
         recordingController.onWillShowSaveDialog = { [weak self] in self?.overlayController.prepareForPresentedWindow(); self?.exitActiveMode() }
-        recordingController.toggle(region: region) { [weak self] in self?.onRecordingStateChanged?($0) }
+        recordingController.toggle(region: region) { [weak self] active in
+            self?.isRecordingActive = active
+            if !active { self?.isRecordingPaused = false }
+            self?.onRecordingStateChanged?(active)
+        }
     }
 
     private func togglePanorama(save: Bool) {

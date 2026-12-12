@@ -197,7 +197,7 @@
 				CODE_SIGN_ENTITLEMENTS = ../Scripts/ZoomItStore.entitlements;
 				CODE_SIGN_IDENTITY = "3rd Party Mac Developer Application: cong ni (26GG8J688T)";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 4.0.1;
+				CURRENT_PROJECT_VERSION = 4.0.3;
 				DEVELOPMENT_TEAM = 26GG8J688T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
@@ -220,7 +220,7 @@
 				CODE_SIGN_ENTITLEMENTS = ../Scripts/ZoomItStore.entitlements;
 				CODE_SIGN_IDENTITY = "3rd Party Mac Developer Application: cong ni (26GG8J688T)";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 4.0.1;
+				CURRENT_PROJECT_VERSION = 4.0.3;
 				DEVELOPMENT_TEAM = 26GG8J688T;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;

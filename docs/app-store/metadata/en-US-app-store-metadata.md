@@ -110,12 +110,12 @@ Copy-ready list:
 
 | Field | Characters | Limit | Status |
 |---|---:|---:|---|
-| App name | 27 | 30 | Pass |
-| Subtitle | 27 | 30 | Pass |
-| Promotional text | 168 | 170 | Pass |
-| Description | 1,241 | 4,000 | Pass |
-| Keywords | 93 | 100 | Pass |
-| What's New | 222 | 4,000 | Pass |
+| App name | 27| 30 | Pass |
+| Subtitle | 27| 30 | Pass |
+| Promotional text | 168| 170 | Pass |
+| Description | 1,292| 4,000 | Pass |
+| Keywords | 93| 100 | Pass |
+| What's New | 212| 4,000 | Pass |
 
 The keyword field is also 93 UTF-8 bytes.
 
@@ -132,4 +132,4 @@ The keyword field is also 93 UTF-8 bytes.
 - The app follows the macOS per-app/system language; it does not add an in-app language switch.
 - Permission dialogs follow the macOS language and read this locale's `InfoPlist.strings`.
 - Verify the app name, status menu, settings, capture/OCR, recording, and panorama on a clean English launch.
-- **Release blocker:** replace both the public legal pages legal links with approved public URLs before App Store submission.
+- **Release blocker:** replace both public legal links with approved public URLs before App Store submission.

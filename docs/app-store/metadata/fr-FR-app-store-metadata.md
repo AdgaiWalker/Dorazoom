@@ -123,4 +123,4 @@ Vérifié avec le validateur du projet. Les valeurs mesurées figurent dans le r
 - L’app suit la langue de l’app ou du système dans macOS ; elle n’ajoute pas de sélecteur de langue intégré.
 - Les demandes d’autorisation suivent la langue de macOS et utilisent le fichier `InfoPlist.strings` localisé.
 - Vérifier le nom, le menu d’état, les réglages, la capture/OCR, l’enregistrement et le panorama après un démarrage propre en français.
-- **Blocage de publication :** remplacer les deux liens juridiques the public legal pages par des URL publiques approuvées avant l’envoi sur l’App Store.
+- **Blocage de publication :** remplacer les deux liens juridiques public legal par des URL publiques approuvées avant l’envoi sur l’App Store.

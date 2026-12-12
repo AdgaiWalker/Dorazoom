@@ -83,7 +83,6 @@ private final class DraggableWebcamView: NSView {
 
 private final class WebcamFrameOutput: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let lock = NSLock()
-    private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
     private var continuation: CheckedContinuation<Void, Never>?
     private var latestImage: CGImage?
     private var isReady = false
@@ -113,7 +112,7 @@ private final class WebcamFrameOutput: NSObject, AVCaptureVideoDataOutputSampleB
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard sampleBuffer.isValid, let pb = sampleBuffer.imageBuffer else { return }
-        let ci = CIImage(cvPixelBuffer: pb), img = ciContext.createCGImage(ci, from: ci.extent)
+        let ci = CIImage(cvPixelBuffer: pb), img = SharedGPUContext.ciContext.createCGImage(ci, from: ci.extent)
         lock.lock(); latestImage = img; lock.unlock(); resolve()
     }
 }
@@ -131,6 +130,7 @@ final class WebcamOverlayController {
     }
 
     private let permissionService: PermissionService
+    private let permissionArbiter: PermissionFlowArbiter
     private var window: NSWindow?
     private var session: AVCaptureSession?
     private var frameOutput: WebcamFrameOutput?
@@ -138,12 +138,21 @@ final class WebcamOverlayController {
     private var recordingCornerRadius: CGFloat = 0
     private let readinessQueue = DispatchQueue(label: "com.zoomitmac.webcam.readiness")
 
-    init(permissionService: PermissionService) { self.permissionService = permissionService }
+    init(permissionService: PermissionService, permissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter()) {
+        self.permissionService = permissionService
+        self.permissionArbiter = permissionArbiter
+    }
 
     func start(settings: AppSettings, area: CGRect) async {
         guard settings.webcamEnabled else { return }
         if permissionService.cameraStatus() == .notDetermined {
-            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in permissionService.requestCameraAccess { c.resume() } }
+            guard permissionArbiter.beginFlow(.camera) else { return }
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                permissionService.requestCameraAccess { [weak permissionArbiter] in
+                    permissionArbiter?.endFlow()
+                    c.resume()
+                }
+            }
         }
         guard permissionService.cameraStatus() == .granted, let camera = VideoDevices.camera(forID: settings.webcamDeviceID) else { return }
 

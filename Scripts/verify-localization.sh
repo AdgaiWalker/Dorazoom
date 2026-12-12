@@ -30,24 +30,29 @@ for locale in $locales; do
 done
 
 python3 Scripts/build-localization-catalog.py $locale_arguments
-python3 "$SKILL_DIR/scripts/audit_catalog.py" \
+python3 Scripts/audit-localization-catalog.py \
     --catalog "$CATALOG" \
-    $audit_arguments
-python3 "$SKILL_DIR/scripts/audit_runtime_l10n.py" \
-    --source-dir Sources/ZoomItMacCore
+    --source-dir Sources/ZoomItMacCore \
+    --metadata-dir docs/app-store/metadata
 python3 Scripts/audit-appkit-localization.py Sources/ZoomItMacCore
+
+if [[ -d "$SKILL_DIR/scripts" ]]; then
+    python3 "$SKILL_DIR/scripts/audit_catalog.py" --catalog "$CATALOG" $audit_arguments
+    python3 "$SKILL_DIR/scripts/audit_runtime_l10n.py" --source-dir Sources/ZoomItMacCore
+    for metadata_file in $metadata_files; do
+        python3 "$SKILL_DIR/scripts/validate_metadata.py" --file "docs/app-store/metadata/$metadata_file"
+    done
+fi
 
 for locale in en $locales; do
     plutil -lint "$RESOURCE_DIR/$locale.lproj/InfoPlist.strings"
 done
 plutil -lint ZoomItInfo.plist
+plutil -lint AppStore/Info.plist
 
-for metadata_file in $metadata_files; do
-    python3 "$SKILL_DIR/scripts/validate_metadata.py" \
-        --file "docs/app-store/metadata/$metadata_file"
-done
+if [[ "${VERIFY_LOCALIZATION_STATIC_ONLY:-0}" != "1" ]]; then
+    swift test
+    git diff --check
+fi
 
-swift test
-git diff --check
-
-print "PASS: DoraZoom localization catalog, metadata, resources, and tests"
+print "PASS: DoraZoom localization catalog, metadata, resources, and audits"

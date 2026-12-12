@@ -71,7 +71,7 @@ final class ScreenCaptureKitCaptureService: ScreenCaptureService {
             return image
         }
 
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let content = try await DisplayCaptureEngine.shared.shareableContent(excludingDesktopWindows: false)
         guard let captureDisplay = content.displays.first(where: { $0.displayID == display.id }) else {
             throw ScreenCaptureError.displayNotFound
         }

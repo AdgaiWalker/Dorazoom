@@ -1,4 +1,59 @@
+import CoreGraphics
 import Foundation
+
+// MARK: - AppMode.swift
+
+enum AppMode: Equatable {
+    case idle
+    case staticZoom
+    case drawOnly
+    case typing
+    case liveZoom
+    case captureSelection
+    case panoramaCapture
+    case recording
+    case breakTimer
+}
+
+enum AutomationPlatformBoundary: Equatable, Sendable {
+    case simulatedOnly
+    case requiresRealMac
+}
+
+// MARK: - AppCommand.swift
+
+enum AppCommand: Equatable {
+    case activateStaticZoom
+    case activateLiveZoom
+    case activateDrawWithoutZoom
+    case zoomIn
+    case zoomOut
+    case adjustZoomFromScroll(scrollingDeltaY: CGFloat, isPrecise: Bool)
+    case toggleTyping(rightAligned: Bool)
+    case increaseFontSize
+    case decreaseFontSize
+    case setTool(AnnotationTool)
+    case setColor(AnnotationColor)
+    case setHighlightColor(AnnotationColor)
+    case setCanvas(CanvasBackground)
+    case increasePenWidth
+    case decreasePenWidth
+    case undo
+    case clear
+    case snipRegion(save: Bool)
+    case snipPreviousRegion
+    case snipWindowAtPointer
+    case snipOcr
+    case startPanorama(save: Bool)
+    case toggleRecording(region: Bool)
+    case toggleRecordingPause
+    case startDemoType
+    case resetDemoType
+    case toggleBreakTimer
+    case exit
+}
+
+// MARK: - AppSessionState.swift
 
 enum RegionSelectionPurpose: Equatable, Sendable { case screenshotToClipboard, screenshotToFile, ocrToClipboard, recording }
 
@@ -70,5 +125,27 @@ struct InteractionPresentationSnapshot: Equatable, Sendable {
             menuBar: state.isRecording ? .recording : (state.interaction == .idle ? .idle : .active),
             palette: palette
         )
+    }
+}
+
+// MARK: - LiveZoomCommandPolicy.swift
+
+enum LiveZoomCommandEffect: Equatable, Sendable {
+    case toggleDrawingWithinLiveZoom
+    case normalCommandHandling
+}
+
+enum LiveZoomCommandPolicy {
+    static func effect(mode: AppMode, command: AppCommand) -> LiveZoomCommandEffect {
+        guard mode == .liveZoom else {
+            return .normalCommandHandling
+        }
+
+        switch command {
+        case .activateStaticZoom, .activateDrawWithoutZoom:
+            return .toggleDrawingWithinLiveZoom
+        default:
+            return .normalCommandHandling
+        }
     }
 }

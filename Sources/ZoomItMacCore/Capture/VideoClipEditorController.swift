@@ -22,7 +22,9 @@ private struct ClipSegment: @unchecked Sendable {
     let timeRange: CMTimeRange
     let naturalSize: CGSize
     let preferredTransform: CGAffineTransform
-    let hasAudio: Bool
+    let videoTrack: AVAssetTrack?
+    let audioTracks: [AVAssetTrack]
+    var hasAudio: Bool { !audioTracks.isEmpty }
     var durationSeconds: Double { timeRange.duration.seconds }
 
     static func load(asset: AVURLAsset) async -> ClipSegment {
@@ -32,7 +34,7 @@ private struct ClipSegment: @unchecked Sendable {
         let xform = (try? await video?.load(.preferredTransform)) ?? .identity
         let audio = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
         return ClipSegment(url: asset.url, asset: asset, timeRange: CMTimeRange(start: .zero, duration: dur),
-                           naturalSize: size, preferredTransform: xform, hasAudio: !audio.isEmpty)
+                           naturalSize: size, preferredTransform: xform, videoTrack: video, audioTracks: audio)
     }
 
     func sliced(startOffset: Double, endOffset: Double) -> ClipSegment? {
@@ -41,7 +43,7 @@ private struct ClipSegment: @unchecked Sendable {
         let ts = timeRange.start.timescale > 0 ? timeRange.start.timescale : 600
         let newStart = CMTimeAdd(timeRange.start, CMTime(seconds: startOffset, preferredTimescale: ts))
         return ClipSegment(url: url, asset: asset, timeRange: CMTimeRange(start: newStart, duration: CMTime(seconds: len, preferredTimescale: ts)),
-                           naturalSize: naturalSize, preferredTransform: preferredTransform, hasAudio: hasAudio)
+                           naturalSize: naturalSize, preferredTransform: preferredTransform, videoTrack: videoTrack, audioTracks: audioTracks)
     }
 }
 
@@ -53,8 +55,8 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
         case none, fadeThroughBlack
         var title: String {
             switch self {
-            case .none: AppLocalization.string("recording.editor.transition.none", defaultValue: "None")
-            case .fadeThroughBlack: AppLocalization.string("recording.editor.transition.fade_through_black", defaultValue: "Fade through Black")
+            case .none: AppLocalization.string("recording.editor.transition.none", defaultValue: "No Transition")
+            case .fadeThroughBlack: AppLocalization.string("recording.editor.transition.fade_to_black", defaultValue: "Fade to Black")
             }
         }
     }
@@ -128,8 +130,8 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
     private func buildWindow() {
         let win = ClipEditorWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 540),
                                    styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        win.title = AppLocalization.string(presentationMode == .lightweight ? "recording.editor.title.lightweight" : "recording.editor.title.advanced",
-                                           defaultValue: presentationMode == .lightweight ? "Recording Complete" : "Trim Video")
+        win.title = AppLocalization.string(presentationMode == .lightweight ? "recording.editor.window.result_title" : "recording.editor.window.advanced_title",
+                                           defaultValue: presentationMode == .lightweight ? "DoraZoom: Recording Result" : "DoraZoom: Advanced Editor")
         win.minSize = NSSize(width: 560, height: 400); win.center(); win.delegate = self; win.isReleasedWhenClosed = false
         win.level = preferredWindowLevel; win.hidesOnDeactivate = false
         win.onTogglePlay = { [weak self] in self?.togglePlay() }
@@ -342,7 +344,7 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
     @objc private func appendClip() {
         pause()
         let open = NSOpenPanel()
-        open.title = AppLocalization.string("recording.editor.append_panel.title", defaultValue: "Append Video")
+        open.title = AppLocalization.string("recording.editor.append.open_panel.title", defaultValue: "Select a Video to Append")
         open.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie]; open.canChooseDirectories = false; open.allowsMultipleSelection = false
         guard open.runModal() == .OK, let url = open.url else { return }
         Task { @MainActor in
@@ -488,14 +490,14 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
 
         for (i, seg) in segments.enumerated() {
             if i > 0 { joinTimes.append(cursor) }
-            if let sv = seg.asset.tracks(withMediaType: .video).first, let vt = vTrack {
+            if let sv = seg.videoTrack, let vt = vTrack {
                 try? vt.insertTimeRange(seg.timeRange, of: sv, at: cursor)
                 let instr = AVMutableVideoCompositionInstruction(); instr.timeRange = CMTimeRange(start: cursor, duration: seg.timeRange.duration)
                 let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vt)
                 layer.setTransform(aspectFitTransform(for: seg, into: targetSize), at: cursor)
                 instr.layerInstructions = [layer]; instructions.append(instr)
             }
-            for (ti, sa) in seg.asset.tracks(withMediaType: .audio).enumerated() where ti < aTracks.count {
+            for (ti, sa) in seg.audioTracks.enumerated() where ti < aTracks.count {
                 try? aTracks[ti].insertTimeRange(seg.timeRange, of: sa, at: cursor)
                 aActive[ti].append(ActiveAudioSegment(start: cursor, end: CMTimeAdd(cursor, seg.timeRange.duration)))
             }
@@ -514,7 +516,7 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
     }
 
     private func maxAudioTracks() -> Int {
-        segments.map { $0.asset.tracks(withMediaType: .audio).count }.max() ?? 0
+        segments.map(\.audioTracks.count).max() ?? 0
     }
 
     private func displaySize(of seg: ClipSegment) -> CGSize {

@@ -22,14 +22,14 @@ final class ApplePermissionCenterTests: XCTestCase {
             .microphone,
             .camera
         ])
-        XCTAssertEqual(plan.row(for: .screenCapture), .init(
-            kind: .screenCapture,
-            purpose: "Used for zoom, drawing, screenshots, and screen recording",
-            state: .needsSettings,
-            action: .openSystemSettings,
-            isOptional: false
-        ))
+        XCTAssertEqual(plan.row(for: .screenCapture)?.kind, .screenCapture)
+        XCTAssertEqual(plan.row(for: .screenCapture)?.purpose, "Used for zoom, drawing, screenshots, and screen recording")
+        XCTAssertEqual(plan.row(for: .screenCapture)?.state, .needsSettings)
+        XCTAssertEqual(plan.row(for: .screenCapture)?.action, .openSystemSettings)
+        XCTAssertEqual(plan.row(for: .screenCapture)?.isOptional, false)
+        XCTAssertNotNil(plan.row(for: .screenCapture)?.guidance)
         XCTAssertEqual(plan.row(for: .inputPosting)?.state, .ready)
+        XCTAssertNil(plan.row(for: .inputPosting)?.guidance)
         XCTAssertEqual(plan.row(for: .inputPosting)?.action, PermissionCenterAction.none)
         XCTAssertEqual(plan.row(for: .inputListeningFallback)?.state, .optionalNotRequested)
         XCTAssertEqual(plan.row(for: .inputListeningFallback)?.action, PermissionCenterAction.none)
@@ -253,6 +253,106 @@ final class ApplePermissionCenterTests: XCTestCase {
         XCTAssertEqual(terminationCount, 1)
         XCTAssertTrue(intent.consume())
         XCTAssertFalse(intent.consume())
+    }
+
+    @MainActor
+    func testPermissionDragGuideFloatsOverSystemSettingsAndRefreshesWhenGranted() {
+        XCTAssertTrue(PermissionDragGuidePanelController.supportsDragGuide(for: .screenCapture))
+        XCTAssertTrue(PermissionDragGuidePanelController.supportsDragGuide(for: .inputPosting))
+        XCTAssertTrue(PermissionDragGuidePanelController.supportsDragGuide(for: .inputListeningFallback))
+        XCTAssertFalse(PermissionDragGuidePanelController.supportsDragGuide(for: .microphone))
+        XCTAssertFalse(PermissionDragGuidePanelController.supportsDragGuide(for: .camera))
+
+        var input = PermissionCenterInput(
+            screenCapture: .granted,
+            inputPosting: .denied,
+            inputListeningFallback: .notDetermined,
+            microphone: .notDetermined,
+            camera: .notDetermined,
+            controlVPasteEnabled: true,
+            inputListeningFallbackNeeded: false,
+            microphoneEnabled: false,
+            cameraEnabled: false
+        )
+        var resolvedCount = 0
+        let guide = PermissionDragGuidePanelController(
+            planProvider: { PermissionCenterModel.plan(for: input) },
+            onReopenSystemSettings: { _ in },
+            onRestartApp: {},
+            onPermissionResolved: { resolvedCount += 1 },
+            appBundleURLProvider: { URL(fileURLWithPath: "/Applications/DoraZoom.app") }
+        )
+
+        guide.show(for: .inputPosting)
+        defer { guide.close() }
+
+        XCTAssertTrue(guide.isVisible)
+        XCTAssertEqual(guide.activeKind, .inputPosting)
+        XCTAssertEqual(guide.displayedState, .needsSettings)
+        XCTAssertEqual(guide.panel?.level, .floating)
+        XCTAssertEqual(guide.panel?.hidesOnDeactivate, false)
+
+        input.inputPosting = .granted
+        guide.refreshIfVisible()
+        XCTAssertEqual(guide.displayedState, .ready)
+        XCTAssertEqual(resolvedCount, 1)
+    }
+
+    @MainActor
+    func testPermissionDragGuideAutoShowsOnSystemSettingsActivationAndHidesForUnrelatedApps() {
+        let input = PermissionCenterInput(
+            screenCapture: .denied,
+            inputPosting: .granted,
+            inputListeningFallback: .notDetermined,
+            microphone: .notDetermined,
+            camera: .notDetermined,
+            controlVPasteEnabled: true,
+            inputListeningFallbackNeeded: false,
+            microphoneEnabled: false,
+            cameraEnabled: false
+        )
+        let guide = PermissionDragGuidePanelController(
+            planProvider: { PermissionCenterModel.plan(for: input) },
+            onReopenSystemSettings: { _ in },
+            onRestartApp: {},
+            appBundleURLProvider: { URL(fileURLWithPath: "/Applications/DoraZoom.app") }
+        )
+        defer { guide.close() }
+
+        guide.armForPendingRequest(kind: .screenCapture)
+        XCTAssertFalse(guide.isVisible)
+        XCTAssertEqual(guide.pendingRequestKind, .screenCapture)
+
+        guide.handleActivatedApplication(bundleIdentifier: "com.apple.systempreferences")
+        XCTAssertTrue(guide.isVisible)
+        XCTAssertEqual(guide.activeKind, .screenCapture)
+        XCTAssertNil(guide.pendingRequestKind)
+
+        guide.handleActivatedApplication(bundleIdentifier: "com.apple.Safari")
+        XCTAssertFalse(guide.isVisible)
+
+        guide.handleActivatedApplication(bundleIdentifier: "com.apple.systempreferences")
+        XCTAssertTrue(guide.isVisible)
+    }
+
+    func testAppStorePermissionPlanOmitsInputCompatibilityRows() {
+        let plan = PermissionCenterModel.plan(
+            for: .init(
+                screenCapture: .granted,
+                inputPosting: .notDetermined,
+                inputListeningFallback: .notDetermined,
+                microphone: .notDetermined,
+                camera: .notDetermined,
+                controlVPasteEnabled: true,
+                inputListeningFallbackNeeded: false,
+                microphoneEnabled: false,
+                cameraEnabled: false
+            ),
+            includeInputCompatibilityRows: false
+        )
+
+        XCTAssertEqual(plan.rows.map(\.kind), [.screenCapture, .microphone, .camera])
+        XCTAssertFalse(plan.requiresImmediateAttention)
     }
 }
 

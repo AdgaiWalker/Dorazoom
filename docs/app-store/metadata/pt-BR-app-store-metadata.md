@@ -123,4 +123,4 @@ Verificado com o validador do projeto. Os valores medidos constam no relatório 
 - O app segue o idioma do app ou do sistema no macOS; não adiciona um seletor de idioma interno.
 - Os diálogos de permissão seguem o idioma do macOS e usam o arquivo `InfoPlist.strings` localizado.
 - Verifique o nome, menu de status, ajustes, captura/OCR, gravação e panorama após uma inicialização limpa em português do Brasil.
-- **Bloqueio de lançamento:** substitua os dois links legais the public legal pages por URLs públicas aprovadas antes de enviar o app à App Store.
+- **Bloqueio de lançamento:** substitua os dois links legais public legal por URLs públicas aprovadas antes de enviar o app à App Store.

@@ -217,4 +217,57 @@ final class LocalizationTests: XCTestCase {
             XCTAssertEqual(values[key] as? String, englishPrompts[key], key)
         }
     }
+
+    func testAllThreeInfoPlistSurfacesStayAlignedOnLocalesPrivacyAndMetadata() throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let rootPlist = try XCTUnwrap(
+            try PropertyListSerialization.propertyList(
+                from: Data(contentsOf: root.appendingPathComponent("ZoomItInfo.plist")),
+                format: nil
+            ) as? [String: Any]
+        )
+        let storePlist = try XCTUnwrap(
+            try PropertyListSerialization.propertyList(
+                from: Data(contentsOf: root.appendingPathComponent("AppStore/Info.plist")),
+                format: nil
+            ) as? [String: Any]
+        )
+
+        for key in [
+            "CFBundleDevelopmentRegion",
+            "NSCameraUsageDescription",
+            "NSMicrophoneUsageDescription",
+            "NSHumanReadableCopyright",
+            "LSApplicationCategoryType",
+            "LSMinimumSystemVersion"
+        ] {
+            XCTAssertEqual(
+                rootPlist[key] as? String,
+                storePlist[key] as? String,
+                "ZoomItInfo.plist and AppStore/Info.plist diverged on \(key)"
+            )
+        }
+        XCTAssertEqual(
+            rootPlist["CFBundleLocalizations"] as? [String],
+            storePlist["CFBundleLocalizations"] as? [String]
+        )
+
+        let buildScript = try String(
+            contentsOf: root.appendingPathComponent("Scripts/build-app.sh"),
+            encoding: .utf8
+        )
+        for locale in expectedLocales {
+            XCTAssertTrue(
+                buildScript.contains("<string>\(locale)</string>"),
+                "Scripts/build-app.sh missing locale \(locale)"
+            )
+        }
+        for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSHumanReadableCopyright"] {
+            let expected = try XCTUnwrap(storePlist[key] as? String, key)
+            XCTAssertTrue(
+                buildScript.contains("<string>\(expected)</string>"),
+                "Scripts/build-app.sh diverged on \(key)"
+            )
+        }
+    }
 }

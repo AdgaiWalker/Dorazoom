@@ -8,6 +8,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controlVPasteHotkeyService: ControlVPasteHotkeyService?
     private var recordingRecoveryCoordinator: RecordingRecoveryCoordinator?
     private let permissionCenterRestartIntent = PermissionCenterRestartIntent()
+    private var permissionDragGuideController: PermissionDragGuidePanelController?
     private var permissionPlanProvider: (() -> PermissionCenterPlan)?
     private var settingsProvider: (() -> AppSettings)?
     private var statusMenuRuntimeStatus: StatusMenuRuntimeStatus = .idle
@@ -21,6 +22,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let settingsStore = UserDefaultsSettingsStore()
         let fileAccessService = FileAccessService()
         let saved = settingsStore.load()
+        let wasRegisteredLoginItem = LaunchAtLogin.isEnabled
         if settingsStore.hasLaunchAtLoginPreference {
             LaunchAtLogin.applySavedPreference(saved.launchAtLogin)
         } else if LaunchAtLogin.isEnabledOrPending {
@@ -28,6 +30,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let permissionService = SystemPermissionService()
+        let sharedPermissionArbiter = PermissionFlowArbiter()
         let displayManager = SystemDisplayManager()
         let captureService = ScreenCaptureKitCaptureService(displayManager: displayManager)
         let feedbackAdapter = FeedbackPresentationAdapter(
@@ -46,11 +49,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let pasteCoordinator = PasteCompatibilityCoordinator(permissionRequester: inputRequester)
         let recoveryStore = FileRecordingRecoveryStore()
         let modeCoordinator = ModeCoordinator(
-            settingsStore: settingsStore, permissionService: permissionService, displayManager: displayManager,
+            settingsStore: settingsStore, fileAccess: fileAccessService,
+            permissionService: permissionService, displayManager: displayManager,
             captureService: captureService, windowCaptureService: ScreenCaptureKitWindowCaptureService(),
             overlayController: OverlayWindowController(), annotationController: AnnotationController(),
             viewportController: ZoomViewportController(), feedbackAdapter: feedbackAdapter,
-            recordingRecoveryStore: recoveryStore, pasteCompatibilityCoordinator: pasteCoordinator
+            recordingRecoveryStore: recoveryStore,
+            screenRecordingPermissionArbiter: sharedPermissionArbiter,
+            pasteCompatibilityCoordinator: pasteCoordinator
         )
 
         let poster = SystemKeyboardEventPoster()
@@ -76,23 +82,48 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             inputListeningFallbackNeeded: {
                 PermissionCapabilityDemandModel.demands(settings: settingsStore.load(), hotkeyFallbackNeeded: hotkeyService.requiresInputListeningFallback).needsInputListening
             },
-            onStateChanged: { [weak self] in permissionCenterCoordinator?.applicationBecameActive(); self?.rebuildStatusMenu() }
+            onStateChanged: { [weak self] in
+                permissionCenterCoordinator?.applicationBecameActive()
+                self?.appController?.refreshAuxiliaryWindows()
+                self?.rebuildStatusMenu()
+            }
         )
+        let dragGuide = PermissionDragGuidePanelController(
+            planProvider: { permissionAdapter.plan() },
+            onReopenSystemSettings: { permissionAdapter.perform($0, action: .openSystemSettings) },
+            onRestartApp: { permissionAdapter.perform(.screenCapture, action: .restartApp) },
+            onPermissionResolved: { [weak self] in
+                permissionCenterCoordinator?.applicationBecameActive()
+                self?.appController?.refreshAuxiliaryWindows()
+                self?.rebuildStatusMenu()
+            }
+        )
+        self.permissionDragGuideController = dragGuide
         let permWindow = PermissionCenterWindowController { permissionCenterCoordinator?.performAction(for: $0) }
         permissionCenterCoordinator = PermissionCenterCoordinator(
             planProvider: { permissionAdapter.plan() }, presenter: permWindow,
-            actionHandler: { permissionAdapter.perform($0, action: $1) }
+            actionHandler: { kind, action in
+                if action == .requestPermission, PermissionDragGuidePanelController.supportsDragGuide(for: kind) {
+                    dragGuide.armForPendingRequest(kind: kind)
+                }
+                permissionAdapter.perform(kind, action: action)
+                if action == .openSystemSettings, PermissionDragGuidePanelController.supportsDragGuide(for: kind) {
+                    dragGuide.show(for: kind)
+                }
+            }
         )
         permissionPlanProvider = { permissionAdapter.plan() }
         settingsProvider = { settingsStore.load() }
-        pasteCoordinator.onInputPostingPermissionNeeded = { [weak permissionCenterCoordinator] in permissionCenterCoordinator?.show() }
 
         let controller = AppController(
             settingsStore: settingsStore, fileAccess: fileAccessService, permissionService: permissionService,
             hotkeyService: hotkeyService, modeCoordinator: modeCoordinator,
             permissionCenterCoordinator: permissionCenterCoordinator,
+            permissionArbiter: sharedPermissionArbiter,
+            permissionPlanProvider: { permissionAdapter.plan() },
             onMenuNeedsUpdate: { [weak self] in self?.rebuildStatusMenu() }
         )
+        pasteCoordinator.onInputPostingPermissionNeeded = { [weak controller] in controller?.checkPermissions() }
         appController = controller
 
         DistributedNotificationCenter.default().addObserver(
@@ -104,12 +135,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.updateRecordingIndicator(recording)
             self?.statusMenuRuntimeStatus = recording ? .recording : .idle
             self?.rebuildStatusMenu()
+            self?.appController?.refreshAuxiliaryWindows()
         }
         hotkeyService.start()
 
+        let isLoginLaunch = settingsStore.load().launchAtLogin && wasRegisteredLoginItem
         let recovery = RecordingRecoveryCoordinator(store: recoveryStore)
         self.recordingRecoveryCoordinator = recovery
-        DispatchQueue.main.async { recovery.presentPendingIfNeeded() }
+        DispatchQueue.main.async {
+            recovery.presentPendingIfNeeded()
+            controller.presentInitialLauncherIfNeeded(isLoginItemLaunch: isLoginLaunch)
+        }
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
@@ -124,6 +160,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     public func applicationDidBecomeActive(_ notification: Notification) {
+        permissionDragGuideController?.refreshIfVisible()
         appController?.applicationBecameActive(); rebuildStatusMenu()
     }
 
@@ -134,6 +171,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func showPrimaryEntryFromOtherInstance(_ notification: Notification) { presentReopenIntent(isUserInitiated: true) }
 
     private func presentReopenIntent(isUserInitiated: Bool) {
+        if let appController {
+            appController.presentReopen(isUserInitiated: isUserInitiated)
+            return
+        }
         switch AppReopenPolicy.intent(isUserInitiated: isUserInitiated, isRecording: statusMenuRuntimeStatus == .recording) {
         case .stayInMenuBar: break
         case .showPrimaryEntry, .showRecordingStatus:
@@ -187,6 +228,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     static func actionSelector(for id: StatusMenuItemID) -> Selector? {
         switch id {
+        case .openLauncher: #selector(AppController.showLauncher)
         case .draw: #selector(AppController.activateDrawWithoutZoom)
         case .staticZoom: #selector(AppController.activateStaticZoom)
         case .liveZoom: #selector(AppController.activateLiveZoom)

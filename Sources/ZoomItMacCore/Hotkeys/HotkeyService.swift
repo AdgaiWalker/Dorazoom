@@ -43,10 +43,15 @@ final class HotkeyService {
         installEventHandlerIfNeeded()
         endLiveZoomNavigation()
         let target = GetApplicationEventTarget()
-        for (keyCode, id): (Int, UInt32) in [(kVK_UpArrow, 4), (kVK_DownArrow, 5)] {
-            var ref: EventHotKeyRef?
-            if RegisterEventHotKey(UInt32(keyCode), UInt32(optionKey), EventHotKeyID(signature: Self.signature, id: id), target, 0, &ref) == noErr, let ref {
-                navHotKeyRefs.append(ref)
+        // Register Control+Up/Down first to match DoraZoom's Control-based
+        // shortcut family, plus Option+Up/Down as a fallback when macOS
+        // Mission Control / App Exposé occupies Control+Up/Down.
+        for modifier in [UInt32(controlKey), UInt32(optionKey)] {
+            for (keyCode, id): (Int, UInt32) in [(kVK_UpArrow, 4), (kVK_DownArrow, 5)] {
+                var ref: EventHotKeyRef?
+                if RegisterEventHotKey(UInt32(keyCode), modifier, EventHotKeyID(signature: Self.signature, id: id), target, 0, &ref) == noErr, let ref {
+                    navHotKeyRefs.append(ref)
+                }
             }
         }
     }
@@ -100,31 +105,60 @@ final class HotkeyService {
         }
     }
 
+    struct RegistrationSpec: Equatable, Sendable {
+        let id: UInt32
+        let command: AppCommand
+        let code: Int
+        let mods: UInt
+    }
+
+    /// Returns true iff a shortcut slot is bound. Note that `kVK_ANSI_A == 0`,
+    /// so `keyCode == 0` with non-zero modifiers (e.g. `⌃A`, `⌃⌥A`) is valid,
+    /// whereas `(0, 0)` is the canonical unbound sentinel.
+    nonisolated static func isShortcutBound(keyCode: Int, modifiers: UInt) -> Bool {
+        !(keyCode == 0 && modifiers == 0)
+    }
+
+    nonisolated static func registrationSpecs(
+        for s: AppSettings,
+        includeDemoType: Bool = DemoTypeBuildAvailability.isIncludedInBuild
+    ) -> [RegistrationSpec] {
+        let shiftBit = NSEvent.ModifierFlags.shift.rawValue
+        var specs: [RegistrationSpec] = []
+
+        func appendIfBound(_ id: UInt32, _ command: AppCommand, code: Int, mods: UInt) {
+            guard isShortcutBound(keyCode: code, modifiers: mods) else { return }
+            specs.append(RegistrationSpec(id: id, command: command, code: code, mods: mods))
+        }
+
+        appendIfBound(1, .activateStaticZoom, code: s.hotKeyCode, mods: s.hotKeyModifiers)
+        appendIfBound(2, .activateDrawWithoutZoom, code: s.drawHotKeyCode, mods: s.drawHotKeyModifiers)
+        appendIfBound(3, .activateLiveZoom, code: s.liveHotKeyCode, mods: s.liveHotKeyModifiers)
+        if isShortcutBound(keyCode: s.snipHotKeyCode, modifiers: s.snipHotKeyModifiers) {
+            specs.append(.init(id: 6, command: .snipRegion(save: false), code: s.snipHotKeyCode, mods: s.snipHotKeyModifiers))
+            specs.append(.init(id: 7, command: .snipRegion(save: true), code: s.snipHotKeyCode, mods: s.snipHotKeyModifiers ^ shiftBit))
+        }
+        if isShortcutBound(keyCode: s.recordHotKeyCode, modifiers: s.recordHotKeyModifiers) {
+            specs.append(.init(id: 8, command: .toggleRecording(region: false), code: s.recordHotKeyCode, mods: s.recordHotKeyModifiers))
+            specs.append(.init(id: 9, command: .toggleRecording(region: true), code: s.recordHotKeyCode, mods: s.recordHotKeyModifiers ^ shiftBit))
+        }
+        if isShortcutBound(keyCode: s.panoramaHotKeyCode, modifiers: s.panoramaHotKeyModifiers) {
+            specs.append(.init(id: 10, command: .startPanorama(save: false), code: s.panoramaHotKeyCode, mods: s.panoramaHotKeyModifiers))
+            specs.append(.init(id: 11, command: .startPanorama(save: true), code: s.panoramaHotKeyCode, mods: s.panoramaHotKeyModifiers ^ shiftBit))
+        }
+        appendIfBound(12, .toggleBreakTimer, code: s.breakHotKeyCode, mods: s.breakHotKeyModifiers)
+        appendIfBound(13, .snipOcr, code: s.snipOcrHotKeyCode, mods: s.snipOcrHotKeyModifiers)
+        if includeDemoType, isShortcutBound(keyCode: s.demoTypeHotKeyCode, modifiers: s.demoTypeHotKeyModifiers) {
+            specs.append(.init(id: 14, command: .startDemoType, code: s.demoTypeHotKeyCode, mods: s.demoTypeHotKeyModifiers))
+            specs.append(.init(id: 15, command: .resetDemoType, code: s.demoTypeHotKeyCode, mods: s.demoTypeHotKeyModifiers ^ shiftBit))
+        }
+        return specs
+    }
+
     private func registerHotKey() {
         unregisterHotKey()
         let s = settingsStore.load()
-        let shiftBit = NSEvent.ModifierFlags.shift.rawValue
-        var specs: [(id: UInt32, command: AppCommand, code: Int, mods: UInt)] = [
-            (1, .activateStaticZoom, s.hotKeyCode, s.hotKeyModifiers),
-            (2, .activateDrawWithoutZoom, s.drawHotKeyCode, s.drawHotKeyModifiers),
-            (3, .activateLiveZoom, s.liveHotKeyCode, s.liveHotKeyModifiers),
-            (6, .snipRegion(save: false), s.snipHotKeyCode, s.snipHotKeyModifiers),
-            (7, .snipRegion(save: true), s.snipHotKeyCode, s.snipHotKeyModifiers ^ shiftBit),
-            (8, .toggleRecording(region: false), s.recordHotKeyCode, s.recordHotKeyModifiers),
-            (9, .toggleRecording(region: true), s.recordHotKeyCode, s.recordHotKeyModifiers ^ shiftBit),
-            (10, .startPanorama(save: false), s.panoramaHotKeyCode, s.panoramaHotKeyModifiers),
-            (11, .startPanorama(save: true), s.panoramaHotKeyCode, s.panoramaHotKeyModifiers ^ shiftBit),
-            (12, .toggleBreakTimer, s.breakHotKeyCode, s.breakHotKeyModifiers)
-        ]
-        if s.snipOcrHotKeyCode != 0 {
-            specs.append((13, .snipOcr, s.snipOcrHotKeyCode, s.snipOcrHotKeyModifiers))
-        }
-#if !DORAZOOM_APP_STORE
-        if s.demoTypeHotKeyCode != 0 {
-            specs.append((14, .startDemoType, s.demoTypeHotKeyCode, s.demoTypeHotKeyModifiers))
-            specs.append((15, .resetDemoType, s.demoTypeHotKeyCode, s.demoTypeHotKeyModifiers ^ shiftBit))
-        }
-#endif
+        let specs = Self.registrationSpecs(for: s)
 
         let target = GetApplicationEventTarget()
         var fallbackBindings: [HotkeyFallbackBinding] = []

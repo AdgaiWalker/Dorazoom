@@ -3,8 +3,6 @@ import CoreImage
 
 @MainActor
 enum PrivacyAnnotationCompositor {
-    private static let imageContext = CIContext()
-
     static func composite(
         source: CGImage,
         operations: [AnnotationRenderOperation],
@@ -16,13 +14,14 @@ enum PrivacyAnnotationCompositor {
         let width = source.width
         let height = source.height
         let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+        let colorSpace = SharedGPUContext.preferredColorSpace(for: source)
         guard let context = CGContext(
             data: nil,
             width: width,
             height: height,
             bitsPerComponent: 8,
             bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
+            space: colorSpace,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else { return nil }
 
@@ -100,7 +99,7 @@ enum PrivacyAnnotationCompositor {
         filter.setValue(input.clampedToExtent(), forKey: kCIInputImageKey)
         filter.setValue(radius, forKey: kCIInputRadiusKey)
         guard let output = filter.outputImage?.cropped(to: input.extent) else { return nil }
-        return imageContext.createCGImage(output, from: input.extent)
+        return SharedGPUContext.ciContext.createCGImage(output, from: input.extent)
     }
 
     private static func fillRedaction(

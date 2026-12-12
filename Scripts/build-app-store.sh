@@ -13,7 +13,7 @@ ROOT_DIR="${0:A:h:h}"
 APP_SIGN_IDENTITY="${ZOOMIT_STORE_APP_SIGN_IDENTITY:-3rd Party Mac Developer Application: cong ni (26GG8J688T)}"
 INSTALLER_SIGN_IDENTITY="${ZOOMIT_STORE_INSTALLER_SIGN_IDENTITY:-3rd Party Mac Developer Installer: cong ni (26GG8J688T)}"
 VERSION="${ZOOMIT_VERSION:-1.0.0}"
-BUILD_NUMBER="${ZOOMIT_BUILD_NUMBER:-4.0.1}"
+BUILD_NUMBER="${ZOOMIT_BUILD_NUMBER:-4.0.3}"
 APP_PATH="$ROOT_DIR/.build/DoraZoom.app"
 PKG_PATH="${ZOOMIT_STORE_PKG_PATH:-$ROOT_DIR/.build/DoraZoom-${VERSION}-${BUILD_NUMBER}.pkg}"
 # A dedicated derived-data path keeps the store flavor away from whatever
@@ -24,11 +24,11 @@ export DORAZOOM_APP_STORE=1
 
 cd "$ROOT_DIR"
 
-if ! security find-identity -v -p codesigning 2>/dev/null | rg -F "$APP_SIGN_IDENTITY" >/dev/null; then
+if ! security find-identity -v -p codesigning 2>/dev/null | grep -Fq "$APP_SIGN_IDENTITY"; then
     echo "error: Mac App Store application signing identity not found: $APP_SIGN_IDENTITY" >&2
     exit 2
 fi
-if ! security find-identity -v 2>/dev/null | rg -F "$INSTALLER_SIGN_IDENTITY" >/dev/null; then
+if ! security find-identity -v 2>/dev/null | grep -Fq "$INSTALLER_SIGN_IDENTITY"; then
     echo "error: Mac App Store installer signing identity not found: $INSTALLER_SIGN_IDENTITY" >&2
     exit 2
 fi

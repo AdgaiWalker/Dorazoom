@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor private final class SettingsWindow: NSWindow {
@@ -27,12 +28,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     private let onRequestCamera: () -> Void
     private let onOpenTrimEditor: () -> Void
     private let onOpenPermissionCenter: () -> Void
+    private let permissionPlanProvider: (() -> PermissionCenterPlan)?
+    private let onPerformPermissionAction: ((PermissionCenterKind) -> Void)?
     private var settings: AppSettings
     private let navigationPlan = SettingsNavigationModel.defaultPlan
     private lazy var hotkeyCaptureSession = HotkeyCaptureSession(
         suspendHotkeys: onSuspendHotkeys, resumeHotkeys: onResumeHotkeys
     )
     private var trampolines: [CallbackTrampoline] = []
+    private var inlinePermissionsHostingView: NSHostingView<PermissionCenterContentView>?
 
     private static let contentWidth: CGFloat = 620
     private static let wrappedLabelWidth: CGFloat = contentWidth - 56
@@ -81,7 +85,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         onRequestMicrophone: @escaping () -> Void,
         onRequestCamera: @escaping () -> Void,
         onOpenTrimEditor: @escaping () -> Void,
-        onOpenPermissionCenter: @escaping () -> Void
+        onOpenPermissionCenter: @escaping () -> Void,
+        permissionPlanProvider: (() -> PermissionCenterPlan)? = nil,
+        onPerformPermissionAction: ((PermissionCenterKind) -> Void)? = nil
     ) {
         self.settingsStore = settingsStore
         self.fileAccess = fileAccess
@@ -93,19 +99,40 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         self.onRequestCamera = onRequestCamera
         self.onOpenTrimEditor = onOpenTrimEditor
         self.onOpenPermissionCenter = onOpenPermissionCenter
+        self.permissionPlanProvider = permissionPlanProvider
+        self.onPerformPermissionAction = onPerformPermissionAction
         self.settings = settingsStore.load()
         super.init()
     }
 
-    func show() {
+    func show(section: SettingsNavigationSectionID? = nil) {
         settings = settingsStore.load()
         if window == nil { window = makeWindow() }
         guard let window else { return }
         Self.ensureUsableFrame(window, defaultContentSize: NSSize(width: 860, height: 640), minimumContentSize: NSSize(width: 760, height: 520))
+        if let section { selectSection(section) }
         refreshHotKeyButtons()
+        rebuildInlinePermissionsRows()
         launchAtLoginCheckbox?.state = settings.launchAtLogin ? .on : .off
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    func selectSection(_ id: SettingsNavigationSectionID) {
+        guard let index = navigationPlan.sections.firstIndex(where: { $0.id == id }) else { return }
+        navigationTableView?.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        showSection(at: index)
+    }
+
+    func refreshPermissionsIfVisible() {
+        guard let window, window.isVisible else { return }
+        rebuildInlinePermissionsRows()
+    }
+
+    func syncLaunchAtLoginIfVisible() {
+        guard let window, window.isVisible else { return }
+        settings = settingsStore.load()
+        launchAtLoginCheckbox?.state = settings.launchAtLogin ? .on : .off
     }
 
     func close() { window?.close() }
@@ -232,19 +259,17 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         title.font = .systemFont(ofSize: 22, weight: .semibold)
         let contentViews: [NSView]
         switch id {
-        case .general: contentViews = [makeGeneralTab(), makeZoomTab(), makeLiveZoomTab()]
+        case .general: contentViews = [makeGeneralTab(), makeGeneralCoreShortcutsCard(), makeZoomTab()]
         case .shortcuts: contentViews = [makeShortcutsView()]
-        case .captureAndDraw: contentViews = [makeDrawTab(), makeTypeTab(), makeSnipTab()]
+        case .captureAndDraw: contentViews = [makeSnipTab(), makeDrawTab(), makeTypeTab()]
         case .recording: contentViews = [makeRecordTab()]
         case .permissions:
-            let explanation = makeLabel(localized("settings.permissions.description", "Review Screen Recording, Accessibility, Input Monitoring, microphone, and camera permissions."), wraps: true)
-            let button = makeButton(localized("settings.permissions.open_center", "Open Permission Center…")) { [weak self] _ in self?.onOpenPermissionCenter() }
-            contentViews = [explanation, button]
+            contentViews = makePermissionsSectionViews()
         case .advanced:
 #if DORAZOOM_APP_STORE
-            contentViews = [makeAdvancedCaptureView(), makeBreakTab(), makePanoramaTab(), makeAdvancedRecordingView()]
+            contentViews = [makeLiveZoomTab(), makeAdvancedCaptureView(), makeBreakTab(), makePanoramaTab(), makeAdvancedRecordingView()]
 #else
-            contentViews = [makeAdvancedCaptureView(), makeDemoTypeTab(), makeBreakTab(), makePanoramaTab(), makeAdvancedRecordingView()]
+            contentViews = [makeLiveZoomTab(), makeAdvancedCaptureView(), makeDemoTypeTab(), makeBreakTab(), makePanoramaTab(), makeAdvancedRecordingView()]
 #endif
         }
 
@@ -276,25 +301,76 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         return scroll
     }
 
+    private func makePermissionsSectionViews() -> [NSView] {
+        let explanation = makeLabel(localized("settings.permissions.description", "Review Screen Recording, Accessibility, Input Monitoring, microphone, and camera permissions."), wraps: true)
+        guard let plan = permissionPlanProvider?() else {
+            let button = makeButton(localized("settings.permissions.open_center", "Open Permission Center…")) { [weak self] _ in self?.onOpenPermissionCenter() }
+            return [explanation, button]
+        }
+        let autoNote = makeLabel(localized("permission_center.explanation", "DoraZoom requests access only when you use the related feature. This page refreshes automatically when you return to DoraZoom."), wraps: true)
+        autoNote.textColor = .secondaryLabelColor; autoNote.font = .systemFont(ofSize: 12)
+        let hosting = NSHostingView(rootView: PermissionCenterContentView(plan: plan, embedded: true) { [weak self] kind in
+            self?.onPerformPermissionAction?(kind)
+        })
+        hosting.translatesAutoresizingMaskIntoConstraints = false
+        hosting.widthAnchor.constraint(equalToConstant: Self.wrappedLabelWidth).isActive = true
+        inlinePermissionsHostingView = hosting
+        return [explanation, autoNote, hosting]
+    }
+
+    private func rebuildInlinePermissionsRows() {
+        guard let hosting = inlinePermissionsHostingView, let plan = permissionPlanProvider?() else { return }
+        hosting.rootView = PermissionCenterContentView(plan: plan, embedded: true) { [weak self] kind in
+            self?.onPerformPermissionAction?(kind)
+        }
+    }
+
     private func makeShortcutsView() -> NSView {
         let explanation = makeLabel(localized("settings.shortcuts.description", "Click a shortcut, then enter a new key combination. Global shortcuts pause only while recording; press Escape to cancel."), wraps: true)
-        var slots: [(String, String, AppSettings.HotKeySlot)] = [
+        explanation.textColor = .secondaryLabelColor
+        let coreSlots: [(String, String, AppSettings.HotKeySlot)] = [
             ("settings.shortcuts.zoom", "Static Zoom:", .zoom),
             ("settings.shortcuts.draw", "Draw:", .draw),
-            ("settings.shortcuts.live_zoom", "Live Zoom:", .live),
-            ("settings.shortcuts.snip", "Snip:", .snip),
-            ("settings.shortcuts.ocr", "OCR:", .snipOcr),
-            ("settings.shortcuts.record", "Record:", .record)
+            ("settings.shortcuts.record", "Record:", .record),
+            ("settings.shortcuts.snip", "Snip:", .snip)
         ]
-#if !DORAZOOM_APP_STORE
-        slots.append(("settings.shortcuts.demo_type", "DemoType:", .demoType))
-#endif
-        slots += [
+        var moreSlots: [(String, String, AppSettings.HotKeySlot)] = [
+            ("settings.shortcuts.live_zoom", "Live Zoom:", .live),
+            ("settings.shortcuts.ocr", "OCR:", .snipOcr),
             ("settings.shortcuts.panorama", "Panorama:", .panorama),
             ("settings.shortcuts.break_timer", "Break Timer:", .breakTimer)
         ]
-        let rows = slots.map { [makeLabel(localized($0.0, $0.1)), makeHotKeyButton(for: $0.2, minWidth: 150)] }
-        return makeColumn([explanation, makeFormGrid(rows)], spacing: 16)
+#if !DORAZOOM_APP_STORE
+        moreSlots.append(("settings.shortcuts.demo_type", "DemoType:", .demoType))
+#endif
+        let coreCard = makeCardGroup(
+            title: localized("settings.shortcuts.group.core", "Core Shortcuts"),
+            views: [makeFormGrid(coreSlots.map { [makeLabel(localized($0.0, $0.1)), makeHotKeyButton(for: $0.2, minWidth: 150)] })]
+        )
+        let moreCard = makeCardGroup(
+            title: localized("settings.shortcuts.group.more", "More Features"),
+            views: [makeFormGrid(moreSlots.map { [makeLabel(localized($0.0, $0.1)), makeHotKeyButton(for: $0.2, minWidth: 150)] })]
+        )
+        let restoreBtn = makeButton(localized("settings.shortcuts.restore_defaults", "Restore Default Shortcuts")) { [weak self] _ in
+            self?.restoreDefaultShortcuts()
+        }
+        return makeColumn([explanation, coreCard, moreCard, restoreBtn], spacing: 14)
+    }
+
+    func restoreDefaultShortcuts() {
+        finishRecording()
+        let defaults = AppSettings.defaults
+        for slot in AppSettings.HotKeySlot.allCases {
+#if DORAZOOM_APP_STORE
+            if slot == .demoType { continue }
+#endif
+            let def = defaults.hotKey(for: slot)
+            settings.setHotKey(slot, code: def.code, modifiers: def.modifiers)
+        }
+        settingsStore.save(settings)
+        onHotKeyChange()
+        onSettingsChange()
+        refreshHotKeyButtons()
     }
 
     private func makeFooter() -> NSView {
@@ -303,9 +379,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         let copy = makeLabel(AppInfo.copyright)
         copy.font = .systemFont(ofSize: 11); copy.textColor = .secondaryLabelColor; copy.alignment = .center
         let links = NSStackView(views: [
-            makeLinkButton("Privacy", url: "https://dorazoom.iwalk.pro/privacy/"),
-            makeLinkButton("Terms", url: "https://dorazoom.iwalk.pro/terms/"),
-            makeLinkButton("Support", url: "https://dorazoom.iwalk.pro/support/")
+            makeLinkButton(localized("settings.footer.privacy", "Privacy"), url: "https://dorazoom.iwalk.pro/privacy/"),
+            makeLinkButton(localized("settings.footer.terms", "Terms"), url: "https://dorazoom.iwalk.pro/terms/"),
+            makeLinkButton(localized("settings.footer.support", "Support"), url: "https://dorazoom.iwalk.pro/support/")
         ])
         links.orientation = .horizontal; links.alignment = .centerY; links.spacing = 12
         let stack = NSStackView(views: [title, copy, links])
@@ -316,7 +392,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     // MARK: - Tabs
 
     private func makeGeneralTab() -> NSView {
-        let help = makeLabel(localized("settings.general.description", "DoraZoom runs in the menu bar. Use the Zoom and Draw settings to choose the keyboard shortcuts that activate it."), wraps: true)
         let launchCheck = makeCheckbox(localized("settings.general.launch_at_login", "Launch DoraZoom when I log in"), state: settings.launchAtLogin) { [weak self] btn in
             guard let self else { return }
             let enable = btn.state == .on
@@ -333,13 +408,30 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         launchCheck.isEnabled = LaunchAtLogin.isAvailable
         if !LaunchAtLogin.isAvailable { launchCheck.toolTip = LaunchAtLogin.unavailableMessage }
         launchAtLoginCheckbox = launchCheck
-        return makeColumn([help, launchCheck])
+        let subtitle = makeLabel(localized("settings.general.launch_at_login_subtitle", "Stays ready in the menu bar so your shortcuts work right after sign-in."), wraps: true)
+        subtitle.font = .systemFont(ofSize: 12); subtitle.textColor = .secondaryLabelColor
+        return makeCardGroup(title: localized("settings.general.group.startup", "Startup"), views: [launchCheck, subtitle])
+    }
+
+    private func makeGeneralCoreShortcutsCard() -> NSView {
+        let rows: [[NSView]] = [
+            [makeLabel(localized("settings.shortcuts.zoom", "Static Zoom:")), makeHotKeyButton(for: .zoom, minWidth: 110),
+             makeLabel(localized("settings.shortcuts.draw", "Draw:")), makeHotKeyButton(for: .draw, minWidth: 110)],
+            [makeLabel(localized("settings.shortcuts.record", "Record:")), makeHotKeyButton(for: .record, minWidth: 110),
+             makeLabel(localized("settings.shortcuts.snip", "Snip:")), makeHotKeyButton(for: .snip, minWidth: 110)]
+        ]
+        let manageAll = makeButton(localized("settings.general.view_all_shortcuts", "View All Shortcuts…")) { [weak self] _ in
+            self?.selectSection(.shortcuts)
+        }
+        manageAll.bezelStyle = .inline; manageAll.isBordered = false
+        manageAll.font = .systemFont(ofSize: 12); manageAll.contentTintColor = .controlAccentColor
+        return makeCardGroup(
+            title: localized("settings.shortcuts.group.core", "Core Shortcuts"),
+            views: [makeFormGrid(rows), manageAll]
+        )
     }
 
     private func makeZoomTab() -> NSView {
-        let help = makeLabel(localized("settings.zoom.description", "After activating DoraZoom, zoom with the mouse wheel or Option+Up and Option+Down, then pan by moving the mouse. Exit zoom mode with Escape or the right mouse button."), wraps: true)
-        let hotKeyRow = makeRow([makeLabel(localized("settings.zoom.shortcut", "Zoom shortcut:")), makeHotKeyButton(for: .zoom)])
-        let magHelp = makeLabel(localized("settings.zoom.initial_magnification.help", "Choose the initial magnification level:"), wraps: true)
         let selectedIdx = AppSettings.zoomLevels.firstIndex { abs($0 - settings.defaultZoomFactor) < 0.001 } ?? AppSettings.zoomLevels.firstIndex(of: 2.0) ?? 0
         let magPopup = makePopup(titles: AppSettings.zoomLevels.map { String(format: "%gx", $0) }, selectedIndex: selectedIdx) { [weak self] p in
             guard let self, AppSettings.zoomLevels.indices.contains(p.indexOfSelectedItem) else { return }
@@ -348,12 +440,22 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         let magRow = makeRow([makeLabel(localized("settings.zoom.initial_magnification", "Initial magnification:")), magPopup])
         let animateCheck = makeCheckbox(localized("settings.zoom.animate", "Animate zooming"), state: settings.animateZoom) { [weak self] b in self?.settings.animateZoom = b.state == .on; self?.persist() }
         let smoothCheck = makeCheckbox(localized("settings.zoom.smooth_image", "Smooth the zoomed image"), state: settings.smoothImage) { [weak self] b in self?.settings.smoothImage = b.state == .on; self?.persist() }
-        return makeColumn([help, hotKeyRow, magHelp, magRow, makeColumn([animateCheck, smoothCheck], spacing: 6)])
+        let help = makeLabel(localized("settings.zoom.description", "After activating DoraZoom, zoom with the mouse wheel or Control+Up and Control+Down, then pan by moving the mouse. Exit zoom mode with Escape or the right mouse button."), wraps: true)
+        help.font = .systemFont(ofSize: 12); help.textColor = .secondaryLabelColor
+        let guide = makeDisclosureSection(title: localized("settings.zoom.controls_guide", "Zoom Controls Guide"), bodyViews: [help])
+        return makeCardGroup(
+            title: localized("settings.zoom.group.title", "Zoom"),
+            views: [magRow, makeColumn([animateCheck, smoothCheck], spacing: 6), guide]
+        )
     }
 
     private func makeLiveZoomTab() -> NSView {
         let help = makeLabel(localized("settings.live_zoom.description", "Live Zoom magnifies the live screen, so motion and updates remain visible. Use the same zoom and pan controls."), wraps: true)
-        return makeColumn([help, makeRow([makeLabel(localized("settings.live_zoom.shortcut", "Live Zoom shortcut:")), makeHotKeyButton(for: .live)])])
+        help.font = .systemFont(ofSize: 12); help.textColor = .secondaryLabelColor
+        return makeCardGroup(
+            title: localized("status_menu.live_zoom", "Live Zoom"),
+            views: [makeRow([makeLabel(localized("settings.live_zoom.shortcut", "Live Zoom shortcut:")), makeHotKeyButton(for: .live)]), help]
+        )
     }
 
     private func makeDrawTab() -> NSView {
@@ -365,17 +467,25 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
             ("settings.draw.shapes.title", "Shapes", localized("settings.draw.shapes.description", "While dragging, hold Shift for a line, Control for a rectangle, Tab for an ellipse, or Shift+Control for an arrow.")),
             ("settings.draw.screen.title", "Screen", DrawingShortcutGuide.canvas)
         ]
-        var views: [NSView] = [makeLabel(localized("settings.draw.description", "While zoomed, press the left mouse button to start drawing and the right mouse button to stop. Undo with Command-Z or Control-Z, and press E to erase all drawing."), wraps: true)]
+        let intro = makeLabel(localized("settings.draw.description", "While zoomed, press the left mouse button to start drawing and the right mouse button to stop. Undo with Command-Z or Control-Z, and press E to erase all drawing."), wraps: true)
+        intro.font = .systemFont(ofSize: 12); intro.textColor = .secondaryLabelColor
+        var guideViews: [NSView] = [intro]
         for (k, def, body) in sections {
-            views.append(makeSectionLabel(localized(k, def)))
-            views.append(makeIndentedColumn([makeLabel(body, wraps: true)]))
+            let secLabel = makeSectionLabel(localized(k, def)); secLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+            let bodyLabel = makeLabel(body, wraps: true); bodyLabel.font = .systemFont(ofSize: 12); bodyLabel.textColor = .secondaryLabelColor
+            guideViews.append(secLabel)
+            guideViews.append(makeIndentedColumn([bodyLabel]))
         }
-        views.append(makeRow([makeLabel(localized("settings.draw.shortcut", "Draw without zoom:")), makeHotKeyButton(for: .draw)]))
-        return makeColumn(views, spacing: 6)
+        let guide = makeDisclosureSection(title: localized("settings.draw.guide_title", "Drawing Shortcuts & Controls"), bodyViews: guideViews)
+        return makeCardGroup(
+            title: localized("status_menu.draw", "Draw"),
+            views: [makeRow([makeLabel(localized("settings.draw.shortcut", "Draw without zoom:")), makeHotKeyButton(for: .draw)]), guide]
+        )
     }
 
     private func makeTypeTab() -> NSView {
         let help = makeLabel(DrawingShortcutGuide.text + " " + localized("settings.type.color_note", "Text uses the current pen color."), wraps: true)
+        help.font = .systemFont(ofSize: 12); help.textColor = .secondaryLabelColor
         let sample = makeLabel(""); fontSampleLabel = sample; updateFontSample()
         let fontButton = makeButton(localized("settings.type.select_font", "Select Font…")) { [weak self] btn in
             guard let self, let window = self.window else { return }
@@ -383,20 +493,26 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
             mgr.setSelectedFont(AnnotationController.typingFont(named: self.settings.typingFontName, size: self.settings.typingFontSize), isMultiple: false)
             window.makeFirstResponder(window); mgr.orderFrontFontPanel(btn)
         }
-        return makeColumn([help, makeRow([makeLabel(localized("settings.type.font", "Typing font:")), fontButton]), sample])
+        return makeCardGroup(
+            title: localized("settings.type.group.title", "Text Annotation"),
+            views: [makeRow([makeLabel(localized("settings.type.font", "Typing font:")), fontButton]), sample, help]
+        )
     }
 
     private func makeSnipTab() -> NSView {
         let help = makeLabel(localized("settings.snip.description", "While zoomed, press Command+S to save the entire viewport to a file or Command+C to copy it to the clipboard.\n\nTo capture part of the screen at any time, press the snip shortcut and drag a rectangle. Releasing the drag copies the selected region to the clipboard. Hold Shift with the shortcut to save the region to a file instead. Press Escape to cancel.\n\nThe OCR shortcut works the same way, but recognizes the text in the selected region and copies that text to the clipboard.\n\nSaved images are PNG files named with the current date and time."), wraps: true)
-        let snipRow = makeRow([makeLabel(localized("settings.snip.shortcut", "Snip shortcut:")), makeHotKeyButton(for: .snip)])
-        let ocrRow = makeRow([makeLabel(localized("settings.snip.ocr_shortcut", "OCR shortcut:")), makeHotKeyButton(for: .snipOcr)])
+        help.font = .systemFont(ofSize: 12); help.textColor = .secondaryLabelColor
+        let shortcutGrid = makeFormGrid([
+            [makeLabel(localized("settings.snip.shortcut", "Snip shortcut:")), makeHotKeyButton(for: .snip),
+             makeLabel(localized("settings.snip.ocr_shortcut", "OCR shortcut:")), makeHotKeyButton(for: .snipOcr)]
+        ])
         let copyCheck = makeCheckbox(localized("settings.snip.copy_when_saving", "Also copy to the clipboard when saving a file"), state: settings.copySnipToClipboardOnSave) { [weak self] b in self?.settings.copySnipToClipboardOnSave = b.state == .on; self?.persist() }
         let saveCheck = makeCheckbox(localized("settings.snip.save_to_folder", "Save to a folder instead of asking each time"), state: settings.saveSnipToDirectory) { [weak self] b in
             guard let self else { return }
             self.settings.saveSnipToDirectory = b.state == .on; self.updateSnipDirectoryEnabled(); self.persist()
         }
         let pathText = settings.snipSaveDirectory.trimmingCharacters(in: .whitespaces).isEmpty ? ImageExporter.defaultSaveDirectory().path : settings.snipSaveDirectory
-        let dirField = makePathField(pathText, width: 380); snipSaveDirectoryField = dirField
+        let dirField = makePathField(pathText, width: 340); snipSaveDirectoryField = dirField
         let dirBrowse = makeButton(localized("common.browse", "Browse…")) { [weak self] _ in
             guard let self else { return }
             let panel = NSOpenPanel(); panel.allowsMultipleSelection = false; panel.canChooseDirectories = true
@@ -407,8 +523,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         }
         snipSaveDirectoryBrowseButton = dirBrowse
         updateSnipDirectoryEnabled()
-        return makeColumn([help, snipRow, ocrRow, makeColumn([copyCheck, saveCheck], spacing: 6),
-                           makeIndentedColumn([makeRow([makeLabel(localized("settings.snip.folder", "Folder:")), dirField, dirBrowse])])])
+        let guide = makeDisclosureSection(title: localized("settings.snip.guide_title", "Screenshot & OCR Guide"), bodyViews: [help])
+        return makeCardGroup(
+            title: localized("status_menu.screenshot", "Screenshot"),
+            views: [shortcutGrid, makeColumn([copyCheck, saveCheck], spacing: 6),
+                    makeIndentedColumn([makeRow([makeLabel(localized("settings.snip.folder", "Folder:")), dirField, dirBrowse])]), guide]
+        )
     }
 
     func applyChosenSaveDirectory(_ url: URL) {
@@ -427,6 +547,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
 
     private func makeRecordTab() -> NSView {
         let help = makeLabel(localized("settings.record.description", "Press the record shortcut to record the whole screen to a MOV file; hold Shift with the shortcut to drag a rectangle and record just that region. Press the shortcut again to stop, then choose where to save the recording.\n\nEnable system audio to capture what you hear, and choose a microphone to also record your voice. Microphone recording requires the bundled app and microphone permission."), wraps: true)
+        help.font = .systemFont(ofSize: 12); help.textColor = .secondaryLabelColor
         let sysAudio = makeCheckbox(localized("settings.record.system_audio", "Capture system audio"), state: settings.recordSystemAudio) { [weak self] b in self?.settings.recordSystemAudio = b.state == .on; self?.persist() }
         let micCheck = makeCheckbox(localized("settings.record.microphone", "Capture microphone audio"), state: settings.recordMicrophone) { [weak self] b in
             guard let self else { return }
@@ -450,11 +571,16 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         }
         microphonePopup = micPopup
         updateMicControls()
-        return makeColumn([
-            help, makeRow([makeLabel(localized("settings.record.shortcut", "Record shortcut:")), makeHotKeyButton(for: .record)]),
-            makeColumn([sysAudio, micCheck, clicks, shortcuts], spacing: 6),
-            makeIndentedColumn([wind, makeRow([makeLabel(localized("settings.record.microphone_device", "Microphone:")), micPopup])])
-        ], spacing: 10)
+        let guide = makeDisclosureSection(title: localized("settings.record.guide_title", "Recording Guide"), bodyViews: [help])
+        return makeCardGroup(
+            title: nil,
+            views: [
+                makeRow([makeLabel(localized("settings.record.shortcut", "Record shortcut:")), makeHotKeyButton(for: .record)]),
+                makeColumn([sysAudio, micCheck, clicks, shortcuts], spacing: 6),
+                makeIndentedColumn([wind, makeRow([makeLabel(localized("settings.record.microphone_device", "Microphone:")), micPopup])]),
+                guide
+            ]
+        )
     }
 
     private func makeBreakTab() -> NSView {
@@ -811,6 +937,59 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         let s = makeColumn(views, spacing: 6); s.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 0); return s
     }
 
+    private func makeCardGroup(title: String?, views: [NSView]) -> NSView {
+        var inner: [NSView] = []
+        if let title, !title.isEmpty {
+            let header = makeSectionLabel(title)
+            inner.append(header)
+        }
+        inner.append(contentsOf: views)
+        let stack = makeColumn(inner, spacing: 10)
+        stack.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+
+        let box = NSBox()
+        box.boxType = .custom
+        box.cornerRadius = 10
+        box.borderWidth = 0.5
+        box.borderColor = .separatorColor
+        box.fillColor = NSColor.controlBackgroundColor.withAlphaComponent(0.5)
+        box.contentViewMargins = .zero
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.contentView?.addSubview(stack)
+        if let content = box.contentView {
+            NSLayoutConstraint.activate([
+                stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+                stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+                stack.topAnchor.constraint(equalTo: content.topAnchor),
+                stack.bottomAnchor.constraint(equalTo: content.bottomAnchor)
+            ])
+        }
+        box.widthAnchor.constraint(equalToConstant: Self.wrappedLabelWidth).isActive = true
+        return box
+    }
+
+    private func makeDisclosureSection(title: String, bodyViews: [NSView]) -> NSView {
+        let arrow = NSButton(title: "", target: nil, action: nil)
+        arrow.bezelStyle = .disclosure
+        arrow.setButtonType(.pushOnPushOff)
+        arrow.state = .off
+        let titleBtn = NSButton(title: title, target: nil, action: nil)
+        titleBtn.isBordered = false
+        titleBtn.font = .systemFont(ofSize: 12, weight: .medium)
+        titleBtn.contentTintColor = .secondaryLabelColor
+        let body = makeIndentedColumn(bodyViews)
+        body.isHidden = true
+        let toggle: () -> Void = {
+            let expanded = body.isHidden
+            body.isHidden = !expanded
+            arrow.state = expanded ? .on : .off
+        }
+        bind(arrow) { _ in toggle() }
+        bind(titleBtn) { _ in toggle() }
+        return makeColumn([makeRow([arrow, titleBtn]), body], spacing: 6)
+    }
+
     private func makeFormGrid(_ rows: [[NSView]]) -> NSGridView {
         let grid = NSGridView(views: rows)
         grid.rowSpacing = 10; grid.columnSpacing = 10; grid.yPlacement = .center
@@ -843,15 +1022,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         if modifiers.contains(.option) { r += "⌥" }
         if modifiers.contains(.shift) { r += "⇧" }
         if modifiers.contains(.command) { r += "⌘" }
-        return r + (keyNames[keyCode] ?? AppLocalization.format("settings.shortcuts.unknown_key", defaultValue: "Key %d", keyCode))
+        return r + (VirtualKeyCode.displayNames[keyCode] ?? AppLocalization.format("settings.shortcuts.unknown_key", defaultValue: "Key %d", keyCode))
     }
-
-    private static let keyNames: [Int: String] = [
-        0: "A", 1: "S", 2: "D", 3: "F", 4: "H", 5: "G", 6: "Z", 7: "X", 8: "C", 9: "V", 11: "B",
-        12: "Q", 13: "W", 14: "E", 15: "R", 16: "Y", 17: "T", 18: "1", 19: "2", 20: "3", 21: "4",
-        22: "6", 23: "5", 24: "=", 25: "9", 26: "7", 27: "-", 28: "8", 29: "0", 30: "]", 31: "O",
-        32: "U", 33: "[", 34: "I", 35: "P", 36: "Return", 37: "L", 38: "J", 39: "'", 40: "K",
-        41: ";", 42: "\\", 43: ",", 44: "/", 45: "N", 46: "M", 47: ".", 48: "Tab", 49: "Space",
-        50: "`", 51: "Delete", 53: "Escape", 123: "←", 124: "→", 125: "↓", 126: "↑"
-    ]
 }

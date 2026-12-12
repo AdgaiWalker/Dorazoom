@@ -83,14 +83,24 @@ final class RecordingRecoveryCoordinator {
 
     @objc private func recoverPressed() {
         guard let m = currentManifest else { return }
-        let p = NSSavePanel(); p.nameFieldStringValue = AppLocalization.string("recording.recovery.suggested_filename", defaultValue: "DoraZoom Recovered.mov")
-        p.allowedContentTypes = [.quickTimeMovie]
-        guard p.runModal() == .OK, let dest = p.url else { return }
-        do {
-            try? FileManager.default.removeItem(at: dest)
-            try FileManager.default.moveItem(at: URL(fileURLWithPath: m.temporaryPath), to: dest)
-            try store.remove(id: m.id); completeCurrent()
-        } catch { NSAlert(error: error).runModal() }
+        let tempURL = URL(fileURLWithPath: m.temporaryPath)
+        while true {
+            let p = NSSavePanel()
+            p.nameFieldStringValue = AppLocalization.string("recording.recovery.suggested_filename", defaultValue: "DoraZoom Recovered.mov")
+            p.allowedContentTypes = [.quickTimeMovie]
+            p.canCreateDirectories = true
+            guard p.runModal() == .OK, let dest = p.url else { return }
+            do {
+                try SafeFileExport.placeFile(from: tempURL, to: dest, preserveSource: false)
+                try store.remove(id: m.id)
+                completeCurrent()
+                return
+            } catch {
+                if SafeFileExport.presentRecordingSaveFailureAlert(error: error, temporaryURL: tempURL) != .chooseAnotherLocation {
+                    return
+                }
+            }
+        }
     }
 
     @objc private func discardPressed() {

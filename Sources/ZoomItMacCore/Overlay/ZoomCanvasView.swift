@@ -1,12 +1,51 @@
 import AppKit
 import CoreGraphics
+import QuartzCore
+
+/// Dedicated CALayer delegate for rendering vector annotations and region
+/// selection overlays without touching the 5K/6K backdrop layer or cursor layer.
+@MainActor
+private final class CanvasLayerDelegate: NSObject, CALayerDelegate {
+    private let drawHandler: @MainActor (CGContext) -> Void
+
+    init(drawHandler: @escaping @MainActor (CGContext) -> Void) {
+        self.drawHandler = drawHandler
+        super.init()
+    }
+
+    nonisolated func draw(_ layer: CALayer, in ctx: CGContext) {
+        nonisolated(unsafe) let unsafeCtx = ctx
+        MainActor.assumeIsolated {
+            drawHandler(unsafeCtx)
+        }
+    }
+}
 
 @MainActor
 final class ZoomCanvasView: NSView {
     private var capturedFrame: CapturedFrame
+    private var liveVideoFrame: LiveVideoFrame?
     private let viewportController: ZoomViewportController
     private let annotationController: AnnotationController
+    private let settingsStore: SettingsStore
+    private let fileAccess: FileAccessService
     private let commandSink: (AppCommand) -> Void
+
+    // 3-layer hardware-composited scene graph:
+    // 1. backdropLayer: zero-copy IOSurface / CGImage + hardware contentsRect zoom
+    // 2. annotationLayer: vector annotations + typing caret + region selection
+    // 3. cursorLayer: tiny pointer indicator updated via O(1) position moves
+    private let backdropLayer = CALayer()
+    private let annotationLayer = CALayer()
+    private let cursorLayer = CALayer()
+    private var annotationLayerDelegate: CanvasLayerDelegate?
+    private var cursorLayerDelegate: CanvasLayerDelegate?
+    private var lastCursorVisualKey: String = ""
+    private var lastSourceRect: CGRect = .null
+
+    private var accessibilityEnvironment: FeedbackPresentationEnvironment
+    nonisolated(unsafe) private var accessibilityObserver: NSObjectProtocol?
+    private var hiddenCursorToken: UUID?
 
     private var trackingArea: NSTrackingArea?
     private var latestCursorLocation: CGPoint?
@@ -14,7 +53,6 @@ final class ZoomCanvasView: NSView {
     private var pointerViewPoint: CGPoint = .zero
     private var isStroking = false
     private var activeStrokeTool: AnnotationTool?
-    private var cursorHidden = false
     private var isCapturingPrivacyBase = false
     private var liveZoomClickThrough = false
     private var liveMouseMonitor: Any?
@@ -28,13 +66,13 @@ final class ZoomCanvasView: NSView {
     private var onRegionPasteboardOutput: ((SnipPasteboardOutput) -> Void)?
     private var regionCursorLease: CrosshairCursorLease?
     private lazy var textEditingSession = CanvasTextEditingSession(
-        onTextChange: { [weak self] text in self?.annotationController.replaceTypingText(text); self?.needsDisplay = true },
+        onTextChange: { [weak self] text in self?.annotationController.replaceTypingText(text); self?.markAnnotationsDirty() },
         onExitRequested: { [weak self] in self?.commandSink(.toggleTyping(rightAligned: false)) },
         onFontSizeAdjustment: { [weak self] adj in
             guard let self else { return }
             self.commandSink(adj == .increase ? .increaseFontSize : .decreaseFontSize)
             self.updateTextEditingFont()
-            self.needsDisplay = true
+            self.markAnnotationsDirty()
         }
     )
 
@@ -61,31 +99,84 @@ final class ZoomCanvasView: NSView {
             }
             updateLiveZoomInteractivity()
             if oldValue != .typing && interactionMode == .typing { beginTextEditingSession() }
-            needsDisplay = true
+            syncAllLayers(annotationsDirty: true)
         }
     }
 
     init(frame frameRect: CGRect, capturedFrame: CapturedFrame, viewportController: ZoomViewportController,
          annotationController: AnnotationController, smoothImage: Bool,
+         settingsStore: SettingsStore = UserDefaultsSettingsStore(), fileAccess: FileAccessService = FileAccessService(),
          commandSink: @escaping (AppCommand) -> Void, onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil) {
         self.capturedFrame = capturedFrame; self.viewportController = viewportController
         self.annotationController = annotationController; self.smoothImage = smoothImage
+        self.settingsStore = settingsStore; self.fileAccess = fileAccess
         self.commandSink = commandSink; self.onPasteboardOutput = onPasteboardOutput
+        self.accessibilityEnvironment = Self.readAccessibilityEnvironment()
         super.init(frame: frameRect)
         self.latestCursorLocation = NSEvent.mouseLocation
         self.pointerViewPoint = CGPoint(x: bounds.midX, y: bounds.midY)
         wantsLayer = true
+        setupSceneLayers()
+        observeAccessibilityChanges()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    deinit {
+        if let obs = accessibilityObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
+        }
+    }
+
     override var acceptsFirstResponder: Bool { true }
     override var isFlipped: Bool { true }
-    func updateLiveImage(_ image: CGImage) { capturedFrame.image = image; needsDisplay = true }
+
+    /// Zero-copy live surface update: binds GPU `IOSurface` directly to
+    /// `backdropLayer.contents` with zero `createCGImage` readback.
+    func updateLiveFrame(_ frame: LiveVideoFrame) {
+        liveVideoFrame = frame
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if annotationController.canvasBackground.renderFill == .none {
+            backdropLayer.contents = frame.surface
+        }
+        CATransaction.commit()
+    }
+
+    /// Fallback CGImage update (used by unit tests or non-IOSurface sources).
+    func updateLiveImage(_ image: CGImage) {
+        liveVideoFrame = nil
+        capturedFrame.image = image
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if annotationController.canvasBackground.renderFill == .none {
+            backdropLayer.contents = image
+        }
+        CATransaction.commit()
+    }
 
     func toggleDrawingMode() {
         isDrawingMode ? exitDrawingMode() : enterDrawingMode()
-        needsDisplay = true
+        syncAllLayers(annotationsDirty: false)
+    }
+
+    override func setNeedsDisplay(_ invalidRect: NSRect) {
+        // Intercept external `needsDisplay = true` calls (zoom animation, undo,
+        // canvas background switch) and route them to the hardware layer tree.
+        syncAllLayers(annotationsDirty: true)
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let scale = window?.backingScaleFactor ?? capturedFrame.display.scaleFactor
+        backdropLayer.frame = bounds
+        annotationLayer.frame = bounds
+        annotationLayer.contentsScale = scale
+        cursorLayer.contentsScale = scale
+        CATransaction.commit()
+        syncAllLayers(annotationsDirty: true)
     }
 
     override func updateTrackingAreas() {
@@ -95,25 +186,120 @@ final class ZoomCanvasView: NSView {
         addTrackingArea(area); trackingArea = area
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        ctx.interpolationQuality = smoothImage ? .high : .none
-        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
+    // MARK: - 3-Layer Scene Graph
 
+    private func setupSceneLayers() {
+        guard let root = layer else { return }
+        let scale = capturedFrame.display.scaleFactor
+
+        backdropLayer.frame = bounds
+        backdropLayer.isGeometryFlipped = true
+        backdropLayer.contentsGravity = .resize
+        backdropLayer.magnificationFilter = smoothImage ? .linear : .nearest
+        backdropLayer.minificationFilter = smoothImage ? .linear : .nearest
+        backdropLayer.backgroundColor = NSColor.black.cgColor
+        backdropLayer.contents = capturedFrame.image
+
+        let annDelegate = CanvasLayerDelegate { [weak self] ctx in
+            self?.renderAnnotationLayer(in: ctx)
+        }
+        annotationLayerDelegate = annDelegate
+        annotationLayer.frame = bounds
+        annotationLayer.isGeometryFlipped = true
+        annotationLayer.contentsScale = scale
+        annotationLayer.delegate = annDelegate
+
+        let curDelegate = CanvasLayerDelegate { [weak self] ctx in
+            self?.renderCursorLayer(in: ctx)
+        }
+        cursorLayerDelegate = curDelegate
+        cursorLayer.bounds = CGRect(x: 0, y: 0, width: 96, height: 96)
+        cursorLayer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        cursorLayer.isGeometryFlipped = true
+        cursorLayer.contentsScale = scale
+        cursorLayer.delegate = curDelegate
+
+        root.addSublayer(backdropLayer)
+        root.addSublayer(annotationLayer)
+        root.addSublayer(cursorLayer)
+        syncAllLayers(annotationsDirty: true)
+    }
+
+    private func syncAllLayers(annotationsDirty: Bool) {
+        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
+        let viewportChanged = source != lastSourceRect
+        lastSourceRect = source
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        syncBackdropLayer(source: source)
+        syncCursorLayer(source: source)
+        CATransaction.commit()
+
+        if annotationsDirty || viewportChanged {
+            annotationLayer.setNeedsDisplay()
+        }
+    }
+
+    private func markAnnotationsDirty() {
+        annotationLayer.setNeedsDisplay()
+    }
+
+    private func syncBackdropLayer(source: CGRect) {
         switch annotationController.canvasBackground.renderFill {
         case .white:
-            ctx.setFillColor(NSColor.white.cgColor); ctx.fill(bounds)
+            backdropLayer.contents = nil
+            backdropLayer.backgroundColor = NSColor.white.cgColor
+            backdropLayer.contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1)
         case .black:
-            ctx.setFillColor(NSColor.black.cgColor); ctx.fill(bounds)
+            backdropLayer.contents = nil
+            backdropLayer.backgroundColor = NSColor.black.cgColor
+            backdropLayer.contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1)
         case .none:
-            ctx.setFillColor(NSColor.black.cgColor); ctx.fill(bounds)
-            let scaledSource = source.applying(CGAffineTransform(scaleX: capturedFrame.display.scaleFactor, y: capturedFrame.display.scaleFactor))
-            ctx.saveGState()
-            ctx.translateBy(x: 0, y: bounds.height); ctx.scaleBy(x: 1, y: -1)
-            ctx.draw(capturedFrame.image.cropping(to: scaledSource) ?? capturedFrame.image, in: bounds)
-            ctx.restoreGState()
+            backdropLayer.backgroundColor = NSColor.black.cgColor
+            let desiredContents: Any = liveVideoFrame?.surface ?? capturedFrame.image
+            if (backdropLayer.contents as AnyObject?) !== (desiredContents as AnyObject) {
+                backdropLayer.contents = desiredContents
+            }
+            let totalW = max(1, capturedFrame.display.frame.width)
+            let totalH = max(1, capturedFrame.display.frame.height)
+            backdropLayer.contentsRect = CGRect(
+                x: source.minX / totalW,
+                y: source.minY / totalH,
+                width: source.width / totalW,
+                height: source.height / totalH
+            )
         }
+    }
 
+    private func syncCursorLayer(source: CGRect) {
+        let visual = currentPointerVisual(source: source)
+        if case .hidden = visual {
+            cursorLayer.isHidden = true
+            return
+        }
+        cursorLayer.isHidden = false
+        cursorLayer.position = pointerViewPoint
+        let zoomScale = source.width > 0 ? bounds.width / source.width : 1
+        let key = "\(visual)-\(Int(round(zoomScale * 100)))"
+        if key != lastCursorVisualKey {
+            lastCursorVisualKey = key
+            cursorLayer.setNeedsDisplay()
+        }
+    }
+
+    private func currentPointerVisual(source: CGRect) -> OverlayPointerVisual {
+        guard !isCapturingPrivacyBase else { return .hidden }
+        return OverlayPointerPresentation.visual(
+            interactionMode: interactionMode, isDrawingMode: isDrawingMode, isSelectingRegion: isSelectingRegion,
+            activeStrokeTool: activeStrokeTool, currentTool: annotationController.currentTool,
+            style: annotationController.currentStyle, canvas: annotationController.canvasBackground,
+            environment: accessibilityEnvironment
+        )
+    }
+
+    private func renderAnnotationLayer(in ctx: CGContext) {
+        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
         ctx.saveGState()
         ctx.concatenate(viewportController.contentToDestinationTransform(source: source, destinationBounds: bounds))
         annotationController.render(in: ctx, bounds: bounds, includesPrivacyPreview: !isCapturingPrivacyBase)
@@ -124,86 +310,122 @@ final class ZoomCanvasView: NSView {
             ctx.strokePath()
         }
         ctx.restoreGState()
+        if isSelectingRegion { drawRegionSelection(in: ctx) }
+    }
 
-        if !isCapturingPrivacyBase {
-            let env = FeedbackPresentationEnvironment(
-                reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
-                increaseContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-            )
-            switch OverlayPointerPresentation.visual(
-                interactionMode: interactionMode, isDrawingMode: isDrawingMode, isSelectingRegion: isSelectingRegion,
-                activeStrokeTool: activeStrokeTool, currentTool: annotationController.currentTool,
-                style: annotationController.currentStyle, canvas: annotationController.canvasBackground, environment: env
-            ) {
-            case .hidden: break
-            case .magnifier: drawZoomPointerIndicator(in: ctx)
-            case .penRing(let color, let diameter, let hc): drawPenRing(in: ctx, source: source, color: color, diameter: diameter, highContrast: hc)
-            case .highlighterNib(let color, let width, let hc): drawHighlighterNib(in: ctx, source: source, color: color, width: width, highContrast: hc)
-            case .toolCrosshair(let tool, let color, let hc): drawToolCrosshair(in: ctx, tool: tool, color: color, highContrast: hc)
-            case .textCaret(let hc):
-                ctx.saveGState(); ctx.setLineWidth(hc ? 3 : 2)
-                ctx.setStrokeColor(hc ? NSColor.labelColor.cgColor : NSColor.white.cgColor)
-                ctx.move(to: CGPoint(x: pointerViewPoint.x, y: pointerViewPoint.y - 9))
-                ctx.addLine(to: CGPoint(x: pointerViewPoint.x, y: pointerViewPoint.y + 9)); ctx.strokePath(); ctx.restoreGState()
+    private func renderCursorLayer(in ctx: CGContext) {
+        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
+        let center = CGPoint(x: cursorLayer.bounds.midX, y: cursorLayer.bounds.midY)
+        switch currentPointerVisual(source: source) {
+        case .hidden: break
+        case .magnifier: drawZoomPointerIndicator(in: ctx, at: center)
+        case .penRing(let color, let diameter, let hc): drawPenRing(in: ctx, at: center, source: source, color: color, diameter: diameter, highContrast: hc)
+        case .highlighterNib(let color, let width, let hc): drawHighlighterNib(in: ctx, at: center, source: source, color: color, width: width, highContrast: hc)
+        case .toolCrosshair(let tool, let color, let hc): drawToolCrosshair(in: ctx, at: center, tool: tool, color: color, highContrast: hc)
+        case .textCaret(let hc):
+            ctx.saveGState(); ctx.setLineWidth(hc ? 3 : 2)
+            ctx.setStrokeColor(hc ? NSColor.labelColor.cgColor : NSColor.white.cgColor)
+            ctx.move(to: CGPoint(x: center.x, y: center.y - 9))
+            ctx.addLine(to: CGPoint(x: center.x, y: center.y + 9)); ctx.strokePath(); ctx.restoreGState()
+        }
+    }
+
+    // MARK: - Accessibility Cache
+
+    private static func readAccessibilityEnvironment() -> FeedbackPresentationEnvironment {
+        FeedbackPresentationEnvironment(
+            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+            increaseContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        )
+    }
+
+    private func observeAccessibilityChanges() {
+        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.accessibilityEnvironment = Self.readAccessibilityEnvironment()
+                self.lastCursorVisualKey = ""
+                self.syncAllLayers(annotationsDirty: false)
             }
         }
-        if isSelectingRegion { drawRegionSelection(in: ctx) }
     }
 
     // MARK: - Pointer & Keyboard
 
     override func mouseMoved(with event: NSEvent) {
         pointerViewPoint = convert(event.locationInWindow, from: nil)
-        if !isDrawingMode && interactionMode != .typing && !isSelectingRegion { updateLatestCursorLocationFromMouse() }
+        let pansViewport = !isDrawingMode && interactionMode != .typing && !isSelectingRegion
+        if pansViewport { updateLatestCursorLocationFromMouse() }
         if interactionMode == .typing && !annotationController.isTypingLocked {
             annotationController.setInsertionPoint(contentPoint(for: event))
             textEditingSession.updateFrame(textEditingFrame())
+            markAnnotationsDirty()
         }
-        needsDisplay = true
+        // In drawing/typing mode, moving the cursor only updates cursorLayer.position — O(1), zero redraw!
+        if pansViewport {
+            syncAllLayers(annotationsDirty: false)
+        } else {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            cursorLayer.position = pointerViewPoint
+            CATransaction.commit()
+        }
     }
 
     override func mouseDown(with event: NSEvent) {
         if event.buttonNumber == 1 { rightMouseDown(with: event); return }
         pointerViewPoint = convert(event.locationInWindow, from: nil)
-        if isSelectingRegion { regionAnchor = pointerViewPoint; regionRect = .zero; needsDisplay = true; return }
+        if isSelectingRegion { regionAnchor = pointerViewPoint; regionRect = .zero; markAnnotationsDirty(); return }
         if interactionMode == .typing {
             if annotationController.isTypingLocked {
                 endTextEditingSession(); annotationController.setInsertionPoint(contentPoint(for: event)); beginTextEditingSession()
             } else {
                 annotationController.setInsertionPoint(contentPoint(for: event)); textEditingSession.updateFrame(textEditingFrame())
             }
-            needsDisplay = true; return
+            markAnnotationsDirty(); return
         }
         guard isDrawingMode else {
-            if interactionMode != .liveZoom { enterDrawingMode(); needsDisplay = true }
+            if interactionMode != .liveZoom { enterDrawingMode(); syncAllLayers(annotationsDirty: false) }
             return
         }
         let tool = gestureTool(for: event) ?? annotationController.currentTool
         let pt = contentPoint(for: event)
         annotationController.setInsertionPoint(pt); annotationController.begin(at: pt, tool: tool)
-        isStroking = true; activeStrokeTool = tool; needsDisplay = true
+        isStroking = true; activeStrokeTool = tool; syncAllLayers(annotationsDirty: true)
     }
 
     override func mouseDragged(with event: NSEvent) {
         pointerViewPoint = convert(event.locationInWindow, from: nil)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        cursorLayer.position = pointerViewPoint
+        CATransaction.commit()
         if isSelectingRegion {
             if let a = regionAnchor {
                 regionRect = CGRect(x: min(a.x, pointerViewPoint.x), y: min(a.y, pointerViewPoint.y),
                                     width: abs(pointerViewPoint.x - a.x), height: abs(pointerViewPoint.y - a.y))
             }
-            needsDisplay = true; return
+            markAnnotationsDirty(); return
         }
-        if isDrawingMode && isStroking { annotationController.update(at: contentPoint(for: event)) }
-        needsDisplay = true
+        if isDrawingMode && isStroking {
+            annotationController.update(at: contentPoint(for: event))
+            markAnnotationsDirty()
+        }
     }
 
     override func mouseUp(with event: NSEvent) {
         if event.buttonNumber == 1 { rightMouseUp(with: event); return }
         pointerViewPoint = convert(event.locationInWindow, from: nil)
         if isSelectingRegion { finishRegionSnip(); return }
-        if isDrawingMode && isStroking { annotationController.end(at: contentPoint(for: event)); isStroking = false; activeStrokeTool = nil }
-        needsDisplay = true
+        if isDrawingMode && isStroking {
+            annotationController.end(at: contentPoint(for: event)); isStroking = false; activeStrokeTool = nil
+            syncAllLayers(annotationsDirty: true)
+        }
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -213,7 +435,7 @@ final class ZoomCanvasView: NSView {
                 let ins = annotationController.typingCaret()?.origin ?? contentPoint(forViewPoint: pointerViewPoint)
                 endTextEditingSession(); anchorCursor(toContentPoint: ins); annotationController.setInsertionPoint(ins); beginTextEditingSession()
             } else { commandSink(.toggleTyping(rightAligned: false)) }
-            needsDisplay = true; return
+            markAnnotationsDirty(); return
         }
         if isDrawingMode { leaveDrawingModeFromRightClick() }
     }
@@ -225,11 +447,11 @@ final class ZoomCanvasView: NSView {
     override func scrollWheel(with event: NSEvent) {
         let d = event.scrollingDeltaY
         if interactionMode == .typing {
-            if d != 0 { commandSink(d > 0 ? .increaseFontSize : .decreaseFontSize); updateTextEditingFont(); needsDisplay = true }
+            if d != 0 { commandSink(d > 0 ? .increaseFontSize : .decreaseFontSize); updateTextEditingFont(); markAnnotationsDirty() }
             return
         }
         if isDrawingMode {
-            if d != 0 { commandSink(d > 0 ? .increasePenWidth : .decreasePenWidth); needsDisplay = true }
+            if d != 0 { commandSink(d > 0 ? .increasePenWidth : .decreasePenWidth); syncAllLayers(annotationsDirty: false) }
             return
         }
         handleZoomScroll(delta: d, isPrecise: event.hasPreciseScrollingDeltas)
@@ -238,7 +460,7 @@ final class ZoomCanvasView: NSView {
     private func handleZoomScroll(delta: CGFloat, isPrecise: Bool) {
         guard delta != 0 else { return }
         commandSink(.adjustZoomFromScroll(scrollingDeltaY: delta, isPrecise: isPrecise))
-        needsDisplay = true
+        syncAllLayers(annotationsDirty: false)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -246,19 +468,19 @@ final class ZoomCanvasView: NSView {
         if interactionMode == .typing { textEditingSession.inputClient.interpretKeyEvents([event]); return }
         switch event.keyCode {
         case 53:
-            if interactionMode == .liveZoom && isDrawingMode { exitDrawingMode(); needsDisplay = true } else { commandSink(.exit) }
+            if interactionMode == .liveZoom && isDrawingMode { exitDrawingMode(); syncAllLayers(annotationsDirty: false) } else { commandSink(.exit) }
         case 48: break
         case 126, 125:
             let up = event.keyCode == 126
             commandSink(event.modifierFlags.contains(.shift) ? (up ? .increasePenWidth : .decreasePenWidth) : (up ? .zoomIn : .zoomOut))
-            needsDisplay = true
+            syncAllLayers(annotationsDirty: false)
         case 6 where event.modifierFlags.contains(.command) || event.modifierFlags.contains(.control): commandSink(.undo)
         case 1 where event.modifierFlags.contains(.command): if let img = captureViewportImage() { presentSavePanelOverOverlay(img, respectPrefs: true) }
         case 8 where event.modifierFlags.contains(.command):
             if let img = captureViewportImage() { onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img))) }
         default:
             if let sc = Self.drawingShortcut(for: event), let cmd = DrawingShortcutCommandPolicy.command(for: sc) {
-                commandSink(cmd); needsDisplay = true
+                commandSink(cmd); syncAllLayers(annotationsDirty: true)
             } else { interpretKeyEvents([event]) }
         }
     }
@@ -340,7 +562,7 @@ final class ZoomCanvasView: NSView {
     private func leaveDrawingModeFromRightClick() {
         guard isDrawingMode else { return }
         if isStroking { annotationController.end(at: contentPoint(forViewPoint: pointerViewPoint)) }
-        exitDrawingMode(); needsDisplay = true
+        exitDrawingMode(); syncAllLayers(annotationsDirty: true)
     }
 
     private func startDrawingRightClickMonitor() {
@@ -397,11 +619,23 @@ final class ZoomCanvasView: NSView {
     }
 
     private func warpCursor(toGlobal pt: CGPoint) {
-        if let h = NSScreen.screens.first?.frame.height { CGWarpMouseCursorPosition(CGPoint(x: pt.x, y: h - pt.y)) }
+        let primaryHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
+            ?? NSScreen.screens.first?.frame.height
+        if let h = primaryHeight {
+            CGWarpMouseCursorPosition(CGPoint(x: pt.x, y: h - pt.y))
+        }
     }
 
-    private func hideSystemCursor() { if !cursorHidden { NSCursor.hide(); cursorHidden = true } }
-    private func showSystemCursor() { if cursorHidden { NSCursor.unhide(); cursorHidden = false } }
+    private func hideSystemCursor() {
+        guard hiddenCursorToken == nil else { return }
+        hiddenCursorToken = CursorVisibilityGuard.shared.acquireHiddenCursor()
+    }
+
+    private func showSystemCursor() {
+        guard let token = hiddenCursorToken else { return }
+        hiddenCursorToken = nil
+        CursorVisibilityGuard.shared.releaseHiddenCursor(token)
+    }
 
     func prepareForClose() {
         endTextEditingSession(); stopLiveMouseTracking(); stopDrawingRightClickMonitor(); showSystemCursor()
@@ -429,7 +663,7 @@ final class ZoomCanvasView: NSView {
                     liveMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] ev in
                         MainActor.assumeIsolated {
                             if ev.type == .scrollWheel { self?.handleZoomScroll(delta: ev.scrollingDeltaY, isPrecise: ev.hasPreciseScrollingDeltas) }
-                            else { self?.latestCursorLocation = NSEvent.mouseLocation; self?.needsDisplay = true }
+                            else { self?.latestCursorLocation = NSEvent.mouseLocation; self?.syncAllLayers(annotationsDirty: false) }
                         }
                     }
                 }
@@ -446,11 +680,11 @@ final class ZoomCanvasView: NSView {
 
     private func presentSavePanelOverOverlay(_ image: CGImage, respectPrefs: Bool) {
         if respectPrefs {
-            let s = UserDefaultsSettingsStore().load()
+            let s = settingsStore.load()
             if s.copySnipToClipboardOnSave { ImageExporter.copyToPasteboard(image) }
-            if s.saveSnipToDirectory { ImageExporter.writeToDirectory(image, directoryPath: s.snipSaveDirectory); return }
+            if s.saveSnipToDirectory { ImageExporter.writeToDirectory(image, directoryPath: s.snipSaveDirectory, fileAccess: fileAccess); return }
         }
-        let saved = window?.level, wasHidden = cursorHidden
+        let saved = window?.level, wasHidden = (hiddenCursorToken != nil)
         window?.level = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
         if wasHidden { showSystemCursor() }
         ImageExporter.presentSavePanel(for: image)
@@ -458,29 +692,62 @@ final class ZoomCanvasView: NSView {
         if wasHidden { hideSystemCursor() }
     }
 
+    /// Renders the exact visible viewport (backdrop + annotations + privacy
+    /// compositing) into a P3-preserving `CGImage` on demand, without needing
+    /// per-frame CPU readbacks during live zoom preview.
     private func captureViewportImage() -> CGImage? {
-        let wasTyping = textEditingSession.isActive
-        if wasTyping { textEditingSession.inputClient.isHidden = true; annotationController.isTypingDraftPresentedByNativeEditor = false }
-        isCapturingPrivacyBase = true
-        defer {
-            isCapturingPrivacyBase = false
-            if wasTyping { annotationController.isTypingDraftPresentedByNativeEditor = true; textEditingSession.inputClient.isHidden = false }
-            needsDisplay = true
+        let scale = window?.backingScaleFactor ?? capturedFrame.display.scaleFactor
+        let pixelW = max(1, Int(round(bounds.width * scale)))
+        let pixelH = max(1, Int(round(bounds.height * scale)))
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+
+        let backingImage = liveVideoFrame?.makeCGImage() ?? capturedFrame.image
+        let colorSpace = SharedGPUContext.preferredColorSpace(for: backingImage)
+        guard let ctx = CGContext(
+            data: nil,
+            width: pixelW,
+            height: pixelH,
+            bitsPerComponent: 8,
+            bytesPerRow: pixelW * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+
+        ctx.interpolationQuality = smoothImage ? .high : .none
+        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
+        let pixelBounds = CGRect(x: 0, y: 0, width: pixelW, height: pixelH)
+
+        switch annotationController.canvasBackground.renderFill {
+        case .white:
+            ctx.setFillColor(NSColor.white.cgColor); ctx.fill(pixelBounds)
+        case .black:
+            ctx.setFillColor(NSColor.black.cgColor); ctx.fill(pixelBounds)
+        case .none:
+            ctx.setFillColor(NSColor.black.cgColor); ctx.fill(pixelBounds)
+            let sx = CGFloat(backingImage.width) / max(1, capturedFrame.display.frame.width)
+            let sy = CGFloat(backingImage.height) / max(1, capturedFrame.display.frame.height)
+            let scaledSource = CGRect(x: source.minX * sx, y: source.minY * sy, width: source.width * sx, height: source.height * sy)
+            ctx.draw(backingImage.cropping(to: scaledSource) ?? backingImage, in: pixelBounds)
         }
-        guard let rep = bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
-        cacheDisplay(in: bounds, to: rep)
-        guard let base = rep.cgImage else { return nil }
+
+        // Flip to top-left view coordinates for AnnotationController rendering.
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: CGFloat(pixelH))
+        ctx.scaleBy(x: scale, y: -scale)
+        ctx.concatenate(viewportController.contentToDestinationTransform(source: source, destinationBounds: bounds))
+        annotationController.render(in: ctx, bounds: bounds, includesPrivacyPreview: false)
+        ctx.restoreGState()
+
+        guard let base = ctx.makeImage() else { return nil }
         let privacyOps = annotationController.privacyRenderPlanSnapshot
-        guard !privacyOps.isEmpty, bounds.width > 0, bounds.height > 0 else { return base }
-        let src = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
-        let c2v = viewportController.contentToDestinationTransform(source: src, destinationBounds: bounds)
+        guard !privacyOps.isEmpty else { return base }
+        let c2v = viewportController.contentToDestinationTransform(source: source, destinationBounds: bounds)
         let sx = CGFloat(base.width) / bounds.width, sy = CGFloat(base.height) / bounds.height
         let v2i = CGAffineTransform(a: sx, b: 0, c: 0, d: sy, tx: -bounds.minX * sx, ty: -bounds.minY * sy)
         return PrivacyAnnotationCompositor.composite(source: base, operations: privacyOps, contentToImageTransform: c2v.concatenating(v2i))
     }
 
     func captureRecordingImage(sourceRect: CGRect?) -> CGImage? {
-        displayIfNeeded()
         guard let img = captureViewportImage() else { return nil }
         guard let r = sourceRect else { return img }
         let s = window?.backingScaleFactor ?? capturedFrame.display.scaleFactor
@@ -495,7 +762,7 @@ final class ZoomCanvasView: NSView {
         if regionCursorLease == nil, let w = window {
             let lease = CrosshairCursorLease(window: w, purpose: regionAction.pointerPurpose); lease.activate(); regionCursorLease = lease
         }
-        needsDisplay = true
+        syncAllLayers(annotationsDirty: true)
     }
 
     private func finishRegionSnip() {
@@ -505,10 +772,10 @@ final class ZoomCanvasView: NSView {
         if rect.width >= 3, rect.height >= 3, let full = captureViewportImage() {
             let s = window?.backingScaleFactor ?? capturedFrame.display.scaleFactor
             if let cropped = full.cropping(to: CGRect(x: rect.minX * s, y: rect.minY * s, width: rect.width * s, height: rect.height * s).integral) {
-                let handler = onRegionPasteboardOutput, settings = UserDefaultsSettingsStore().load()
+                let handler = onRegionPasteboardOutput, settings = settingsStore.load(), access = fileAccess
                 SnipExportExecutor<CGImage>(
                     copyToPasteboard: { ImageExporter.copyToPasteboard($0) },
-                    writeToDirectory: { ImageExporter.writeToDirectory($0, directoryPath: settings.snipSaveDirectory) },
+                    writeToDirectory: { ImageExporter.writeToDirectory($0, directoryPath: settings.snipSaveDirectory, fileAccess: access) },
                     presentSavePanel: { [weak self] in self?.presentSavePanelOverOverlay($0, respectPrefs: false) },
                     copyOCR: { OcrService.recognizeAndCopy($0, completion: $1) }
                 ).execute(image: cropped, operations: SnipExportPlan.operations(for: action, settings: settings), onPasteboardOutput: { handler?($0) })
@@ -523,7 +790,7 @@ final class ZoomCanvasView: NSView {
     }
 
     private func endRegionSnip() {
-        needsDisplay = true
+        syncAllLayers(annotationsDirty: true)
         if interactionMode == .liveZoom { updateLiveZoomInteractivity() } else { hideSystemCursor() }
         let cb = onRegionSnipFinished; onRegionSnipFinished = nil; onRegionPasteboardOutput = nil; cb?()
     }
@@ -540,34 +807,37 @@ final class ZoomCanvasView: NSView {
         ctx.fill(CGRect(x: r.maxX, y: r.minY, width: b.width - r.maxX, height: r.height))
         ctx.setStrokeColor(NSColor.white.cgColor); ctx.setLineWidth(1); ctx.stroke(r.insetBy(dx: 0.5, dy: 0.5))
         if let fb = RegionSelectionFeedback.presentation(selection: r, scale: window?.backingScaleFactor ?? capturedFrame.display.scaleFactor, container: bounds) {
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
             NSColor(white: 0, alpha: 0.72).setFill(); NSBezierPath(roundedRect: fb.frame, xRadius: 4, yRadius: 4).fill()
             NSString(string: fb.text).draw(in: fb.frame.insetBy(dx: 8, dy: 3), withAttributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white
             ])
+            NSGraphicsContext.restoreGraphicsState()
         }
     }
 
-    private func drawPenRing(in ctx: CGContext, source: CGRect, color: AnnotationColor, diameter: CGFloat, highContrast: Bool) {
-        let r = max(4, diameter * (source.width > 0 ? bounds.width / source.width : 1) / 2)
-        let rect = CGRect(x: pointerViewPoint.x - r, y: pointerViewPoint.y - r, width: r * 2, height: r * 2)
+    private func drawPenRing(in ctx: CGContext, at center: CGPoint, source: CGRect, color: AnnotationColor, diameter: CGFloat, highContrast: Bool) {
+        let r = min(42, max(4, diameter * (source.width > 0 ? bounds.width / source.width : 1) / 2))
+        let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
         ctx.saveGState()
         ctx.setLineWidth(highContrast ? 4 : 3); ctx.setStrokeColor(highContrast ? NSColor.labelColor.cgColor : NSColor(white: 0, alpha: 0.78).cgColor); ctx.strokeEllipse(in: rect)
         ctx.setLineWidth(2); ctx.setStrokeColor(color.nsColor.cgColor); ctx.strokeEllipse(in: rect)
         ctx.restoreGState()
     }
 
-    private func drawHighlighterNib(in ctx: CGContext, source: CGRect, color: AnnotationColor, width: CGFloat, highContrast: Bool) {
+    private func drawHighlighterNib(in ctx: CGContext, at center: CGPoint, source: CGRect, color: AnnotationColor, width: CGFloat, highContrast: Bool) {
         let z = source.width > 0 ? bounds.width / source.width : 1
-        let nw = max(10, width * z * 1.8), nh = max(4, width * z * 0.55)
-        let rect = CGRect(x: pointerViewPoint.x - nw / 2, y: pointerViewPoint.y - nh / 2, width: nw, height: nh)
+        let nw = min(84, max(10, width * z * 1.8)), nh = min(40, max(4, width * z * 0.55))
+        let rect = CGRect(x: center.x - nw / 2, y: center.y - nh / 2, width: nw, height: nh)
         ctx.saveGState()
         ctx.setFillColor(color.nsColor.withAlphaComponent(0.5).cgColor); ctx.fill(rect)
         ctx.setLineWidth(highContrast ? 2 : 1); ctx.setStrokeColor(highContrast ? NSColor.labelColor.cgColor : color.nsColor.cgColor); ctx.stroke(rect)
         ctx.restoreGState()
     }
 
-    private func drawToolCrosshair(in ctx: CGContext, tool: AnnotationTool, color: AnnotationColor, highContrast: Bool) {
-        let c = pointerViewPoint, l: CGFloat = 9
+    private func drawToolCrosshair(in ctx: CGContext, at c: CGPoint, tool: AnnotationTool, color: AnnotationColor, highContrast: Bool) {
+        let l: CGFloat = 9
         ctx.saveGState(); ctx.setLineCap(.round)
         ctx.setLineWidth(highContrast ? 4 : 3); ctx.setStrokeColor(highContrast ? NSColor.labelColor.cgColor : NSColor(white: 0, alpha: 0.78).cgColor)
         ctx.move(to: CGPoint(x: c.x - l, y: c.y)); ctx.addLine(to: CGPoint(x: c.x + l, y: c.y))
@@ -585,15 +855,18 @@ final class ZoomCanvasView: NSView {
         case .redact: ctx.addRect(rect); ctx.saveGState(); ctx.setFillColor(NSColor.black.cgColor); ctx.fill(rect.insetBy(dx: 1, dy: 1)); ctx.restoreGState()
         case .numberedCallout:
             ctx.addEllipse(in: rect)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
             NSString(string: "1").draw(at: CGPoint(x: rect.midX - 2.5, y: rect.midY - 4.5),
                                        withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .bold), .foregroundColor: color.nsColor])
+            NSGraphicsContext.restoreGraphicsState()
         default: ctx.restoreGState(); return
         }
         ctx.strokePath(); ctx.restoreGState()
     }
 
-    private func drawZoomPointerIndicator(in ctx: CGContext) {
-        let c = pointerViewPoint, l: CGFloat = 9, r: CGFloat = 3
+    private func drawZoomPointerIndicator(in ctx: CGContext, at c: CGPoint) {
+        let l: CGFloat = 9, r: CGFloat = 3
         func stroke() {
             ctx.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
             ctx.move(to: CGPoint(x: c.x - l, y: c.y)); ctx.addLine(to: CGPoint(x: c.x - r - 2, y: c.y))

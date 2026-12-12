@@ -12,10 +12,15 @@ PATTERNS = [
     re.compile(r'NSButton\s*\(\s*title:\s*"((?:[^"\\]|\\.)*)"'),
     re.compile(r'NSTextField\s*\(\s*labelWithString:\s*"((?:[^"\\]|\\.)*)"'),
     re.compile(
+        r'\b(?:makeButton|makeLinkButton|makeCheckbox|makeLabel|makeSectionLabel)'
+        r'\s*\(\s*"((?:[^"\\]|\\.)*)"'
+    ),
+    re.compile(
         r'\.(?:messageText|informativeText|placeholderString|toolTip|'
         r'accessibilityLabel|title|stringValue)\s*=\s*"((?:[^"\\]|\\.)*)"'
     ),
 ]
+INTERPOLATION = re.compile(r"\\\([^)]*\)")
 TEXT = re.compile(r"[A-Za-z\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]")
 ELLIPSIS_ONLY = {"...", "…"}
 
@@ -35,7 +40,8 @@ def main() -> int:
             for pattern in PATTERNS:
                 for match in pattern.finditer(line):
                     literal = match.group(1)
-                    if literal in ELLIPSIS_ONLY or TEXT.search(literal):
+                    stripped = INTERPOLATION.sub("", literal)
+                    if literal in ELLIPSIS_ONLY or TEXT.search(stripped):
                         findings.append(f"{path}:{line_number}: {literal!r}")
 
     if findings:

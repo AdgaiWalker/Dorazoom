@@ -104,6 +104,7 @@ final class SnipController {
     private let displayManager: DisplayManager
     private let permissionService: PermissionService
     private let settingsStore: SettingsStore
+    private let fileAccess: FileAccessService
     private let permissionRelaunchCoordinator: PermissionRelaunchCoordinator?
     private let screenRecordingPermissionArbiter: PermissionFlowArbiter
     private let windowCaptureService: WindowCaptureService
@@ -118,11 +119,13 @@ final class SnipController {
     private var windowTargetSelectionController: WindowTargetSelectionController?
 
     init(captureService: ScreenCaptureService, displayManager: DisplayManager, permissionService: PermissionService,
-         settingsStore: SettingsStore, permissionRelaunchCoordinator: PermissionRelaunchCoordinator? = nil,
+         settingsStore: SettingsStore, fileAccess: FileAccessService = FileAccessService(),
+         permissionRelaunchCoordinator: PermissionRelaunchCoordinator? = nil,
          screenRecordingPermissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter(),
          windowCaptureService: WindowCaptureService, onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil) {
         self.captureService = captureService; self.displayManager = displayManager; self.permissionService = permissionService
-        self.settingsStore = settingsStore; self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
+        self.settingsStore = settingsStore; self.fileAccess = fileAccess
+        self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
         self.screenRecordingPermissionArbiter = screenRecordingPermissionArbiter
         self.windowCaptureService = windowCaptureService; self.onPasteboardOutput = onPasteboardOutput
     }
@@ -220,9 +223,10 @@ final class SnipController {
 
     private func executeExport(image: CGImage, operations: [SnipExportOperation]) {
         let s = settingsStore.load()
+        let access = fileAccess
         SnipExportExecutor<CGImage>(
             copyToPasteboard: { ImageExporter.copyToPasteboard($0) },
-            writeToDirectory: { ImageExporter.writeToDirectory($0, directoryPath: s.snipSaveDirectory) },
+            writeToDirectory: { ImageExporter.writeToDirectory($0, directoryPath: s.snipSaveDirectory, fileAccess: access) },
             presentSavePanel: { ImageExporter.presentSavePanel(for: $0) },
             copyOCR: { OcrService.recognizeAndCopy($0, completion: $1) }
         ).execute(image: image, operations: operations, onPasteboardOutput: { [onPasteboardOutput] in onPasteboardOutput?($0) })

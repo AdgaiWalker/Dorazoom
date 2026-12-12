@@ -38,7 +38,7 @@ enum DoraZoomAppIcon {
         return image
     }
 
-    private static func loadColorIcon() -> NSImage? {
+    static func loadColorIcon() -> NSImage? {
         loadImage(named: "DoraZoomColorIcon")
     }
 

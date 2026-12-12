@@ -39,7 +39,9 @@ final class PermissionCenterCoordinator {
     }
 
     func performAction(for kind: PermissionCenterKind) {
-        guard let row = currentPlan?.row(for: kind), row.action != .none else { return }
+        let plan = planProvider()
+        currentPlan = plan
+        guard let row = plan.row(for: kind), row.action != .none else { return }
         actionHandler(kind, row.action)
     }
 

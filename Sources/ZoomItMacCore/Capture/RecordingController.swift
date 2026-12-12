@@ -328,7 +328,6 @@ private final class RecordingStreamOutput: NSObject, SCStreamOutput, @unchecked 
     private let overlayFrameProvider: (@MainActor @Sendable () -> CGImage?)?
     private let rawFrameDecorationNeeded: (@MainActor @Sendable () -> Bool)?
     private let rawFrameDecorator: (@MainActor @Sendable (CGImage) -> CGImage?)?
-    private let imageContext = CIContext(options: [.cacheIntermediates: false])
     private let lock = NSLock()
     private var overlayActive = false
     private var overlayPending = false
@@ -382,7 +381,7 @@ private final class RecordingStreamOutput: NSObject, SCStreamOutput, @unchecked 
             if let o = self.overlayFrameProvider?() { img = o }
             else if self.rawFrameDecorationNeeded?() == true, let dec = self.rawFrameDecorator, let pb = CMSampleBufferGetImageBuffer(box.buffer) {
                 let ci = CIImage(cvImageBuffer: pb)
-                img = self.imageContext.createCGImage(ci, from: ci.extent).flatMap(dec)
+                img = SharedGPUContext.ciContext.createCGImage(ci, from: ci.extent).flatMap(dec)
             } else { img = nil }
             if let img { self.engine.appendVideoImage(RecordingImageFrame(image: img, presentationTime: pts)) }
             else { self.engine.appendVideo(box) }
@@ -475,7 +474,7 @@ final class RecordingController {
         self.screenRecordingPermissionArbiter = screenRecordingPermissionArbiter
         self.preflightProvider = preflightProvider; self.preflightWindowController = preflightWindowController
         self.recoverySession = RecordingRecoverySession(store: recoveryStore)
-        self.webcam = WebcamOverlayController(permissionService: permissionService)
+        self.webcam = WebcamOverlayController(permissionService: permissionService, permissionArbiter: screenRecordingPermissionArbiter)
     }
 
     var webcamWindowNumberForScreenCaptureExclusion: Int? { webcam.windowNumber }
@@ -546,8 +545,12 @@ final class RecordingController {
             switch permissionService.microphoneStatus() {
             case .granted: break
             case .notDetermined:
+                guard screenRecordingPermissionArbiter.beginFlow(.microphone) else {
+                    isStartingRecording = false; onStateChange?(false); return
+                }
                 permissionService.requestMicrophoneAccess { [weak self] in
                     guard let self else { return }
+                    self.screenRecordingPermissionArbiter.endFlow()
                     if self.permissionService.microphoneStatus() == .granted { self.beginCaptureAfterAudioPermission(display: display, plan: plan) }
                     else { self.isStartingRecording = false; self.onStateChange?(false) }
                 }
@@ -594,7 +597,7 @@ final class RecordingController {
 
     private func startStreaming(display: DisplayDescriptor, plan: RecordingCaptureRequestPlan) async throws {
         let settings = settingsStore.load()
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let content = try await DisplayCaptureEngine.shared.shareableContent(excludingDesktopWindows: false)
         let filter: SCContentFilter
         switch plan.filter {
         case .display(let id, let excluded):
@@ -757,24 +760,30 @@ final class RecordingController {
     }
 
     private func savePanel(for tempURL: URL, retainedRecoveryURL: URL? = nil) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = suggestedFilename()
-        panel.allowedContentTypes = [movieProfile.saveContentType]
-        panel.canCreateDirectories = true
-        NSApp.activate(ignoringOtherApps: true)
-        if panel.runModal() == .OK, let dest = panel.url {
-            try? FileManager.default.removeItem(at: dest)
-            do {
-                try FileManager.default.moveItem(at: tempURL, to: dest)
+        defer { isFinalizingRecording = false }
+        while true {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = suggestedFilename()
+            panel.allowedContentTypes = [movieProfile.saveContentType]
+            panel.canCreateDirectories = true
+            NSApp.activate(ignoringOtherApps: true)
+            guard panel.runModal() == .OK, let dest = panel.url else {
+                try? FileManager.default.removeItem(at: tempURL)
                 if let retainedRecoveryURL { try? FileManager.default.removeItem(at: retainedRecoveryURL) }
                 try? recoverySession.clearAfterSuccessfulDisposition()
-            } catch { NSAlert(error: error).runModal() }
-        } else {
-            try? FileManager.default.removeItem(at: tempURL)
-            if let retainedRecoveryURL { try? FileManager.default.removeItem(at: retainedRecoveryURL) }
-            try? recoverySession.clearAfterSuccessfulDisposition()
+                return
+            }
+            do {
+                try SafeFileExport.placeFile(from: tempURL, to: dest, preserveSource: false)
+                if let retainedRecoveryURL { try? FileManager.default.removeItem(at: retainedRecoveryURL) }
+                try? recoverySession.clearAfterSuccessfulDisposition()
+                return
+            } catch {
+                if SafeFileExport.presentRecordingSaveFailureAlert(error: error, temporaryURL: tempURL) != .chooseAnotherLocation {
+                    return
+                }
+            }
         }
-        isFinalizingRecording = false
     }
 
     private func suggestedFilename() -> String {
@@ -801,22 +810,33 @@ final class RecordingController {
     static func trimSaveAction(editedURL: URL, originalURL: URL) -> TrimSaveAction { editedURL == originalURL ? .copy : .move }
 
     private func saveTrimmedClip(editedURL: URL, originalURL: URL) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = suggestedFilename()
-        panel.allowedContentTypes = [movieProfile.saveContentType]
-        panel.canCreateDirectories = true
-        NSApp.activate(ignoringOtherApps: true)
         let action = Self.trimSaveAction(editedURL: editedURL, originalURL: originalURL)
-        if panel.runModal() == .OK, let dest = panel.url {
-            if dest != originalURL { try? FileManager.default.removeItem(at: dest) }
+        while true {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = suggestedFilename()
+            panel.allowedContentTypes = [movieProfile.saveContentType]
+            panel.canCreateDirectories = true
+            NSApp.activate(ignoringOtherApps: true)
+            guard panel.runModal() == .OK, let dest = panel.url else {
+                if action == .move { try? FileManager.default.removeItem(at: editedURL) }
+                return
+            }
             do {
-                if dest != editedURL {
-                    if action == .move { try FileManager.default.moveItem(at: editedURL, to: dest) }
-                    else { try FileManager.default.copyItem(at: editedURL, to: dest) }
+                try SafeFileExport.placeFile(
+                    from: editedURL,
+                    to: dest,
+                    preserveSource: action == .copy || dest.standardizedFileURL == originalURL.standardizedFileURL
+                )
+                return
+            } catch {
+                if SafeFileExport.presentRecordingSaveFailureAlert(error: error, temporaryURL: editedURL) != .chooseAnotherLocation {
+                    if action == .move {
+                        try? recoverySession.start(temporaryURL: editedURL)
+                        try? recoverySession.setPhase(.finalized)
+                    }
+                    return
                 }
-            } catch { NSAlert(error: error).runModal() }
-        } else if action == .move {
-            try? FileManager.default.removeItem(at: editedURL)
+            }
         }
     }
 

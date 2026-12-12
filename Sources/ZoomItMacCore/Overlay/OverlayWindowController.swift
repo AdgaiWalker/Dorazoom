@@ -17,6 +17,8 @@ final class OverlayWindowController {
         viewportController: ZoomViewportController,
         annotationController: AnnotationController,
         smoothImage: Bool,
+        settingsStore: SettingsStore = UserDefaultsSettingsStore(),
+        fileAccess: FileAccessService = FileAccessService(),
         excludeFromScreenCapture: Bool = false,
         commandSink: @escaping (AppCommand) -> Void,
         onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil
@@ -53,6 +55,8 @@ final class OverlayWindowController {
             viewportController: viewportController,
             annotationController: annotationController,
             smoothImage: smoothImage,
+            settingsStore: settingsStore,
+            fileAccess: fileAccess,
             commandSink: commandSink,
             onPasteboardOutput: onPasteboardOutput
         )
@@ -94,7 +98,12 @@ final class OverlayWindowController {
         requestRedraw()
     }
 
-    /// Pushes a freshly captured live frame to the canvas during live zoom.
+    /// Pushes a freshly captured zero-copy live surface to the canvas during live zoom.
+    func updateLiveFrame(_ frame: LiveVideoFrame) {
+        canvasView?.updateLiveFrame(frame)
+    }
+
+    /// Pushes a freshly captured live CGImage (used by tests or fallback paths).
     func updateLiveImage(_ image: CGImage) {
         canvasView?.updateLiveImage(image)
     }

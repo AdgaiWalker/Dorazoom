@@ -22,6 +22,7 @@ final class PanoramaController {
     private let displayManager: DisplayManager
     private let permissionService: PermissionService
     private let settingsStore: SettingsStore
+    private let fileAccess: FileAccessService
     private let permissionRelaunchCoordinator: PermissionRelaunchCoordinator?
     private let screenRecordingPermissionArbiter: PermissionFlowArbiter
 
@@ -47,9 +48,11 @@ final class PanoramaController {
     private let maxFrameBytes = 1_200_000_000
 
     init(displayManager: DisplayManager, permissionService: PermissionService, settingsStore: SettingsStore,
+         fileAccess: FileAccessService = FileAccessService(),
          permissionRelaunchCoordinator: PermissionRelaunchCoordinator? = nil,
          screenRecordingPermissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter()) {
         self.displayManager = displayManager; self.permissionService = permissionService; self.settingsStore = settingsStore
+        self.fileAccess = fileAccess
         self.permissionRelaunchCoordinator = permissionRelaunchCoordinator; self.screenRecordingPermissionArbiter = screenRecordingPermissionArbiter
     }
 
@@ -95,16 +98,20 @@ final class PanoramaController {
             guard let (filter, cfg) = await makeRegionCapture(display: display, region: region) else {
                 onStateChange?(false); NSSound.beep(); return
             }
-            var frames: [PanoramaStitcher.Frame] = [], totalBytes = 0
-            let frameBytes = cfg.width * cfg.height * 4
-            @MainActor func appendIfNew(_ f: PanoramaStitcher.Frame) {
-                if frames.isEmpty || !PanoramaStitcher.isNearDuplicate(frames.last!, f) {
-                    frames.append(f); totalBytes += frameBytes; updateBanner(captureText(frameCount: frames.count))
+            let streamingSession = PanoramaStitcher.StreamingSession()
+            let dumpEnabled = ProcessInfo.processInfo.environment["ZOOMIT_PANORAMA_DUMP"] != nil
+            var dumpedFrames: [PanoramaStitcher.Frame] = []
+            var acceptedFrames = 0
+            @MainActor func appendIfNew(_ f: PanoramaStitcher.Frame) async {
+                if await streamingSession.append(f) {
+                    acceptedFrames += 1
+                    if dumpEnabled { dumpedFrames.append(f) }
+                    updateBanner(captureText(frameCount: acceptedFrames))
                 }
             }
-            while !stopRequested && frames.count < maxFrames && totalBytes + frameBytes <= maxFrameBytes {
+            while !stopRequested && acceptedFrames < maxFrames {
                 if let img = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg),
-                   let f = Self.makeFrame(from: img) { appendIfNew(f) }
+                   let f = Self.makeFrame(from: img) { await appendIfNew(f) }
                 try? await Task.sleep(nanoseconds: 16_000_000)
             }
             if captureCancelled {
@@ -112,14 +119,14 @@ final class PanoramaController {
                 showCompletion(message: AppLocalization.string("panorama.capture.cancelled", defaultValue: "Panorama cancelled"))
                 return
             }
-            if stopRequested && frames.count < maxFrames && totalBytes + frameBytes <= maxFrameBytes,
+            if stopRequested && acceptedFrames < maxFrames,
                let img = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg),
-               let f = Self.makeFrame(from: img) { appendIfNew(f) }
+               let f = Self.makeFrame(from: img) { await appendIfNew(f) }
 
             isCapturing = false; borderWindow?.orderOut(nil); borderWindow = nil; onStateChange?(false)
             updateBanner(AppLocalization.string("panorama.stitching.progress", defaultValue: "DoraZoom is stitching the panorama…"))
-            Self.dumpFramesIfRequested(frames)
-            showCompletion(message: await finishCapture(frames: frames, save: save))
+            if dumpEnabled { Self.dumpFramesIfRequested(dumpedFrames) }
+            showCompletion(message: await finishCapture(session: streamingSession, frameCount: acceptedFrames, save: save))
         }
     }
 
@@ -144,8 +151,8 @@ final class PanoramaController {
         )
     }
 
-    private func finishCapture(frames: [PanoramaStitcher.Frame], save: Bool) async -> String {
-        guard !frames.isEmpty else {
+    private func finishCapture(session: PanoramaStitcher.StreamingSession, frameCount: Int, save: Bool) async -> String {
+        guard frameCount > 0 else {
             return AppLocalization.string("panorama.capture.cancelled_empty", defaultValue: "Panorama cancelled — nothing was captured")
         }
         bannerWindow?.orderOut(nil); bannerWindow = nil; stitchCancelled = false
@@ -153,7 +160,7 @@ final class PanoramaController {
         let onProgress: @Sendable (Int) -> Void = { [weak self] pct in
             Task { @MainActor in self?.progressIndicator?.doubleValue = Double(max(0, min(100, pct))) }
         }
-        let task = Task.detached(priority: .userInitiated) { PanoramaStitcher.stitch(frames: frames, progress: onProgress) { Task.isCancelled } }
+        let task = Task.detached(priority: .userInitiated) { await session.finish(progress: onProgress) { Task.isCancelled } }
         stitchTask = task
         let stitched = await task.value
         stitchTask = nil
@@ -164,7 +171,7 @@ final class PanoramaController {
             return AppLocalization.string("panorama.stitching.failed", defaultValue: "The panorama could not be stitched")
         }
         if save {
-            ImageExporter.saveImage(cgImage, settings: settingsStore.load()) { [weak self] in self?.onWillShowSaveDialog?() }
+            ImageExporter.saveImage(cgImage, settings: settingsStore.load(), fileAccess: fileAccess) { [weak self] in self?.onWillShowSaveDialog?() }
             return AppLocalization.string("panorama.output.ready_to_save", defaultValue: "Panorama ready to save")
         }
         ImageExporter.copyToPasteboard(cgImage)
@@ -172,7 +179,7 @@ final class PanoramaController {
     }
 
     private func makeRegionCapture(display: DisplayDescriptor, region: CGRect?) async -> (SCContentFilter, SCStreamConfiguration)? {
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+        guard let content = try? await DisplayCaptureEngine.shared.shareableContent(excludingDesktopWindows: false),
               let scDisplay = content.displays.first(where: { $0.displayID == display.id }) else { return nil }
         let cfg = SCStreamConfiguration(), s = display.scaleFactor
         if let region { cfg.sourceRect = region; cfg.width = Int(region.width * s); cfg.height = Int(region.height * s) }
