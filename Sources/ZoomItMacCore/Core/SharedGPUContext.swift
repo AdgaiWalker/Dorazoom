@@ -6,7 +6,9 @@ import Metal
 enum SharedGPUContext {
     /// Deterministic CPU/software CoreImage context used when Metal execution is
     /// unavailable or fails inside headless/sandboxed runners.
-    static let softwareCIContext: CIContext = {
+    /// `CIContext` is thread-safe per Apple documentation; `nonisolated(unsafe)`
+    /// keeps Swift 6 strict concurrency compatible with Xcode 16.4 / macOS 15 SDK.
+    nonisolated(unsafe) static let softwareCIContext: CIContext = {
         CIContext(options: [
             .useSoftwareRenderer: true,
             .cacheIntermediates: false
@@ -16,7 +18,7 @@ enum SharedGPUContext {
     /// Single process-wide Metal-backed `CIContext` shared by capture, recording,
     /// webcam, and privacy compositing pipelines to avoid duplicating GPU shader
     /// and intermediate caches. Falls back to `softwareCIContext` if no Metal device exists.
-    static let ciContext: CIContext = {
+    nonisolated(unsafe) static let ciContext: CIContext = {
         let options: [CIContextOption: Any] = [
             .useSoftwareRenderer: false,
             .cacheIntermediates: false
