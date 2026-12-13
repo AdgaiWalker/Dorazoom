@@ -2,6 +2,11 @@ import AppKit
 
 @MainActor
 final class AnnotationController {
+    private struct ClearedCanvasSnapshot {
+        let annotations: [Annotation]
+        let nextCalloutNumber: Int
+    }
+
     var currentTool: AnnotationTool = .pen
     var currentStyle: AnnotationStyle = .default
     private(set) var canvasBackground: CanvasBackground = .transparent
@@ -14,6 +19,7 @@ final class AnnotationController {
     private var annotations: [Annotation] = [] { didSet { cachedRenderPlan = nil } }
     private var inProgress: Annotation? { didSet { cachedRenderPlan = nil } }
     private var textAnnotationIndex: Int? { didSet { cachedRenderPlan = nil } }
+    private var clearedSnapshot: ClearedCanvasSnapshot?
     private var insertionPoint = CGPoint(x: 120, y: 120)
     private var nextCalloutNumber = 1
     private var cachedRenderPlan: [AnnotationRenderOperation]?
@@ -21,6 +27,7 @@ final class AnnotationController {
 
     var annotationSnapshot: [Annotation] { annotations }
     var inProgressSnapshot: Annotation? { inProgress }
+    var canUndo: Bool { !annotations.isEmpty || clearedSnapshot != nil }
 
     var renderPlanSnapshot: [AnnotationRenderOperation] {
         if let cachedRenderPlan { return cachedRenderPlan }
@@ -35,7 +42,7 @@ final class AnnotationController {
     }
 
     func reset() {
-        annotations.removeAll(); inProgress = nil; textAnnotationIndex = nil
+        annotations.removeAll(); inProgress = nil; textAnnotationIndex = nil; clearedSnapshot = nil
         insertionPoint = CGPoint(x: 120, y: 120); currentTool = .pen; currentStyle = .default
         canvasBackground = .transparent; typingFontSize = Self.defaultFontSize
         typingRightAligned = false; isTypingDraftPresentedByNativeEditor = false; nextCalloutNumber = 1
@@ -74,6 +81,10 @@ final class AnnotationController {
         inProgress = Annotation(tool: tool, points: [point], style: currentStyle, calloutNumber: tool == .numberedCallout ? nextCalloutNumber : nil)
     }
 
+    func cancelInProgress() {
+        inProgress = nil
+    }
+
     func update(at point: CGPoint) {
         guard let tool = inProgress?.tool else { return }
         if tool == .pen || tool == .highlighter || tool == .blur || inProgress?.points.count == 1 {
@@ -91,22 +102,52 @@ final class AnnotationController {
             let num = ann.calloutNumber.flatMap { existing.contains($0) ? nil : $0 } ?? ((existing.max() ?? 0) + 1)
             ann.calloutNumber = num; nextCalloutNumber = max(nextCalloutNumber, num + 1)
         }
+        clearedSnapshot = nil
         annotations.append(ann); inProgress = nil
     }
 
     func undo() {
-        _ = annotations.popLast(); textAnnotationIndex = nil
+        textAnnotationIndex = nil
+        if annotations.isEmpty, let snapshot = clearedSnapshot {
+            clearedSnapshot = nil
+            annotations = snapshot.annotations
+            let restoredMax = annotations.compactMap(\.calloutNumber).max() ?? 0
+            let restoredNext = max(snapshot.nextCalloutNumber, restoredMax + 1)
+            if var active = inProgress, active.tool == .numberedCallout {
+                let existing = Set(annotations.compactMap(\.calloutNumber))
+                if let activeNum = active.calloutNumber, existing.contains(activeNum) {
+                    active.calloutNumber = restoredNext
+                    inProgress = active
+                }
+            }
+            let nextFromActive = (inProgress?.calloutNumber).map { $0 + 1 } ?? 0
+            nextCalloutNumber = max(restoredNext, nextFromActive)
+            return
+        }
+        clearedSnapshot = nil
+        _ = annotations.popLast()
         nextCalloutNumber = max(annotations.compactMap(\.calloutNumber).max() ?? 0, inProgress?.calloutNumber ?? 0) + 1
     }
 
-    func clear() { annotations.removeAll(); inProgress = nil; textAnnotationIndex = nil; nextCalloutNumber = 1 }
+    func clear() {
+        if !annotations.isEmpty {
+            let maxExisting = annotations.compactMap(\.calloutNumber).max() ?? 0
+            clearedSnapshot = ClearedCanvasSnapshot(
+                annotations: annotations,
+                nextCalloutNumber: max(nextCalloutNumber, maxExisting + 1)
+            )
+        }
+        annotations.removeAll(); inProgress = nil; textAnnotationIndex = nil; nextCalloutNumber = 1
+    }
 
     func replaceTypingText(_ text: String) {
         if let i = textAnnotationIndex, annotations.indices.contains(i), annotations[i].tool == .text {
+            clearedSnapshot = nil
             if text.isEmpty { annotations.remove(at: i); textAnnotationIndex = nil } else { annotations[i].text = text }
             return
         }
         guard !text.isEmpty else { return }
+        clearedSnapshot = nil
         annotations.append(Annotation(tool: .text, points: [insertionPoint], style: currentStyle, text: text,
                                       fontSize: typingFontSize, fontName: typingFontName, rightAligned: typingRightAligned))
         textAnnotationIndex = annotations.indices.last
@@ -138,9 +179,16 @@ final class AnnotationController {
 
         switch op.kind {
         case .freehand, .highlightFreehand, .blurFreehand:
-            let path = CGMutablePath(); path.move(to: first); op.points.dropFirst().forEach { path.addLine(to: $0) }
-            if op.kind == .blurFreehand { ctx.setStrokeColor(NSColor.systemGray.withAlphaComponent(0.55).cgColor) }
-            ctx.addPath(path); ctx.strokePath()
+            let previewColor = op.kind == .blurFreehand ? NSColor.systemGray.withAlphaComponent(0.55) : color
+            if op.points.allSatisfy({ hypot($0.x - first.x, $0.y - first.y) < 0.01 }) {
+                let r = op.style.rootWidth * 0.5
+                ctx.setFillColor(previewColor.cgColor)
+                ctx.fillEllipse(in: CGRect(x: first.x - r, y: first.y - r, width: op.style.rootWidth, height: op.style.rootWidth))
+            } else {
+                let path = CGMutablePath(); path.move(to: first); op.points.dropFirst().forEach { path.addLine(to: $0) }
+                ctx.setStrokeColor(previewColor.cgColor)
+                ctx.addPath(path); ctx.strokePath()
+            }
         case .line, .arrow:
             guard let last = op.points.last else { return }
             if op.kind == .arrow, op.points.count >= 2, hypot(last.x - first.x, last.y - first.y) >= op.style.rootWidth * 3.5 {

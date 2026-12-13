@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-# One-stop Phase 7 local-simulation acceptance entrypoint.
+# One-stop Phase 7 local-simulation preflight entrypoint.
 #
 # This script intentionally stays inside local simulation. It does not
 # install or launch DoraZoom, request TCC permissions, register login items,
@@ -14,7 +14,7 @@ cd "$ROOT_DIR"
 function usage() {
     print "usage: Scripts/phase7-preflight.sh [--self-test]"
     print ""
-    print "Runs local-simulation acceptance checks for Phase 7."
+    print "Runs local-simulation delivery and architecture-invariant checks."
 }
 
 function match_regex() {
@@ -31,7 +31,7 @@ function print_local_simulation_result() {
     print ""
     print "Evidence:"
     print "1. Delivery gate passed."
-    print "2. ACCEPTANCE.md local-simulation record is complete."
+    print "2. Executable architecture invariants passed."
     print "3. No real install, launch, TCC, pasteboard, capture, device or target-app workflow was executed."
 }
 
@@ -40,8 +40,8 @@ function run_preflight() {
     Scripts/verify-delivery.sh
 
     print ""
-    print "==> Local-simulation acceptance record"
-    Scripts/verify-acceptance-record.sh ACCEPTANCE.md
+    print "==> Architecture invariant gate"
+    python3 Scripts/audit-architecture-invariants.py
 
     print_local_simulation_result
 }
@@ -49,23 +49,13 @@ function run_preflight() {
 function run_self_test() {
     local script_path="Scripts/phase7-preflight.sh"
 
-    if ! match_regex -n 'Scripts/verify-delivery\.sh|Scripts/verify-acceptance-record\.sh ACCEPTANCE\.md|Phase 7 local-simulation acceptance passed' "$script_path" >/dev/null; then
+    if ! match_regex -n 'Scripts/verify-delivery\.sh|Scripts/audit-architecture-invariants\.py|Phase 7 local-simulation acceptance passed' "$script_path" >/dev/null; then
         print "error: preflight script does not compose the required local-simulation checks" >&2
         return 2
     fi
 
     if ! match_regex -n 'does not[[:space:]]+install|request TCC|real pasteboard|capture screen/audio/camera|No real install' "$script_path" >/dev/null; then
         print "error: preflight script does not state the local-simulation boundary clearly" >&2
-        return 2
-    fi
-
-    local old_manual_word="manual"
-    local old_acceptance_word="acceptance"
-    local old_steps_word="steps"
-    local applications_word="Applications"
-    local old_pattern="Next[[:space:]]+${old_manual_word}[[:space:]]+${old_steps_word}|${old_manual_word}[[:space:]]+${old_acceptance_word}|/${applications_word}.*manually"
-    if match_regex -n "$old_pattern" "$script_path" >/dev/null; then
-        print "error: preflight script still points at the old external acceptance flow" >&2
         return 2
     fi
 

@@ -192,7 +192,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.level = .floating; p.isFloatingPanel = true; p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false; p.isOpaque = false; p.backgroundColor = .clear
-        p.hasShadow = true; p.isMovableByWindowBackground = true
+        p.hasShadow = true; p.isMovableByWindowBackground = true; p.sharingType = .none
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.delegate = self; panel = p
         return p

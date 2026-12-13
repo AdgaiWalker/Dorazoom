@@ -381,7 +381,8 @@ private final class RecordingStreamOutput: NSObject, SCStreamOutput, @unchecked 
             if let o = self.overlayFrameProvider?() { img = o }
             else if self.rawFrameDecorationNeeded?() == true, let dec = self.rawFrameDecorator, let pb = CMSampleBufferGetImageBuffer(box.buffer) {
                 let ci = CIImage(cvImageBuffer: pb)
-                img = SharedGPUContext.ciContext.createCGImage(ci, from: ci.extent).flatMap(dec)
+                let colorSpace = SharedGPUContext.preferredColorSpace(for: ci)
+                img = SharedGPUContext.renderCGImage(ci, from: ci.extent, colorSpace: colorSpace).flatMap(dec)
             } else { img = nil }
             if let img { self.engine.appendVideoImage(RecordingImageFrame(image: img, presentationTime: pts)) }
             else { self.engine.appendVideo(box) }

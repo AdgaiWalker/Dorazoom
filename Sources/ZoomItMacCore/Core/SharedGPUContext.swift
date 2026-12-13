@@ -4,9 +4,18 @@ import Metal
 
 /// Shared GPU/Metal resources and process-wide cursor visibility guard.
 enum SharedGPUContext {
+    /// Deterministic CPU/software CoreImage context used when Metal execution is
+    /// unavailable or fails inside headless/sandboxed runners.
+    static let softwareCIContext: CIContext = {
+        CIContext(options: [
+            .useSoftwareRenderer: true,
+            .cacheIntermediates: false
+        ])
+    }()
+
     /// Single process-wide Metal-backed `CIContext` shared by capture, recording,
     /// webcam, and privacy compositing pipelines to avoid duplicating GPU shader
-    /// and intermediate caches.
+    /// and intermediate caches. Falls back to `softwareCIContext` if no Metal device exists.
     static let ciContext: CIContext = {
         let options: [CIContextOption: Any] = [
             .useSoftwareRenderer: false,
@@ -15,7 +24,7 @@ enum SharedGPUContext {
         if let device = MTLCreateSystemDefaultDevice() {
             return CIContext(mtlDevice: device, options: options)
         }
-        return CIContext(options: options)
+        return softwareCIContext
     }()
 
     /// Preserves the source image's wide-gamut color space (such as Display P3)
@@ -25,6 +34,34 @@ enum SharedGPUContext {
             return space
         }
         return CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+    }
+
+    static func preferredColorSpace(for source: CIImage) -> CGColorSpace {
+        if let space = source.colorSpace, space.model == .rgb {
+            return space
+        }
+        return CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+    }
+
+    /// Renders a `CIImage` explicitly tagged with `colorSpace` (enforced by L16 so
+    /// wide-gamut Display P3 captures never silently degrade to untagged DeviceRGB),
+    /// automatically falling back to `softwareCIContext` when hardware rendering returns `nil`.
+    static func renderCGImage(
+        _ image: CIImage,
+        from extent: CGRect,
+        colorSpace: CGColorSpace,
+        useSoftwareRenderer: Bool = false
+    ) -> CGImage? {
+        if useSoftwareRenderer {
+            return softwareCIContext.createCGImage(image, from: extent, format: .RGBA8, colorSpace: colorSpace)
+        }
+        if let rendered = ciContext.createCGImage(image, from: extent, format: .RGBA8, colorSpace: colorSpace) {
+            return rendered
+        }
+        if softwareCIContext !== ciContext {
+            return softwareCIContext.createCGImage(image, from: extent, format: .RGBA8, colorSpace: colorSpace)
+        }
+        return nil
     }
 }
 

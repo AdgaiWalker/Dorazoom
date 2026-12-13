@@ -112,7 +112,8 @@ private final class WebcamFrameOutput: NSObject, AVCaptureVideoDataOutputSampleB
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard sampleBuffer.isValid, let pb = sampleBuffer.imageBuffer else { return }
-        let ci = CIImage(cvPixelBuffer: pb), img = SharedGPUContext.ciContext.createCGImage(ci, from: ci.extent)
+        let ci = CIImage(cvPixelBuffer: pb)
+        let img = SharedGPUContext.renderCGImage(ci, from: ci.extent, colorSpace: SharedGPUContext.preferredColorSpace(for: ci))
         lock.lock(); latestImage = img; lock.unlock(); resolve()
     }
 }

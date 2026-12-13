@@ -50,8 +50,12 @@ final class SystemPermissionService: PermissionService {
         }
     }
 
-    private func openPrivacy(_ anchor: String) {
+    static func openPrivacyAnchor(_ anchor: String) {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }
+    }
+
+    private func openPrivacy(_ anchor: String) {
+        Self.openPrivacyAnchor(anchor)
     }
 }
 

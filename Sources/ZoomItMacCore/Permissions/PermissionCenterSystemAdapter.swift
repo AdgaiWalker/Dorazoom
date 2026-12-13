@@ -106,22 +106,30 @@ final class SystemPermissionCenterPlatformAccess: PermissionCenterPlatformAccess
     func microphoneStatus() -> MicrophonePermission { permissionService.microphoneStatus() }
     func cameraStatus() -> MicrophonePermission { permissionService.cameraStatus() }
     func requestScreenCapture() -> Bool { permissionService.requestScreenCaptureAccess() }
-    func requestInputPosting() -> Bool { CGRequestPostEventAccess() }
-    func requestInputListening() -> Bool { CGRequestListenEventAccess() }
+    func requestInputPosting() -> Bool {
+#if DORAZOOM_APP_STORE
+        false
+#else
+        CGRequestPostEventAccess()
+#endif
+    }
+    func requestInputListening() -> Bool {
+#if DORAZOOM_APP_STORE
+        false
+#else
+        CGRequestListenEventAccess()
+#endif
+    }
     func requestMicrophone(completion: @escaping @MainActor @Sendable () -> Void) { permissionService.requestMicrophoneAccess(completion: completion) }
     func requestCamera(completion: @escaping @MainActor @Sendable () -> Void) { permissionService.requestCameraAccess(completion: completion) }
 
     func openSystemSettings(for kind: PermissionCenterKind) {
         switch kind {
         case .screenCapture: permissionService.openSystemSettings()
-        case .inputPosting: openPrivacyAnchor("Privacy_Accessibility")
-        case .inputListeningFallback: openPrivacyAnchor("Privacy_ListenEvent")
+        case .inputPosting: SystemPermissionService.openPrivacyAnchor("Privacy_Accessibility")
+        case .inputListeningFallback: SystemPermissionService.openPrivacyAnchor("Privacy_ListenEvent")
         case .microphone: permissionService.openMicrophoneSettings()
         case .camera: permissionService.openCameraSettings()
         }
-    }
-
-    private func openPrivacyAnchor(_ anchor: String) {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }
     }
 }

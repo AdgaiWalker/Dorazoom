@@ -48,10 +48,11 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Resolved tag=$TAG version=$VERSION"
 
-      - name: Verify localization & test suite
+      - name: Verify architecture invariants, localization & test suite
         shell: zsh {0}
         run: |
           set -euo pipefail
+          python3 Scripts/audit-architecture-invariants.py
           python3 Scripts/audit-localization-catalog.py
           python3 Scripts/audit-appkit-localization.py Sources/ZoomItMacCore
           swift test
@@ -178,17 +179,20 @@ jobs:
           set -euo pipefail
           NOTES="$RUNNER_TEMP/release-notes.md"
           cat > "$NOTES" <<EOF
-          ## DoraZoom ${VERSION} (macOS Universal — Apple Silicon & Intel)
+          ## DoraZoom ${VERSION} — Free First Release (macOS Universal: Apple Silicon & Intel)
 
-          ### Downloads
-          - **\`DoraZoom-${VERSION}-macOS.dmg\`** — Recommended installer (drag **DoraZoom.app** into **Applications**)
-          - **\`DoraZoom-${VERSION}-macOS.zip\`** — Portable app archive
+          Pre-compiled macOS 14+ Universal application bundle — **free to download and use, no compilation required**.
+
+          ### Downloads (Pre-compiled Packages)
+          - **\`DoraZoom-${VERSION}-macOS.dmg\`** — Recommended macOS installer (open and drag **DoraZoom.app** into **Applications**)
+          - **\`DoraZoom-${VERSION}-macOS.zip\`** — Pre-compiled portable **DoraZoom.app** archive
           - **\`SHA256SUMS.txt\`** — SHA-256 verification checksums
 
           ### Highlights
           - **Minimal 4-Card Quick Panel**: Focused entry for Zoom (\`⌃1\`), Draw (\`⌃2\`), Record (\`⌃5\`), and Screenshot (\`⌃6\`) with inline recording controls and consolidated Settings → Permissions.
+          - **Fail-Closed Privacy Blur & Undo Safety**: Multi-tier privacy blur fallback (GPU → software CI → CPU 3-pass box blur → Display P3 luminance-adaptive mask) with full Display P3 preservation and recoverable Clear-All (\`⌘Z\`).
           - **3-Layer Zero-Copy Canvas**: Hardware-composited backdrop (\`IOSurface\` / \`contentsRect\`), vector annotation layer, and O(1) cursor indicator with pixel-aligned coordinates.
-          - **Performance & Reliability**: Up to 195x faster panorama stitching, coalesced display capture cache, atomic safe file export, and 303 automated unit/property/invariant tests.
+          - **Performance & Reliability**: Up to 195x faster panorama stitching, coalesced display capture cache, atomic safe file export, 313 automated unit/property/invariant tests, and 17 executable architecture checks.
           EOF
 
           if [[ "$SIGNED" != "true" ]]; then

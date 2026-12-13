@@ -27,14 +27,12 @@ jobs:
           swift --version
           xcodebuild -version || true
 
-      - name: Verify test boundary and acceptance scripts
+      - name: Verify test boundary, architecture invariants, and preflight scripts
         shell: zsh {0}
         run: |
           set -euo pipefail
           Scripts/verify-test-boundary.sh
-          Scripts/verify-acceptance-record.sh --self-test
-          Scripts/verify-acceptance-record.sh ACCEPTANCE.md
-          Scripts/phase7-acceptance-draft.sh --self-test
+          python3 Scripts/audit-architecture-invariants.py
           Scripts/phase7-preflight.sh --self-test
           Scripts/audit-install-surface.sh --self-test
 

@@ -113,11 +113,8 @@ EXPECTED_ARCHS_NORMALIZED="$(normalize_archs "$EXPECTED_ARCHS")"
 section "Automated test boundary audit"
 Scripts/verify-test-boundary.sh
 
-section "Acceptance record verifier self-test"
-Scripts/verify-acceptance-record.sh --self-test
-
-section "Acceptance draft generator self-test"
-Scripts/phase7-acceptance-draft.sh --self-test
+section "Architecture invariant audit"
+python3 Scripts/audit-architecture-invariants.py
 
 section "Install surface auditor self-test"
 Scripts/audit-install-surface.sh --self-test

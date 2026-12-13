@@ -26,7 +26,8 @@ struct LiveVideoFrame: @unchecked Sendable {
 
     func makeCGImage() -> CGImage? {
         let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-        return SharedGPUContext.ciContext.createCGImage(ciImage, from: ciImage.extent)
+        let colorSpace = SharedGPUContext.preferredColorSpace(for: ciImage)
+        return SharedGPUContext.renderCGImage(ciImage, from: ciImage.extent, colorSpace: colorSpace)
     }
 }
 
