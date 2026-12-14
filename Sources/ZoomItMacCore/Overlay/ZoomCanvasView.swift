@@ -489,6 +489,8 @@ final class ZoomCanvasView: NSView {
             copySmartCroppedContextToPasteboard()
         case 8 where event.modifierFlags.contains(.command):
             if let img = captureViewportImage() { onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img))) }
+        case 37 where event.modifierFlags.contains(.command) && event.modifierFlags.contains(.shift):
+            commandSink(.shareLink)
         default:
             if let sc = Self.drawingShortcut(for: event), let cmd = DrawingShortcutCommandPolicy.command(for: sc) {
                 commandSink(cmd); syncAllLayers(annotationsDirty: true)
@@ -790,8 +792,20 @@ final class ZoomCanvasView: NSView {
         return AnnotationContextCropPlanner.cropImage(fullImage, cropRect: cropRect, viewportBounds: bounds)
     }
 
+    /// Captures the P3-preserving smart-cropped annotated image, or the full viewport
+    /// image when no annotations are present, for 1-click viral share links (`⌘⇧L`).
+    func captureShareImage() -> CGImage? {
+        annotationController.annotationSnapshot.isEmpty
+            ? captureViewportImage()
+            : captureSmartCroppedViewportImage()
+    }
+
     private func copySmartCroppedContextToPasteboard() {
         guard let img = captureSmartCroppedViewportImage() else { return }
+        let annotations = annotationController.annotationSnapshot
+        let calloutCount = annotations.filter { $0.tool == .numberedCallout }.count
+        let privacyCount = annotations.filter { $0.tool == .blur || $0.tool == .redact }.count
+        MCPHandoffSpool.write(image: img, calloutCount: calloutCount, privacyCount: privacyCount)
         onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img)))
     }
 

@@ -14,6 +14,14 @@ enum ImageExporter {
         return pb.changeCount
     }
 
+    @discardableResult
+    static func copyStringToPasteboard(_ value: String) -> Int {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(value, forType: .string)
+        return pb.changeCount
+    }
+
     static func saveImage(
         _ image: CGImage,
         settings: AppSettings,

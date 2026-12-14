@@ -62,8 +62,8 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 check('manifest_version is 3', () => {
   assert.equal(manifest.manifest_version, 3);
 });
-check('manifest version is 1.0.1', () => {
-  assert.equal(manifest.version, '1.0.1');
+check('manifest version is 1.1.0', () => {
+  assert.equal(manifest.version, '1.1.0');
 });
 check('manifest name matches DoraZoom — Visual AI Inspector', () => {
   assert.equal(manifest.name, 'DoraZoom — Visual AI Inspector');
@@ -126,6 +126,21 @@ check('service-worker.js uses async/await (no .then chains) and return true in o
   assert.ok(!/\.then\s*\(/.test(swSrc), '.then() chain found in service-worker.js');
   assert.ok(/return\s+true\s*;/.test(swSrc), 'return true missing in onMessage listener');
   assert.ok(/CAPTURE_VISIBLE_TAB/.test(swSrc), 'CAPTURE_VISIBLE_TAB handler missing');
+  assert.ok(/DORAZOOM_UPLOAD_SHARE/.test(swSrc), 'DORAZOOM_UPLOAD_SHARE handler missing');
+  assert.ok(/https:\/\/s\.dorazoom\.iwalk\.pro\/api\/shares/.test(swSrc), 'Share API endpoint missing');
+  assert.ok(/DORAZOOM_MCP_HANDOFF/.test(swSrc), 'DORAZOOM_MCP_HANDOFF handler missing');
+  assert.ok(/http:\/\/127\.0\.0\.1:47831\/handoff/.test(swSrc), 'Local MCP handoff endpoint missing');
+  assert.ok(/AbortController/.test(swSrc), 'AbortController timeout guard missing for local MCP handoff');
+  assert.ok(/MCP_HANDOFF_TIMEOUT_MS\s*=\s*150/.test(swSrc), '150ms MCP handoff timeout constant missing');
+});
+
+check('overlay.js wires Share Link (S) button/shortcut and best-effort MCP handoff on Copy for AI', () => {
+  const overlaySrc = fs.readFileSync(path.join(EXT_DIR, 'content/overlay.js'), 'utf8');
+  assert.ok(/makeBtn\('shareLink',\s*'S'/.test(overlaySrc), 'Share Link (S) button missing');
+  assert.ok(/k === 's'/.test(overlaySrc), 'S keyboard shortcut missing');
+  assert.ok(/DORAZOOM_UPLOAD_SHARE/.test(overlaySrc), 'DORAZOOM_UPLOAD_SHARE dispatch missing');
+  assert.ok(/DORAZOOM_MCP_HANDOFF/.test(overlaySrc), 'DORAZOOM_MCP_HANDOFF dispatch missing');
+  assert.ok(/toastShared/.test(overlaySrc) && /已复制分享链接/.test(overlaySrc), 'Bilingual share toast missing');
 });
 
 const jsFiles = allExtFiles.filter((f) => /\.(js|mjs)$/i.test(f));

@@ -169,6 +169,18 @@
   filter: brightness(1.07);
 }
 
+.dz-btn.dz-share-btn {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+}
+
+.dz-btn.dz-share-btn:hover {
+  background: rgba(56, 189, 248, 0.26);
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #ffffff;
+}
+
 .dz-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
