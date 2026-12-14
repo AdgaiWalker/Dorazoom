@@ -4,14 +4,15 @@ import CoreGraphics
 enum AnnotationContextCropPlanner {
     /// Computes a smart context crop rectangle around `annotations` inside `viewportBounds`.
     /// Accounts for stroke widths, arrowheads, callout circle radii, and text metrics,
-    /// adds `padding`, enforces `minimumSize`, clamps to `viewportBounds`, and returns
-    /// `viewportBounds` unchanged if annotations are empty or cover >= 75% of the viewport area.
+    /// adds adaptive proportional `padding` so small marks keep surrounding UI context
+    /// for AI models and teammates, enforces `minimumSize`, clamps to `viewportBounds`,
+    /// and returns `viewportBounds` unchanged if annotations are empty or cover >= 75% of area.
     @MainActor
     static func cropRect(
         for annotations: [Annotation],
         in viewportBounds: CGRect,
-        padding: CGFloat = 96,
-        minimumSize: CGSize = CGSize(width: 320, height: 220)
+        padding: CGFloat? = nil,
+        minimumSize: CGSize? = nil
     ) -> CGRect {
         let viewport = viewportBounds.standardized
         guard viewport.width > 0, viewport.height > 0 else { return viewport }
@@ -26,12 +27,19 @@ enum AnnotationContextCropPlanner {
             return viewport
         }
 
-        let safePadding = max(0, padding)
+        let resolvedPadding = padding ?? max(144, min(viewport.width, viewport.height) * 0.14)
+        let safePadding = max(0, resolvedPadding)
         var padded = union.insetBy(dx: -safePadding, dy: -safePadding)
 
-        // Enforce minimum size centered on the annotated region (clamped to viewport dimensions).
-        let targetMinW = min(max(0, minimumSize.width), viewport.width)
-        let targetMinH = min(max(0, minimumSize.height), viewport.height)
+        // Enforce a rich minimum context frame (default up to 560x360pt, capped to
+        // <= 48% x 45% of the display) so circling a single button or word always
+        // preserves enough surrounding toolbar / code / layout context.
+        let resolvedMin = minimumSize ?? CGSize(
+            width: min(560, viewport.width * 0.48),
+            height: min(360, viewport.height * 0.45)
+        )
+        let targetMinW = min(max(0, resolvedMin.width), viewport.width)
+        let targetMinH = min(max(0, resolvedMin.height), viewport.height)
         if padded.width < targetMinW {
             let delta = (targetMinW - padded.width) / 2
             padded = padded.insetBy(dx: -delta, dy: 0)

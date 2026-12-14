@@ -223,28 +223,63 @@ final class AnnotationController {
         switch op.kind {
         case .freehand, .highlightFreehand, .blurFreehand:
             let previewColor = op.kind == .blurFreehand ? NSColor.systemGray.withAlphaComponent(0.55) : color
+            let isSolidPen = op.kind == .freehand && !forceOpaque
             if op.points.allSatisfy({ hypot($0.x - first.x, $0.y - first.y) < 0.01 }) {
                 let r = op.style.rootWidth * 0.5
+                if isSolidPen {
+                    let haloR = r + max(1.0, op.style.rootWidth * 0.16)
+                    ctx.saveGState()
+                    ctx.setFillColor(Self.opticalHaloColor(for: op.style.color).cgColor)
+                    ctx.fillEllipse(in: CGRect(x: first.x - haloR, y: first.y - haloR, width: haloR * 2, height: haloR * 2))
+                    ctx.restoreGState()
+                }
                 ctx.setFillColor(previewColor.cgColor)
                 ctx.fillEllipse(in: CGRect(x: first.x - r, y: first.y - r, width: op.style.rootWidth, height: op.style.rootWidth))
             } else {
-                let path = CGMutablePath(); path.move(to: first); op.points.dropFirst().forEach { path.addLine(to: $0) }
-                ctx.setStrokeColor(previewColor.cgColor)
-                ctx.addPath(path); ctx.strokePath()
+                let path = StrokePathBuilder.smoothPath(for: op.points)
+                if isSolidPen {
+                    strokeWithOpticalHalo(path: path, width: op.style.rootWidth, color: op.style.color, strokeColor: previewColor, in: ctx)
+                } else {
+                    ctx.setStrokeColor(previewColor.cgColor)
+                    ctx.addPath(path); ctx.strokePath()
+                }
             }
         case .line, .arrow:
             guard let last = op.points.last else { return }
             if op.kind == .arrow, op.points.count >= 2, hypot(last.x - first.x, last.y - first.y) >= op.style.rootWidth * 3.5 {
-                drawArrow(tail: last, tip: first, width: op.style.rootWidth, color: color, in: ctx)
-            } else { ctx.move(to: first); ctx.addLine(to: last); ctx.strokePath() }
+                drawArrow(tail: last, tip: first, width: op.style.rootWidth, annotationColor: op.style.color, color: color, in: ctx)
+            } else {
+                let path = CGMutablePath()
+                path.move(to: first); path.addLine(to: last)
+                if !forceOpaque {
+                    strokeWithOpticalHalo(path: path, width: op.style.rootWidth, color: op.style.color, strokeColor: color, in: ctx)
+                } else {
+                    ctx.addPath(path); ctx.strokePath()
+                }
+            }
         case .rectangleOutline, .rectangleFill:
             guard let last = op.points.last else { return }
             let r = CGRect(origin: first, size: CGSize(width: last.x - first.x, height: last.y - first.y)).standardized
-            op.kind == .rectangleFill ? ctx.fill(r) : ctx.stroke(r)
+            let cornerRadius = min(8, min(r.width, r.height) * 0.18)
+            let rounded = CGPath(roundedRect: r, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
+            if op.kind == .rectangleFill {
+                ctx.addPath(rounded); ctx.fillPath()
+            } else if !forceOpaque {
+                strokeWithOpticalHalo(path: rounded, width: op.style.rootWidth, color: op.style.color, strokeColor: color, in: ctx)
+            } else {
+                ctx.addPath(rounded); ctx.strokePath()
+            }
         case .ellipseOutline, .ellipseFill:
             guard let last = op.points.last else { return }
             let r = CGRect(origin: first, size: CGSize(width: last.x - first.x, height: last.y - first.y)).standardized
-            op.kind == .ellipseFill ? ctx.fillEllipse(in: r) : ctx.strokeEllipse(in: r)
+            if op.kind == .ellipseFill {
+                ctx.fillEllipse(in: r)
+            } else if !forceOpaque {
+                let ellipse = CGPath(ellipseIn: r, transform: nil)
+                strokeWithOpticalHalo(path: ellipse, width: op.style.rootWidth, color: op.style.color, strokeColor: color, in: ctx)
+            } else {
+                ctx.strokeEllipse(in: r)
+            }
         case .redactionFill:
             guard let last = op.points.last else { return }
             ctx.saveGState(); ctx.setAlpha(1)
@@ -253,6 +288,53 @@ final class AnnotationController {
         case .numberedCallout: drawNumberedCallout(op, in: ctx)
         case .text: drawText(op, in: ctx)
         }
+    }
+
+    static func opticalHaloColor(for color: AnnotationColor) -> NSColor {
+        switch color {
+        case .black, .blue:
+            return NSColor.white.withAlphaComponent(0.32)
+        case .white, .yellow:
+            return NSColor.black.withAlphaComponent(0.34)
+        case .red, .green, .orange, .pink:
+            return NSColor.black.withAlphaComponent(0.24)
+        }
+    }
+
+    static func calloutForegroundColor(for badgeColor: AnnotationColor) -> NSColor {
+        switch badgeColor {
+        case .yellow, .white:
+            return NSColor(white: 0.10, alpha: 1.0)
+        case .red, .green, .blue, .orange, .pink, .black:
+            return .white
+        }
+    }
+
+    private func strokeWithOpticalHalo(
+        path: CGPath,
+        width: CGFloat,
+        color: AnnotationColor,
+        strokeColor: NSColor,
+        in ctx: CGContext
+    ) {
+        ctx.saveGState()
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+        ctx.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 3.0, color: NSColor.black.withAlphaComponent(0.22).cgColor)
+        ctx.setStrokeColor(Self.opticalHaloColor(for: color).cgColor)
+        ctx.setLineWidth(width + max(2.0, width * 0.32))
+        ctx.addPath(path)
+        ctx.strokePath()
+        ctx.restoreGState()
+
+        ctx.saveGState()
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+        ctx.setStrokeColor(strokeColor.cgColor)
+        ctx.setLineWidth(width)
+        ctx.addPath(path)
+        ctx.strokePath()
+        ctx.restoreGState()
     }
 
     private func withFlippedNSContext(_ ctx: CGContext, _ body: () -> Void) {
@@ -265,9 +347,15 @@ final class AnnotationController {
     private func drawText(_ op: AnnotationRenderOperation, in ctx: CGContext) {
         guard let pt = op.points.first else { return }
         let p = NSMutableParagraphStyle(); p.alignment = op.rightAligned ? .right : .left
+        let shadow = NSShadow()
+        shadow.shadowColor = (op.style.color == .black ? NSColor.white : NSColor.black).withAlphaComponent(0.35)
+        shadow.shadowOffset = NSSize(width: 0, height: -1)
+        shadow.shadowBlurRadius = 3
         let attrs: [NSAttributedString.Key: Any] = [
             .font: Self.typingFont(named: op.fontName, size: op.fontSize),
-            .foregroundColor: op.style.color.nsColor.withAlphaComponent(op.style.alpha), .paragraphStyle: p
+            .foregroundColor: op.style.color.nsColor.withAlphaComponent(op.style.alpha),
+            .paragraphStyle: p,
+            .shadow: shadow
         ]
         let str = NSString(string: op.text)
         withFlippedNSContext(ctx) {
@@ -282,20 +370,60 @@ final class AnnotationController {
         guard let center = op.points.last, let num = op.calloutNumber else { return }
         let r = max(12, op.style.rootWidth * 2.4)
         let circle = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-        ctx.saveGState(); ctx.setAlpha(1); ctx.setFillColor(op.style.color.nsColor.cgColor); ctx.fillEllipse(in: circle); ctx.restoreGState()
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: r, weight: .bold), .foregroundColor: NSColor.white]
+        ctx.saveGState()
+        ctx.setAlpha(1)
+        ctx.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 4.5, color: NSColor.black.withAlphaComponent(0.34).cgColor)
+        ctx.setFillColor(op.style.color.nsColor.cgColor)
+        ctx.fillEllipse(in: circle)
+        ctx.restoreGState()
+
+        ctx.saveGState()
+        ctx.setAlpha(1)
+        let ringColor = op.style.color == .white ? NSColor.black.withAlphaComponent(0.22) : NSColor.white.withAlphaComponent(0.92)
+        ctx.setStrokeColor(ringColor.cgColor)
+        ctx.setLineWidth(2.0)
+        ctx.strokeEllipse(in: circle.insetBy(dx: 1.0, dy: 1.0))
+        ctx.restoreGState()
+
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: r * 0.96, weight: .bold),
+            .foregroundColor: Self.calloutForegroundColor(for: op.style.color)
+        ]
         let str = NSString(string: String(num)), sz = str.size(withAttributes: attrs)
         withFlippedNSContext(ctx) { str.draw(at: CGPoint(x: circle.midX - sz.width / 2, y: circle.midY - sz.height / 2), withAttributes: attrs) }
     }
 
-    private func drawArrow(tail: CGPoint, tip: CGPoint, width: CGFloat, color: NSColor, in ctx: CGContext) {
+    private func drawArrow(tail: CGPoint, tip: CGPoint, width: CGFloat, annotationColor: AnnotationColor, color: NSColor, in ctx: CGContext) {
         let dx = tip.x - tail.x, dy = tip.y - tail.y, len = hypot(dx, dy)
         let ux: CGFloat = len > 0 ? dx / len : 1, uy: CGFloat = len > 0 ? dy / len : 0
         let headLen = width * 3.5, halfW = width * 2
         let bx = tip.x - ux * headLen, by = tip.y - uy * headLen
         let left = CGPoint(x: bx - uy * halfW, y: by + ux * halfW), right = CGPoint(x: bx + uy * halfW, y: by - ux * halfW)
         let mid = CGPoint(x: tip.x - ux * headLen / 2, y: tip.y - uy * headLen / 2)
-        ctx.move(to: tail); ctx.addLine(to: mid); ctx.strokePath()
-        ctx.setFillColor(color.cgColor); ctx.beginPath(); ctx.move(to: tip); ctx.addLine(to: left); ctx.addLine(to: mid); ctx.addLine(to: right); ctx.closePath(); ctx.fillPath()
+
+        let shaft = CGMutablePath()
+        shaft.move(to: tail); shaft.addLine(to: mid)
+        let head = CGMutablePath()
+        head.move(to: tip); head.addLine(to: left); head.addLine(to: mid); head.addLine(to: right); head.closeSubpath()
+
+        // Optical halo + subtle elevation shadow under both shaft and head
+        ctx.saveGState()
+        ctx.setLineCap(.round); ctx.setLineJoin(.round)
+        ctx.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 3.5, color: NSColor.black.withAlphaComponent(0.26).cgColor)
+        ctx.setStrokeColor(Self.opticalHaloColor(for: annotationColor).cgColor)
+        ctx.setLineWidth(width + max(2.0, width * 0.32))
+        ctx.addPath(shaft); ctx.strokePath()
+        ctx.setLineWidth(max(2.0, width * 0.32))
+        ctx.addPath(head); ctx.strokePath()
+        ctx.restoreGState()
+
+        // Crisp primary shaft + filled head
+        ctx.saveGState()
+        ctx.setLineCap(.round); ctx.setLineJoin(.round)
+        ctx.setStrokeColor(color.cgColor); ctx.setLineWidth(width)
+        ctx.addPath(shaft); ctx.strokePath()
+        ctx.setFillColor(color.cgColor)
+        ctx.addPath(head); ctx.fillPath()
+        ctx.restoreGState()
     }
 }
