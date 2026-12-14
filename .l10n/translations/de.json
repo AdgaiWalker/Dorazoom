@@ -153,6 +153,7 @@
   "permission_center.title": "Berechtigungen",
   "permission_center.window_title": "DoraZoom-Berechtigungen",
   "permission_drag_guide.close": "Fertig",
+  "permission_drag_guide.post_drop_hint": "Hinzugefügt! Scrolle in der Liste nach unten zu „%@“ und aktiviere den Schalter rechts.",
   "permission_drag_guide.prompt.drag": "Aktivieren Sie „%1$@“ in „%2$@“ oder ziehen Sie die App unten in die Liste",
   "permission_drag_guide.prompt.granted": "„%@“ ist jetzt erlaubt",
   "permission_drag_guide.setting_name.accessibility": "Bedienungshilfen / Gerätesteuerung & Datenzugriff",

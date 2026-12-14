@@ -289,12 +289,19 @@ final class ApplePermissionCenterTests: XCTestCase {
         XCTAssertTrue(guide.isVisible)
         XCTAssertEqual(guide.activeKind, .inputPosting)
         XCTAssertEqual(guide.displayedState, .needsSettings)
+        XCTAssertFalse(guide.didDropAppIntoSettings)
         XCTAssertEqual(guide.panel?.level, .floating)
         XCTAssertEqual(guide.panel?.hidesOnDeactivate, false)
+
+        // Two-step macOS 27 guidance: after drop while switch is still OFF, show post-drop toggle cue
+        guide.noteAppDroppedIntoSettings()
+        XCTAssertTrue(guide.didDropAppIntoSettings)
+        XCTAssertEqual(guide.displayedState, .needsSettings)
 
         input.inputPosting = .granted
         guide.refreshIfVisible()
         XCTAssertEqual(guide.displayedState, .ready)
+        XCTAssertFalse(guide.didDropAppIntoSettings)
         XCTAssertEqual(resolvedCount, 1)
     }
 

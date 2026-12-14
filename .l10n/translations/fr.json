@@ -153,6 +153,7 @@
   "permission_center.title": "Autorisations",
   "permission_center.window_title": "Autorisations DoraZoom",
   "permission_drag_guide.close": "Terminé",
+  "permission_drag_guide.post_drop_hint": "Ajouté ! Faites défiler la liste jusqu’à « %@ » et activez l’interrupteur à droite.",
   "permission_drag_guide.prompt.drag": "Activez « %1$@ » dans « %2$@ », ou glissez l’app ci-dessous dans la liste",
   "permission_drag_guide.prompt.granted": "« %@ » est maintenant autorisé",
   "permission_drag_guide.setting_name.accessibility": "Accessibilité / Contrôle de l’appareil et accès aux données",

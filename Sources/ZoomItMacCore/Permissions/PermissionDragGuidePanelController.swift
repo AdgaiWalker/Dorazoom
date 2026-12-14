@@ -35,6 +35,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
     private(set) var activeKind: PermissionCenterKind?
     private(set) var displayedState: PermissionCenterRowState?
     private(set) var pendingRequestKind: PermissionCenterKind?
+    private(set) var didDropAppIntoSettings = false
 
     private var pollTimer: Timer?
     private var pendingRequestTimeoutWorkItem: DispatchWorkItem?
@@ -116,6 +117,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         lastAnchoredSettingsFrame = nil
         userManuallyMovedPanel = false
         isHiddenForUnrelatedApp = false
+        didDropAppIntoSettings = false
 
         let state = planProvider().row(for: kind)?.state ?? .needsSettings
         let panel = self.panel ?? makePanel()
@@ -144,6 +146,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         }
         let state = planProvider().row(for: kind)?.state ?? .needsSettings
         guard state != displayedState else { return }
+        if state == .ready { didDropAppIntoSettings = false }
         render(kind: kind, state: state, in: panel)
         if state == .ready {
             stopPolling()
@@ -179,11 +182,24 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    func noteAppDroppedIntoSettings() {
+        guard let kind = activeKind, let panel else { return }
+        let state = planProvider().row(for: kind)?.state ?? .needsSettings
+        if state == .ready {
+            refreshIfVisible()
+            return
+        }
+        guard !didDropAppIntoSettings else { return }
+        didDropAppIntoSettings = true
+        render(kind: kind, state: state, in: panel)
+    }
+
     func close() {
         stopPolling()
         pendingRequestKind = nil
         pendingRequestTimeoutWorkItem?.cancel()
         pendingRequestTimeoutWorkItem = nil
+        didDropAppIntoSettings = false
         removeWorkspaceObserver()
         panel?.close()
     }
@@ -196,7 +212,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         stopPolling()
         removeWorkspaceObserver()
         panel = nil; activeKind = nil; displayedState = nil
-        lastAnchoredSettingsFrame = nil; userManuallyMovedPanel = false; isHiddenForUnrelatedApp = false
+        lastAnchoredSettingsFrame = nil; userManuallyMovedPanel = false; isHiddenForUnrelatedApp = false; didDropAppIntoSettings = false
     }
 
     private func ensureWorkspaceObserver() {
@@ -320,16 +336,27 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
                 duplicates.count
             )
         let iconImage = DoraZoomAppIcon.loadColorIcon() ?? NSApp.applicationIconImage ?? NSImage(size: NSSize(width: 24, height: 24))
+        let postDropHint: String? = (didDropAppIntoSettings && state != .ready && state != .restartRequired)
+            ? AppLocalization.format(
+                "permission_drag_guide.post_drop_hint",
+                defaultValue: "Added! Scroll down to “%@” in the list and turn its switch ON.",
+                appName
+            )
+            : nil
         let view = PermissionDragGuideCardView(
             prompt: Self.promptText(for: kind, state: state, appName: appName),
+            postDropHint: postDropHint,
             staleToggleHint: Self.staleToggleHintText(for: state, appName: appName),
             duplicateWarning: duplicateWarning,
             state: state,
             appURL: bundleURL,
             appName: appName,
             appIcon: iconImage,
-            onDragEnded: { [weak self] in
+            onDragEnded: { [weak self] acceptedDrop in
                 Task { @MainActor [weak self] in
+                    if acceptedDrop {
+                        self?.noteAppDroppedIntoSettings()
+                    }
                     self?.refreshIfVisible()
                     for delay in [0.4, 1.0, 2.0] {
                         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
@@ -391,7 +418,7 @@ private struct NativeAppDragChipView: NSViewRepresentable {
     let appURL: URL
     let appName: String
     let appIcon: NSImage
-    let onDragEnded: () -> Void
+    let onDragEnded: (Bool) -> Void
 
     func makeNSView(context: Context) -> NativeAppDragSourceView {
         let view = NativeAppDragSourceView(appURL: appURL, appName: appName, appIcon: appIcon, onDragEnded: onDragEnded)
@@ -407,7 +434,7 @@ private final class NativeAppDragSourceView: NSView, NSDraggingSource {
     private var appURL: URL
     private var appName: String
     private var appIcon: NSImage
-    private var onDragEnded: () -> Void
+    private var onDragEnded: (Bool) -> Void
     private var mouseDownLocation: NSPoint?
     private var didStartDrag = false
     private var didPushClosedHand = false
@@ -417,7 +444,7 @@ private final class NativeAppDragSourceView: NSView, NSDraggingSource {
     override var mouseDownCanMoveWindow: Bool { false }
     override var isFlipped: Bool { true }
 
-    init(appURL: URL, appName: String, appIcon: NSImage, onDragEnded: @escaping () -> Void) {
+    init(appURL: URL, appName: String, appIcon: NSImage, onDragEnded: @escaping (Bool) -> Void) {
         self.appURL = appURL
         self.appName = appName
         self.appIcon = appIcon
@@ -428,7 +455,7 @@ private final class NativeAppDragSourceView: NSView, NSDraggingSource {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func configure(appURL: URL, appName: String, appIcon: NSImage, onDragEnded: @escaping () -> Void) {
+    func configure(appURL: URL, appName: String, appIcon: NSImage, onDragEnded: @escaping (Bool) -> Void) {
         self.appURL = appURL
         self.appName = appName
         self.appIcon = appIcon
@@ -501,7 +528,7 @@ private final class NativeAppDragSourceView: NSView, NSDraggingSource {
             NSCursor.pop()
             didPushClosedHand = false
         }
-        onDragEnded()
+        onDragEnded(!operation.isEmpty)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -549,13 +576,14 @@ private final class NativeAppDragSourceView: NSView, NSDraggingSource {
 
 private struct PermissionDragGuideCardView: View {
     let prompt: String
+    let postDropHint: String?
     let staleToggleHint: String?
     let duplicateWarning: String?
     let state: PermissionCenterRowState
     let appURL: URL
     let appName: String
     let appIcon: NSImage
-    let onDragEnded: () -> Void
+    let onDragEnded: (Bool) -> Void
     let onRevealInFinder: () -> Void
     let onRestart: () -> Void
     let onRevealDuplicates: () -> Void
@@ -595,6 +623,23 @@ private struct PermissionDragGuideCardView: View {
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
             } else if state != .ready {
+                if let postDropHint {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.blue)
+                        Text(postDropHint)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.accentColor.opacity(0.35), lineWidth: 0.75))
+                }
+
                 NativeAppDragChipView(
                     appURL: appURL,
                     appName: appName,

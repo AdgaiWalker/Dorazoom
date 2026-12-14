@@ -153,6 +153,7 @@
   "permission_center.title": "权限",
   "permission_center.window_title": "DoraZoom 权限",
   "permission_drag_guide.close": "完成",
+  "permission_drag_guide.post_drop_hint": "已拖入！请在列表中向下滚动找到“%@”，并打开右侧开关。",
   "permission_drag_guide.prompt.drag": "打开“%1$@”在“%2$@”中的开关，或将下方图标拖入列表",
   "permission_drag_guide.prompt.granted": "已允许“%@”使用此权限",
   "permission_drag_guide.setting_name.accessibility": "设备控制和数据访问 / 辅助功能",

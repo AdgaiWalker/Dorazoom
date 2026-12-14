@@ -130,6 +130,7 @@
   "permission_center.title": "Permissions",
   "permission_center.window_title": "DoraZoom Permissions",
   "permission_drag_guide.close": "Done",
+  "permission_drag_guide.post_drop_hint": "Added! Scroll down to “%@” in the list and turn its switch ON.",
   "permission_drag_guide.prompt.drag": "Turn on “%1$@” in “%2$@”, or drag the app below into the list",
   "permission_drag_guide.prompt.granted": "%@ is now allowed",
   "permission_drag_guide.setting_name.accessibility": "Accessibility / Device Control & Data Access",

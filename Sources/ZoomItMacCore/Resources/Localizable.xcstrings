@@ -10011,6 +10011,71 @@
         }
       }
     },
+    "permission_drag_guide.post_drop_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added! Scroll down to “%@” in the list and turn its switch ON."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拖入！请在列表中向下滚动找到“%@”，并打开右侧开关。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拖入！請在列表中向下捲動找到「%@」，並開啟右側開關。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加されました！リストを下にスクロールして「%@」を探し、右側のスイッチをオンにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가되었습니다! 목록에서 아래로 스크롤하여 ‘%@’을(를) 찾은 뒤 오른쪽 스위치를 켜세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzugefügt! Scrolle in der Liste nach unten zu „%@“ und aktiviere den Schalter rechts."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouté ! Faites défiler la liste jusqu’à « %@ » et activez l’interrupteur à droite."
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¡Añadido! Desplázate hacia abajo hasta «%@» en la lista y activa el interruptor de la derecha."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¡Agregado! Desplázate hacia abajo hasta “%@” en la lista y activa el interruptor de la derecha."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionado! Role a lista para baixo até “%@” e ative o interruptor à direita."
+          }
+        }
+      }
+    },
     "permission_drag_guide.prompt.drag": {
       "extractionState": "manual",
       "localizations": {

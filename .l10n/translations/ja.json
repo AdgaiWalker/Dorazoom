@@ -153,6 +153,7 @@
   "permission_center.title": "アクセス権",
   "permission_center.window_title": "DoraZoom のアクセス権",
   "permission_drag_guide.close": "完了",
+  "permission_drag_guide.post_drop_hint": "追加されました！リストを下にスクロールして「%@」を探し、右側のスイッチをオンにしてください。",
   "permission_drag_guide.prompt.drag": "「%1$@」のスイッチを「%2$@」でオンにするか、下のアイコンを一覧へドラッグ",
   "permission_drag_guide.prompt.granted": "「%@」が許可されました",
   "permission_drag_guide.setting_name.accessibility": "アクセシビリティ / デバイス制御とデータアクセス",

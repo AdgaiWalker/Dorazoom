@@ -153,6 +153,7 @@
   "permission_center.title": "권한",
   "permission_center.window_title": "DoraZoom 권한",
   "permission_drag_guide.close": "완료",
+  "permission_drag_guide.post_drop_hint": "추가되었습니다! 목록에서 아래로 스크롤하여 ‘%@’을(를) 찾은 뒤 오른쪽 스위치를 켜세요.",
   "permission_drag_guide.prompt.drag": "“%1$@”의 스위치를 “%2$@”에서 켜거나 아래 아이콘을 목록으로 드래그하세요",
   "permission_drag_guide.prompt.granted": "“%@” 권한이 허용되었습니다",
   "permission_drag_guide.setting_name.accessibility": "손쉬운 사용 / 기기 제어 및 데이터 접근",
