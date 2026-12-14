@@ -23,6 +23,7 @@ if len(entries) > 3 and tuple(map(int, version.split("."))) <= tuple(map(int, en
 
 base = "https://github.com/AdgaiWalker/Dorazoom/releases"
 assets = {f"{base}/download/{tag}/DoraZoom-{version}-macOS.{ext}" for ext in ("dmg", "zip")}
+assets.add(f"{base}/download/{tag}/DoraZoom-Extension-{version}.zip")
 assets.add(f"{base}/download/{tag}/SHA256SUMS.txt")
 release = f"{base}/tag/{tag}"
 for name in ("README.md", "website/dist/index.html", "website/dist/support/index.html"):

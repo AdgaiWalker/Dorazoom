@@ -61,6 +61,9 @@ jobs:
           python3 Scripts/audit-architecture-invariants.py
           python3 Scripts/audit-localization-catalog.py
           python3 Scripts/audit-appkit-localization.py Sources/ZoomItMacCore
+          node Scripts/verify-extension.mjs
+          node Scripts/verify-share-worker.mjs
+          node Scripts/verify-mcp.mjs
           swift test
           swift run ZoomItMacSelfTest
 
@@ -147,6 +150,7 @@ jobs:
           APP=".build/DoraZoom.app"
           ZIP_NAME="DoraZoom-${VERSION}-macOS.zip"
           DMG_NAME="DoraZoom-${VERSION}-macOS.dmg"
+          EXT_ZIP_NAME="DoraZoom-Extension-${VERSION}.zip"
           NOTARIZED="false"
           NOTARY_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
 
@@ -201,7 +205,8 @@ jobs:
           fi
 
           hdiutil verify "$DIST/$DMG_NAME" >/dev/null
-          (cd "$DIST" && shasum -a 256 "$DMG_NAME" "$ZIP_NAME" > SHA256SUMS.txt)
+          (cd extension && zip -r "$DIST/$EXT_ZIP_NAME" . -x '*.DS_Store') >/dev/null
+          (cd "$DIST" && shasum -a 256 "$DMG_NAME" "$ZIP_NAME" "$EXT_ZIP_NAME" > SHA256SUMS.txt)
           cat "$DIST/SHA256SUMS.txt"
           echo "notarized=$NOTARIZED" >> "$GITHUB_OUTPUT"
 
@@ -221,6 +226,7 @@ jobs:
 
           - DoraZoom-${VERSION}-macOS.dmg
           - DoraZoom-${VERSION}-macOS.zip
+          - DoraZoom-Extension-${VERSION}.zip (Chrome / Edge MV3 Visual AI Inspector)
           - SHA256SUMS.txt
           EOF
           if [[ "$NOTARIZED" == "true" ]]; then
@@ -259,4 +265,5 @@ jobs:
           files: |
             ${{ runner.temp }}/dist/DoraZoom-${{ steps.meta.outputs.version }}-macOS.dmg
             ${{ runner.temp }}/dist/DoraZoom-${{ steps.meta.outputs.version }}-macOS.zip
+            ${{ runner.temp }}/dist/DoraZoom-Extension-${{ steps.meta.outputs.version }}.zip
             ${{ runner.temp }}/dist/SHA256SUMS.txt

@@ -23,26 +23,34 @@ DoraZoom 是面向 macOS 14+ 的原生菜单栏屏幕缩放、圈画标注、本
 
 1. **`⌃2` 随手圈画**：在当前屏幕上直接用圈、箭头、数字步骤标出想改的地方，无需切窗口。
 2. **`D` 本地自动脱敏**：全本地 Vision OCR 自动识别并遮盖 API Key、Token、邮箱、手机号等敏感信息（Fail-Closed 多层模糊兜底，绝不上传云端）。
-3. **`⏎` 智能裁切并复制给 AI**：自动按标注区域智能扩边裁切并写入剪贴板，`⌘V` 直接粘贴给 Claude / ChatGPT / Cursor / Codex 继续修改。
+3. **`⏎` 智能裁切并复制给 AI**：自动按标注区域智能扩边裁切并写入剪贴板，同时原子写入本地 MCP 交接目录（`~/.dorazoom/handoff/`），`⌘V` 直接粘贴或由 AI Agent 直接读取。
+4. **`⌘⇧L` 一键分享链接**：生成 7 天后自动销毁的隐私优先分享链接（`https://s.dorazoom.iwalk.pro/s/<id>`）并自动复制到剪贴板。
 
 ## 免费下载与安装
 
-DoraZoom v1.0.1 支持 macOS 14 及以上版本。Apple Silicon 和 Intel Mac 共用同一个 Universal 安装包。
+DoraZoom v1.1.0 支持 macOS 14 及以上版本。Apple Silicon 和 Intel Mac 共用同一个 Universal 安装包。
 
 ### 方式一：Homebrew Cask（推荐）
 
 ```sh
-brew tap AdgaiWalker/dorazoom https://github.com/AdgaiWalker/Dorazoom
-brew install --cask dorazoom
+brew install --cask AdgaiWalker/tap/dorazoom
 ```
 
-### 方式二：直接下载 Universal 安装包
+### 方式二：直接下载 Universal 安装包与浏览器扩展
 
-1. 下载 [DMG 安装包](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.1/DoraZoom-1.0.1-macOS.dmg) 或 [ZIP 压缩包](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.1/DoraZoom-1.0.1-macOS.zip)。
+1. 下载 [DMG 安装包](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.1.0/DoraZoom-1.1.0-macOS.dmg)、[ZIP 压缩包](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.1.0/DoraZoom-1.1.0-macOS.zip) 或 [Chrome / Edge 扩展包（ZIP）](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.1.0/DoraZoom-Extension-1.1.0.zip)。
 2. 打开 DMG 或解压 ZIP，把 `DoraZoom.app` 拖进“应用程序”文件夹。
-3. 从菜单栏打开 DoraZoom，在设置中按需授权。若 macOS 提示无法验证开发者，请核对[发布页的 SHA-256 校验值](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.1/SHA256SUMS.txt)，并阅读 [Apple 的安全提示说明](https://support.apple.com/zh-cn/102445)。
+3. 从菜单栏打开 DoraZoom，在设置中按需授权。若 macOS 提示无法验证开发者，请核对[发布页的 SHA-256 校验值](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.1.0/SHA256SUMS.txt)，并阅读 [Apple 的安全提示说明](https://support.apple.com/zh-cn/102445)。
 
-[查看 v1.0.1 更新说明](https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.0.1)
+[查看 v1.1.0 更新说明](https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.1.0)
+
+### 接入本地 AI IDE（MCP 桥接）
+
+无需手动粘贴截图，运行以下命令即可输出 Cursor、Claude Code、Codex 与 Antigravity 的一键 MCP 配置片段：
+
+```sh
+node mcp/dorazoom-mcp.mjs --print-config
+```
 
 ## 核心特性
 
@@ -58,7 +66,7 @@ brew install --cask dorazoom
 | 快捷键 | 功能 |
 | --- | --- |
 | `⌃1` / `⌃4` | 静态缩放 / 实时缩放（滚轮或 `⌥↑/↓` 调倍率，`Esc` 或右键退出） |
-| `⌃2` | 原比例屏幕圈画（画布内按 `D` 本地脱敏、`⏎` 智能裁切复制、`T` 文字、`W` 白板、`K` 黑板、`⌘Z` 撤销） |
+| `⌃2` | 原比例屏幕圈画（画布内按 `D` 本地脱敏、`⏎` 智能裁切复制、`⌘⇧L` 一键分享链接、`T` 文字、`W` 白板、`K` 黑板、`⌘Z` 撤销） |
 | `⌃3` | 休息倒计时 |
 | `⌃5` / `⌃⇧5` / `⌃⌥5` | 录制全屏 / 录制区域 / 录制鼠标所在窗口 |
 | `⌃6` / `⌃⇧6` / `⌃⌥6` | 截图到剪贴板 / 保存到文件 / OCR 识别到剪贴板 |

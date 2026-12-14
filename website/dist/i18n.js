@@ -64,7 +64,7 @@
     '顺手，还不止圈画':'More than a handy pen', '屏幕缩放':'Screen zoom', '文字标注':'Text annotations', '白板 / 黑板':'Whiteboard / Blackboard', 'OCR 取字':'OCR', '屏幕录制':'Screen recording', '滚动长截图':'Scrolling capture',
     '把重点，':'Make your point.', '圈给他们看。':'Circle it.',
     '免费下载，适用于 macOS 14 及以上版本。':'Free for macOS 14 or later.', '同一安装包支持 Apple Silicon 和 Intel。':'One download for Apple silicon and Intel.',
-    '下载 DMG':'Download DMG', '下载 ZIP':'Download ZIP', '版本说明':'Release notes', '安装帮助':'Install help (中文)',
+    '下载 DMG':'Download DMG', '下载 ZIP':'Download ZIP', 'Chrome / Edge 扩展':'Chrome / Edge Extension', '版本说明':'Release notes', '安装帮助':'Install help (中文)',
     '你可能还想知道。':'A few more things.',
     'DoraZoom 会直接帮我修改代码吗？':'Does DoraZoom edit my code?',
     'DoraZoom 负责屏幕圈画、标注和截图，帮你把需求表达清楚。将标注图粘贴到支持图片输入的 AI 工具后，由该工具继续完成代码或页面修改。':'DoraZoom helps you express an idea with screen annotations and screenshots. Paste the image into an AI tool that accepts images; that tool handles code or page changes.',

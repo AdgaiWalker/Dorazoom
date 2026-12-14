@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0 — 2026-12-14
+
+- **一步完成 AI 视觉协作（`⏎` / `⌘⇧C`）**：在画布中按 `⏎` 自动按标注区域智能扩边裁切并写入剪贴板，同时原子写入本地 MCP 交接目录（`~/.dorazoom/handoff/`），让 Cursor、Claude Code、Codex 与 Antigravity 直接读取最新标注图。
+- **本地自动隐私脱敏（`D`）**：画布内按 `D` 触发全本地 Vision OCR，自动识别并遮盖 API Key、Token、邮箱与手机号等敏感字段（Fail-Closed 多层降级模糊，全程保留 Display P3 广色域，绝不上传云端）。
+- **一键 7 天自动销毁分享链接（`⌘⇧L`）**：在 macOS 应用或浏览器扩展中一键生成 `https://s.dorazoom.iwalk.pro/s/<id>` 分享页并自动复制链接，默认 7 天后自动销毁，支持随时凭删除令牌撤销。
+- **Chrome / Edge 视觉 AI 检视扩展（`DoraZoom-Extension-1.1.0.zip`）**：零 `<all_urls>` 权限，支持网页端圈画/步骤标注/Fail-Closed 打码、一键分享链接（`S`）以及一键复制 AI 上下文并静默推送至本地 `dorazoom-mcp` 桥接服务。
+- **本地 MCP 桥接服务（`mcp/dorazoom-mcp.mjs`）**：零外部依赖 Node.js MCP 服务器，提供 `dorazoom_get_latest_capture`、`dorazoom_list_captures`、`dorazoom_get_capture`、`dorazoom_clear_captures` 工具，运行 `node mcp/dorazoom-mcp.mjs --print-config` 即可获取 Cursor / Claude Code / Codex / Antigravity 一键配置片段。
+
 ## v1.0.1 — 2026-12-14
 
 - 将指针移到要录制的窗口，按 `⌃⌥5`，在录制检查页确认应用名称后开始。再次按快捷键即可停止。
