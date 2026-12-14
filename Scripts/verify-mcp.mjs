@@ -1,0 +1,534 @@
+#!/usr/bin/env node
+
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+const MCP_SCRIPT = path.join(REPO_ROOT, "mcp", "dorazoom-mcp.mjs");
+
+// Minimal valid 1x1 transparent PNG (67 bytes).
+const TINY_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+const TINY_PNG_BUFFER = Buffer.from(TINY_PNG_BASE64, "base64");
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.unref();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      const port = typeof addr === "object" && addr ? addr.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitForHealth(port, timeoutMs = 5000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/health`);
+      if (res.ok) {
+        return res;
+      }
+    } catch {
+      // Retry until server binds.
+    }
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  throw new Error(`Timed out waiting for HTTP health on 127.0.0.1:${port}`);
+}
+
+class McpStdioClient {
+  constructor(child, mode = "ndjson") {
+    this.child = child;
+    this.mode = mode;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.rxBuffer = Buffer.alloc(0);
+    this.stderrChunks = [];
+
+    child.stderr.on("data", (chunk) => {
+      this.stderrChunks.push(chunk.toString("utf8"));
+    });
+
+    child.stdout.on("data", (chunk) => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, "utf8");
+      this.rxBuffer =
+        this.rxBuffer.length === 0 ? buf : Buffer.concat([this.rxBuffer, buf]);
+      this._drain();
+    });
+
+    child.on("exit", (code, signal) => {
+      for (const [, waiter] of this.pending) {
+        waiter.reject(
+          new Error(
+            `MCP process exited early (code=${code}, signal=${signal}): ${this.stderrChunks.join("")}`
+          )
+        );
+      }
+      this.pending.clear();
+    });
+  }
+
+  _drain() {
+    while (this.rxBuffer.length > 0) {
+      if (this.mode === "content-length") {
+        let sepIdx = this.rxBuffer.indexOf("\r\n\r\n");
+        if (sepIdx === -1) {
+          return;
+        }
+        const header = this.rxBuffer.subarray(0, sepIdx).toString("ascii");
+        const match = header.match(/content-length\s*:\s*(\d+)/i);
+        assert.ok(match, `Expected Content-Length header, got: ${header}`);
+        const byteLen = Number.parseInt(match[1], 10);
+        const bodyStart = sepIdx + 4;
+        if (this.rxBuffer.length < bodyStart + byteLen) {
+          return;
+        }
+        const payload = this.rxBuffer
+          .subarray(bodyStart, bodyStart + byteLen)
+          .toString("utf8");
+        this.rxBuffer = this.rxBuffer.subarray(bodyStart + byteLen);
+        this._dispatch(JSON.parse(payload));
+      } else {
+        const nlIdx = this.rxBuffer.indexOf(0x0a);
+        if (nlIdx === -1) {
+          return;
+        }
+        const line = this.rxBuffer.subarray(0, nlIdx).toString("utf8").trim();
+        this.rxBuffer = this.rxBuffer.subarray(nlIdx + 1);
+        if (!line) {
+          continue;
+        }
+        this._dispatch(JSON.parse(line));
+      }
+    }
+  }
+
+  _dispatch(msg) {
+    if (msg && Object.prototype.hasOwnProperty.call(msg, "id")) {
+      const waiter = this.pending.get(msg.id);
+      if (waiter) {
+        this.pending.delete(msg.id);
+        waiter.resolve(msg);
+      }
+    }
+  }
+
+  _writeRaw(obj) {
+    const payload = JSON.stringify(obj);
+    if (this.mode === "content-length") {
+      const len = Buffer.byteLength(payload, "utf8");
+      this.child.stdin.write(`Content-Length: ${len}\r\n\r\n${payload}`);
+    } else {
+      this.child.stdin.write(`${payload}\n`);
+    }
+  }
+
+  notify(method, params) {
+    const msg = { jsonrpc: "2.0", method };
+    if (params !== undefined) {
+      msg.params = params;
+    }
+    this._writeRaw(msg);
+  }
+
+  request(method, params, timeoutMs = 5000) {
+    const id = this.nextId++;
+    const msg = { jsonrpc: "2.0", id, method };
+    if (params !== undefined) {
+      msg.params = params;
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`Timed out waiting for JSON-RPC response to ${method}`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (res) => {
+          clearTimeout(timer);
+          resolve(res);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      });
+      this._writeRaw(msg);
+    });
+  }
+
+  async close() {
+    if (this.child.exitCode !== null) {
+      return;
+    }
+    this.child.stdin.end();
+    await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        try {
+          this.child.kill("SIGKILL");
+        } catch {
+          // Ignore.
+        }
+        resolve();
+      }, 2000);
+      this.child.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+}
+
+function spawnMcpServer(spoolDir, port, extraArgs = []) {
+  const child = spawn(process.execPath, [MCP_SCRIPT, ...extraArgs], {
+    env: {
+      ...process.env,
+      DORAZOOM_HANDOFF_DIR: spoolDir,
+      DORAZOOM_MCP_PORT: String(port),
+    },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  return child;
+}
+
+async function main() {
+  const checks = [];
+  const pass = (label) => {
+    checks.push(label);
+    console.log(`PASS: ${label}`);
+  };
+
+  // 1. Verify executable bit and --print-config.
+  const stat = fs.statSync(MCP_SCRIPT);
+  assert.ok((stat.mode & 0o111) !== 0, "mcp/dorazoom-mcp.mjs must be executable (+x)");
+
+  const cfgRun = spawnSync(process.execPath, [MCP_SCRIPT, "--print-config"], {
+    encoding: "utf8",
+  });
+  assert.equal(cfgRun.status, 0, `--print-config exited ${cfgRun.status}: ${cfgRun.stderr}`);
+  assert.ok(cfgRun.stdout.includes("~/.cursor/mcp.json"), "Missing Cursor config snippet");
+  assert.ok(cfgRun.stdout.includes("claude mcp add"), "Missing Claude Code CLI snippet");
+  assert.ok(cfgRun.stdout.includes("~/.codex/config.toml"), "Missing Codex TOML snippet");
+  assert.ok(cfgRun.stdout.includes("Antigravity"), "Missing Antigravity snippet");
+  assert.ok(cfgRun.stdout.includes(MCP_SCRIPT), "Resolved script path missing in --print-config");
+  pass("--print-config prints Cursor, Claude Code, Codex, and Antigravity snippets");
+
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dorazoom-mcp-verify-"));
+  const spoolDir = path.join(tempRoot, "handoff");
+  const port = await getFreePort();
+
+  let primaryClient = null;
+  let secondaryClient = null;
+
+  try {
+    // 2. Spawn primary MCP server (NDJSON framing) with isolated spool & ephemeral port.
+    const primaryChild = spawnMcpServer(spoolDir, port);
+    primaryClient = new McpStdioClient(primaryChild, "ndjson");
+
+    // 3. Test initialize, notifications/initialized, ping, and tools/list.
+    const initRes = await primaryClient.request("initialize", {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "verify-mcp", version: "1.0.0" },
+    });
+    assert.equal(initRes.result?.serverInfo?.name, "dorazoom-mcp");
+    assert.equal(initRes.result?.serverInfo?.version, "1.1.0");
+    assert.ok(initRes.result?.capabilities?.tools, "Missing tools capability");
+
+    primaryClient.notify("notifications/initialized");
+    const pingRes = await primaryClient.request("ping");
+    assert.deepEqual(pingRes.result, {});
+
+    const listToolsRes = await primaryClient.request("tools/list");
+    const toolNames = (listToolsRes.result?.tools || []).map((t) => t.name);
+    assert.deepEqual(toolNames, [
+      "dorazoom_get_latest_capture",
+      "dorazoom_list_captures",
+      "dorazoom_get_capture",
+      "dorazoom_clear_captures",
+    ]);
+    pass("MCP initialize, notifications/initialized, ping, and tools/list");
+
+    // Verify spool dir permissions (0o700).
+    const spoolStat = fs.statSync(spoolDir);
+    assert.equal(spoolStat.mode & 0o777, 0o700, "Spool directory must be 0o700");
+    pass("Spool directory created with 0o700 permissions");
+
+    // Empty spool check.
+    const emptyLatest = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_latest_capture",
+      arguments: {},
+    });
+    assert.ok(!emptyLatest.result?.isError, "Empty spool should not return isError");
+    assert.equal(emptyLatest.result?.content?.length, 1);
+    assert.equal(emptyLatest.result?.content?.[0]?.type, "text");
+    pass("dorazoom_get_latest_capture returns clean text when spool is empty");
+
+    // 4. Loopback GET /health.
+    const healthRes = await waitForHealth(port);
+    assert.equal(healthRes.status, 200);
+    const healthJson = await healthRes.json();
+    assert.deepEqual(healthJson, {
+      ok: true,
+      service: "dorazoom-mcp",
+      version: "1.1.0",
+    });
+    pass("GET /health returns 200 with service metadata");
+
+    // 5. OPTIONS /handoff CORS preflight.
+    const preflightOk = await fetch(`http://127.0.0.1:${port}/handoff`, {
+      method: "OPTIONS",
+      headers: { Origin: "chrome-extension://test" },
+    });
+    assert.equal(preflightOk.status, 204);
+    assert.equal(
+      preflightOk.headers.get("access-control-allow-origin"),
+      "chrome-extension://test"
+    );
+
+    const preflightEvil = await fetch(`http://127.0.0.1:${port}/handoff`, {
+      method: "OPTIONS",
+      headers: { Origin: "https://evil.example" },
+    });
+    assert.equal(preflightEvil.status, 403);
+    pass("OPTIONS /handoff CORS preflight allows chrome-extension:// and rejects web origins");
+
+    // 6. POST /handoff security & validation.
+    const evilRes = await fetch(`http://127.0.0.1:${port}/handoff`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://evil.example",
+      },
+      body: JSON.stringify({ imageBase64: TINY_PNG_BASE64 }),
+    });
+    assert.equal(evilRes.status, 403);
+
+    const invalidPngRes = await fetch(`http://127.0.0.1:${port}/handoff`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "chrome-extension://test",
+      },
+      body: JSON.stringify({
+        imageBase64: Buffer.from("not-a-png-payload").toString("base64"),
+      }),
+    });
+    assert.equal(invalidPngRes.status, 400);
+
+    const handoffPayload = {
+      imageBase64: TINY_PNG_BASE64,
+      source: "chrome-extension",
+      note: "Fix hero button contrast and alignment",
+      url: "https://app.example.com/pricing",
+      title: "Pricing — Example App",
+      viewport: { width: 1440, height: 900, devicePixelRatio: 2 },
+      callouts: [
+        { number: 1, text: "CTA text contrast too low", selector: "button.cta-primary", x: 640, y: 420 },
+        { number: 2, text: "Card badge overlaps border", selector: ".plan-badge", x: 820, y: 310 },
+      ],
+      elements: [
+        {
+          selector: "button.cta-primary",
+          tag: "BUTTON",
+          text: "Start Free Trial",
+          rect: { x: 600, y: 400, width: 180, height: 44 },
+          styles: { color: "#999999", backgroundColor: "#f5f5f5", borderRadius: "8px" },
+        },
+      ],
+      promptMarkdown: "Please raise WCAG contrast to >= 4.5:1.",
+    };
+
+    const validRes = await fetch(`http://127.0.0.1:${port}/handoff`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "chrome-extension://test",
+      },
+      body: JSON.stringify(handoffPayload),
+    });
+    assert.equal(validRes.status, 201);
+    const validJson = await validRes.json();
+    assert.equal(validJson.ok, true);
+    assert.ok(typeof validJson.id === "string" && validJson.id.length > 0);
+    assert.ok(typeof validJson.createdAt === "string" && validJson.createdAt.length > 0);
+    pass("POST /handoff enforces Origin guard (201/403) and PNG magic-byte validation (400)");
+
+    // 7. Verify dorazoom_get_latest_capture round-trip (PNG base64 + DOM Markdown).
+    const latestRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_latest_capture",
+      arguments: {},
+    });
+    const blocks = latestRes.result?.content || [];
+    assert.equal(blocks.length, 2);
+    assert.equal(blocks[0].type, "image");
+    assert.equal(blocks[0].mimeType, "image/png");
+    assert.equal(blocks[0].data, TINY_PNG_BASE64);
+    assert.equal(blocks[1].type, "text");
+    const md = blocks[1].text;
+    assert.ok(md.includes(validJson.id), "Markdown missing capture id");
+    assert.ok(md.includes("Fix hero button contrast and alignment"), "Markdown missing note");
+    assert.ok(md.includes("https://app.example.com/pricing"), "Markdown missing URL");
+    assert.ok(md.includes("1440x900 @2x"), "Markdown missing viewport");
+    assert.ok(md.includes("CTA text contrast too low"), "Markdown missing callout");
+    assert.ok(md.includes("button.cta-primary"), "Markdown missing DOM selector");
+    assert.ok(md.includes("#999999"), "Markdown missing CSS context");
+    assert.ok(md.includes(validJson.createdAt), "Markdown missing timestamp");
+    pass("dorazoom_get_latest_capture round-trips base64 PNG and structured DOM/CSS Markdown");
+
+    // 8. Native file-spool drop (simulating MCPHandoffSpool.swift).
+    await new Promise((r) => setTimeout(r, 10));
+    const nativeTs = Date.now();
+    const nativeId = "native-macos-01";
+    const nativeBase = `${nativeTs}-${nativeId}`;
+    const nativeMeta = {
+      id: nativeId,
+      createdAt: new Date(nativeTs).toISOString(),
+      source: "macos",
+      width: 1,
+      height: 1,
+      calloutCount: 3,
+      privacyCount: 1,
+    };
+    fs.writeFileSync(path.join(spoolDir, `${nativeBase}.png`), TINY_PNG_BUFFER);
+    fs.writeFileSync(
+      path.join(spoolDir, `${nativeBase}.json`),
+      JSON.stringify(nativeMeta, null, 2)
+    );
+    const tmpLatest = path.join(spoolDir, ".latest.tmp");
+    fs.writeFileSync(tmpLatest, JSON.stringify(nativeMeta, null, 2));
+    fs.renameSync(tmpLatest, path.join(spoolDir, "latest.json"));
+
+    const nativeLatestRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_latest_capture",
+      arguments: {},
+    });
+    assert.equal(nativeLatestRes.result?.content?.[0]?.data, TINY_PNG_BASE64);
+    const nativeMd = nativeLatestRes.result?.content?.[1]?.text || "";
+    assert.ok(nativeMd.includes(nativeId), "Native drop id missing");
+    assert.ok(nativeMd.includes("macos"), "Native drop source missing");
+    assert.ok(nativeMd.includes("Privacy Redactions"), "Native drop privacyCount missing");
+    pass("Native file-spool drop is discovered by dorazoom_get_latest_capture");
+
+    // 9. dorazoom_list_captures & dorazoom_get_capture (hit + miss).
+    const listRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_list_captures",
+      arguments: { limit: 10 },
+    });
+    const listData = JSON.parse(listRes.result?.content?.[0]?.text || "{}");
+    assert.equal(listData.count, 2);
+    assert.equal(listData.captures[0].id, nativeId);
+    assert.equal(listData.captures[1].id, validJson.id);
+    assert.equal(listData.captures[1].calloutCount, 2);
+
+    const getHitRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_capture",
+      arguments: { id: validJson.id },
+    });
+    assert.ok(!getHitRes.result?.isError);
+    assert.equal(getHitRes.result?.content?.[0]?.data, TINY_PNG_BASE64);
+    assert.ok(getHitRes.result?.content?.[1]?.text?.includes("https://app.example.com/pricing"));
+
+    const getMissRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_capture",
+      arguments: { id: "nonexistent-capture-id" },
+    });
+    assert.equal(getMissRes.result?.isError, true);
+    pass("dorazoom_list_captures and dorazoom_get_capture (hit + isError miss)");
+
+    // 10. 20-item ring-buffer eviction.
+    await new Promise((r) => setTimeout(r, 10));
+    const postedIds = [];
+    for (let i = 1; i <= 25; i++) {
+      const r = await fetch(`http://127.0.0.1:${port}/handoff`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageBase64: TINY_PNG_BASE64,
+          source: "cli",
+          note: `Ring item #${i}`,
+        }),
+      });
+      assert.equal(r.status, 201);
+      const j = await r.json();
+      postedIds.push(j.id);
+    }
+
+    const ringListRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_list_captures",
+      arguments: { limit: 20 },
+    });
+    const ringData = JSON.parse(ringListRes.result?.content?.[0]?.text || "{}");
+    assert.equal(ringData.count, 20, `Expected 20 captures after ring eviction, got ${ringData.count}`);
+    const retainedIds = new Set(ringData.captures.map((c) => c.id));
+    // Latest 20 posted items (indices 5..24) must be retained; earliest items evicted.
+    assert.ok(retainedIds.has(postedIds[24]), "Newest capture missing after ring eviction");
+    assert.ok(!retainedIds.has(postedIds[0]), "Oldest capture was not evicted");
+    assert.ok(!retainedIds.has(validJson.id), "Initial capture was not evicted");
+
+    const diskPngs = fs.readdirSync(spoolDir).filter((f) => f.endsWith(".png"));
+    assert.equal(diskPngs.length, 20, `Expected 20 PNG files on disk, found ${diskPngs.length}`);
+    pass("20-item ring-buffer eviction keeps latest 20 captures on disk and in MCP list");
+
+    // 11. Second-instance EADDRINUSE resilience + Content-Length framing auto-detection.
+    const secondaryChild = spawnMcpServer(spoolDir, port);
+    secondaryClient = new McpStdioClient(secondaryChild, "content-length");
+
+    const init2 = await secondaryClient.request("initialize", {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "verify-mcp-cl", version: "1.0.0" },
+    });
+    assert.equal(init2.result?.serverInfo?.name, "dorazoom-mcp");
+
+    const list2 = await secondaryClient.request("tools/call", {
+      name: "dorazoom_list_captures",
+      arguments: { limit: 5 },
+    });
+    const list2Data = JSON.parse(list2.result?.content?.[0]?.text || "{}");
+    assert.equal(list2Data.count, 5);
+    assert.equal(list2Data.captures[0].id, postedIds[24]);
+    pass("Second instance survives EADDRINUSE and auto-matches Content-Length framing");
+
+    // 12. dorazoom_clear_captures.
+    const clearRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_clear_captures",
+      arguments: {},
+    });
+    const clearData = JSON.parse(clearRes.result?.content?.[0]?.text || "{}");
+    assert.equal(clearData.ok, true);
+    assert.equal(clearData.removedCount, 20);
+
+    const postClearList = await primaryClient.request("tools/call", {
+      name: "dorazoom_list_captures",
+      arguments: {},
+    });
+    const postClearData = JSON.parse(postClearList.result?.content?.[0]?.text || "{}");
+    assert.equal(postClearData.count, 0);
+    pass("dorazoom_clear_captures empties spool and reports removed count");
+
+    console.log(`\nAll ${checks.length} MCP verification checks passed!`);
+  } finally {
+    if (secondaryClient) {
+      await secondaryClient.close();
+    }
+    if (primaryClient) {
+      await primaryClient.close();
+    }
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+main().catch((err) => {
+  console.error("MCP verification failed:", err);
+  process.exit(1);
+});
