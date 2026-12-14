@@ -31,13 +31,23 @@ enum AnnotationContextCropPlanner {
         let safePadding = max(0, resolvedPadding)
         var padded = union.insetBy(dx: -safePadding, dy: -safePadding)
 
-        // Enforce a rich minimum context frame (default up to 560x360pt, capped to
-        // <= 48% x 45% of the display) so circling a single button or word always
-        // preserves enough surrounding toolbar / code / layout context.
-        let resolvedMin = minimumSize ?? CGSize(
-            width: min(560, viewport.width * 0.48),
-            height: min(360, viewport.height * 0.45)
-        )
+        // Desktop UIs organize semantic identity horizontally along rows (line numbers on the left,
+        // table IDs on the left, action buttons & settings toggles on the right), while unrelated
+        // screen noise stacks vertically. For compact-height marks on landscape displays, preserve a
+        // wide horizontal row-span context window (up to 90% width / 1560pt) while keeping vertical
+        // height tight (~360pt) — dropping ~65-70% of screen pixels without amputating row labels.
+        let resolvedMin: CGSize
+        if let minimumSize {
+            resolvedMin = minimumSize
+        } else {
+            let isLandscape = viewport.width > viewport.height
+            let isCompactVertically = padded.height <= viewport.height * 0.55
+            let defaultMinWidth = (isLandscape && isCompactVertically)
+                ? min(1560, viewport.width * 0.90)
+                : min(560, viewport.width * 0.48)
+            let defaultMinHeight = min(360, viewport.height * 0.45)
+            resolvedMin = CGSize(width: defaultMinWidth, height: defaultMinHeight)
+        }
         let targetMinW = min(max(0, resolvedMin.width), viewport.width)
         let targetMinH = min(max(0, resolvedMin.height), viewport.height)
         if padded.width < targetMinW {

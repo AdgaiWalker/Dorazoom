@@ -46,10 +46,11 @@ final class StrokeOpticsAndPerformanceTests: XCTestCase {
         )
 
         let crop = AnnotationContextCropPlanner.cropRect(for: [tinyMark], in: viewport)
-        XCTAssertGreaterThanOrEqual(crop.width, 560, "Tiny marks must preserve >= 560pt horizontal UI context")
+        XCTAssertGreaterThanOrEqual(crop.width, 1400, "Landscape compact marks must preserve horizontal row-span context (line numbers, table IDs, and distant toggles)")
+        XCTAssertLessThan(crop.width, viewport.width, "Smart crop should still trim outer viewport chrome")
         XCTAssertGreaterThanOrEqual(crop.height, 360, "Tiny marks must preserve >= 360pt vertical UI context")
         let areaRatio = (crop.width * crop.height) / (viewport.width * viewport.height)
-        XCTAssertLessThan(areaRatio, 0.25, "Smart crop should still remove > 75% of unrelated screen area")
+        XCTAssertLessThan(areaRatio, 0.35, "Smart crop should still remove > 65% of unrelated screen area")
     }
 
     @MainActor
