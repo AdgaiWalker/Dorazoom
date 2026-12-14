@@ -30,25 +30,38 @@ FORBIDDEN_PATTERNS=(
     'tccutil\b'
     'SMAppService\b'
     'IOHID'
+    'AXIsProcessTrusted'
+    'CGPreflightScreenCaptureAccess'
+    'CGRequestScreenCaptureAccess'
+    'CGPreflightPostEventAccess'
+    'CGRequestPostEventAccess'
+    'CGPreflightListenEventAccess'
+    'CGRequestListenEventAccess'
+    'CGWindowListCopyWindowInfo'
+    'CGDisplayCreateImage'
+    'NSWorkspace\.shared\.open\s*\('
 )
 
-if command -v rg >/dev/null 2>&1; then
-    for pattern in "${FORBIDDEN_PATTERNS[@]}"; do
-        rg_status=0
-        rg -n --pcre2 "$pattern" Tests || rg_status=$?
-        if [[ "$rg_status" -eq 0 ]]; then
-            print "error: automated tests must use simulation/test doubles, but matched forbidden real-platform API pattern: $pattern" >&2
-            exit 2
-        elif [[ "$rg_status" -ne 1 ]]; then
-            print "error: ripgrep failed while scanning Tests for pattern '$pattern' (exit $rg_status)" >&2
-            exit 2
-        fi
-    done
-else
-    python3 - "${FORBIDDEN_PATTERNS[@]}" <<'PY'
+python3 - "${FORBIDDEN_PATTERNS[@]}" <<'PY'
 import pathlib
 import re
 import sys
+
+
+def strip_swift_line_comment(line: str) -> str:
+    stripped = line.lstrip()
+    if stripped.startswith("//"):
+        return ""
+    pos = 0
+    while True:
+        idx = line.find("//", pos)
+        if idx == -1:
+            return line
+        if idx > 0 and line[idx - 1] == ":":
+            pos = idx + 2
+            continue
+        return line[:idx]
+
 
 patterns = [(raw, re.compile(raw)) for raw in sys.argv[1:]]
 files = sorted(p for p in pathlib.Path("Tests").rglob("*") if p.is_file())
@@ -56,8 +69,10 @@ for raw, regex in patterns:
     matched = False
     for path in files:
         text = path.read_text(encoding="utf-8", errors="replace")
+        is_swift = path.suffix == ".swift"
         for lineno, line in enumerate(text.splitlines(), start=1):
-            if regex.search(line):
+            candidate = strip_swift_line_comment(line) if is_swift else line
+            if regex.search(candidate):
                 print(f"{path}:{lineno}:{line}")
                 matched = True
     if matched:
@@ -67,6 +82,5 @@ for raw, regex in patterns:
         )
         sys.exit(2)
 PY
-fi
 
 print "PASS: automated tests stay inside the simulation boundary"

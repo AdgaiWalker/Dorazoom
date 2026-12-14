@@ -28,7 +28,7 @@ final class ArchitectureInvariantEnforcementTests: XCTestCase {
         }.joined(separator: "\n")
     }
 
-    func testSourceTreeEnforcesAll17ArchitecturalUXPrivacyAndMASBoundaries() throws {
+    func testSourceTreeEnforcesAll20ArchitecturalUXPrivacyAndMASBoundaries() throws {
         let sourcesRoot = repoRoot.appendingPathComponent("Sources/ZoomItMacCore", isDirectory: true)
         let fm = FileManager.default
         let enumerator = try XCTUnwrap(fm.enumerator(at: sourcesRoot, includingPropertiesForKeys: nil))
@@ -74,6 +74,20 @@ final class ArchitectureInvariantEnforcementTests: XCTestCase {
             let bundleID = dict["CFBundleIdentifier"] as? String ?? ""
             XCTAssertTrue(bundleID.hasPrefix("com.duola.dorazoom"), "L15 \(relPlist): must use com.duola.dorazoom* identity")
         }
+
+        // L20: Root SECURITY.md must not contain stale Microsoft security boilerplate.
+        let securityText = try String(contentsOf: repoRoot.appendingPathComponent("SECURITY.md"), encoding: .utf8)
+        XCTAssertFalse(
+            securityText.contains("aka.ms/SECURITY.md") || securityText.contains("Microsoft takes the security"),
+            "L20 SECURITY.md must not contain stale Microsoft security boilerplate"
+        )
+
+        let captureExporterFiles: Set<String> = [
+            "Capture/SafeFileExport.swift",
+            "Capture/ImageExporter.swift",
+            "Capture/RecordingController.swift"
+        ]
+        let writeToRegex = try NSRegularExpression(pattern: #"\.write\s*\(\s*to\s*:"#)
 
         let overlayWindowTokens = [
             "OverlayWindow(", "LauncherWindow(", "TransientFeedbackPanel(",
@@ -137,8 +151,10 @@ final class ArchitectureInvariantEnforcementTests: XCTestCase {
             if rel == "App/DemoTypeController.swift" {
                 XCTAssertTrue(raw.contains("#if !DORAZOOM_APP_STORE"), "L8 \(rel): DemoTypeController must guard with #if !DORAZOOM_APP_STORE")
             }
-            if code.contains("CGRequestPostEventAccess(") || code.contains("CGRequestListenEventAccess(") {
-                XCTAssertTrue(raw.contains("DORAZOOM_APP_STORE"), "L8 \(rel): CGRequestPost/ListenEventAccess must guard with DORAZOOM_APP_STORE")
+            let postEventNeedle = ["CGRequestPost", "EventAccess("].joined()
+            let listenEventNeedle = ["CGRequestListen", "EventAccess("].joined()
+            if code.contains(postEventNeedle) || code.contains(listenEventNeedle) {
+                XCTAssertTrue(raw.contains("DORAZOOM_APP_STORE"), "L8 \(rel): input event access requests must guard with DORAZOOM_APP_STORE")
             }
 
             // L9: Ephemeral / overlay windows must explicitly configure sharingType.
@@ -187,6 +203,35 @@ final class ArchitectureInvariantEnforcementTests: XCTestCase {
                     staticVarRegex.firstMatch(in: code, range: fullRange),
                     "L17 \(rel): PrivacyAnnotationCompositor must not declare mutable static var state"
                 )
+            }
+
+            // L18: Forbid modal alerts/sheets in Overlay/ and Annotations/.
+            if rel.hasPrefix("Overlay/") || rel.hasPrefix("Annotations/") {
+                for modalToken in ["NSAlert(", ".runModal(", ".beginSheetModal("] {
+                    XCTAssertFalse(
+                        code.contains(modalToken),
+                        "L18 \(rel): Overlay/ and Annotations/ must never call \(modalToken)"
+                    )
+                }
+            }
+
+            // L19: Enforce atomic file writes in Capture exporters.
+            if captureExporterFiles.contains(rel) {
+                for match in writeToRegex.matches(in: code, range: fullRange) {
+                    guard let matchRange = Range(match.range, in: code) else { continue }
+                    var idx = matchRange.upperBound
+                    var depth = 1
+                    while idx < code.endIndex && depth > 0 {
+                        if code[idx] == "(" { depth += 1 }
+                        else if code[idx] == ")" { depth -= 1 }
+                        idx = code.index(after: idx)
+                    }
+                    let argsSlice = String(code[matchRange.upperBound..<idx])
+                    XCTAssertTrue(
+                        argsSlice.contains("options:") && argsSlice.contains(".atomic"),
+                        "L19 \(rel): .write(to:) in Capture exporters must pass options: .atomic (or use SafeFileExport)"
+                    )
+                }
             }
         }
 

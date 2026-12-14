@@ -3,8 +3,8 @@
 
 Replaces unstructured prose rules formerly scattered across ARCHITECTURE.md, PRD.md,
 GOAL.md, VALIDATION.md, ACCEPTANCE.md, REFACTOR_TECHNICAL_DESIGN.md, LOW_FRICTION_PLAN.md,
-and UX guard docs with 17 deterministic CI checks (including failure modes L16-L17
-distilled from the 3x3 blinded ablation transcripts).
+and UX guard docs with 20 deterministic CI checks (including failure modes L16-L17
+distilled from the 3x3 blinded ablation transcripts and L18-L20 modal/export/security guards).
 """
 
 from __future__ import annotations
@@ -108,6 +108,38 @@ def check_explicit_colorspace_on_create_cgimage(rel: str, code: str, errors: lis
             )
 
 
+def check_atomic_file_writes(rel: str, code: str, errors: list[str]) -> None:
+    """L19: Capture exporters must not call raw .write(to:) without atomic options."""
+    for match in re.finditer(r"\.write\s*\(\s*to\s*:", code):
+        pos = match.end()
+        depth = 1
+        end = pos
+        while end < len(code) and depth > 0:
+            ch = code[end]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            end += 1
+        call_args = code[pos : max(pos, end - 1)]
+        if not ("options:" in call_args and ".atomic" in call_args):
+            line_no = code[: match.start()].count("\n") + 1
+            errors.append(
+                f"L19 {rel}:{line_no}: .write(to:) in Capture exporters must pass options: .atomic (or use SafeFileExport)"
+            )
+
+
+def check_security_policy(errors: list[str]) -> None:
+    """L20: Root SECURITY.md must not contain stale Microsoft security boilerplate."""
+    sec_path = ROOT / "SECURITY.md"
+    if not sec_path.exists():
+        errors.append("L20 SECURITY.md: missing root SECURITY.md")
+        return
+    sec_text = sec_path.read_text(encoding="utf-8")
+    if "aka.ms/SECURITY.md" in sec_text or "Microsoft takes the security" in sec_text:
+        errors.append("L20 SECURITY.md: must not contain stale Microsoft security boilerplate")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -136,6 +168,15 @@ def main() -> int:
 
     # L15: Bundle & menu-bar accessory Info.plist invariants.
     check_plists(errors)
+
+    # L20: Root SECURITY.md must not contain stale Microsoft security boilerplate.
+    check_security_policy(errors)
+
+    capture_exporter_files = {
+        "Capture/SafeFileExport.swift",
+        "Capture/ImageExporter.swift",
+        "Capture/RecordingController.swift",
+    }
 
     overlay_window_tokens = (
         "OverlayWindow(",
@@ -215,6 +256,18 @@ def main() -> int:
                 f"L17 {rel}: PrivacyAnnotationCompositor must remain stateless (pass renderer/strategy via parameters, never static var)"
             )
 
+        # L18: Forbid modal alerts/sheets in Overlay/ and Annotations/.
+        if rel.startswith(("Overlay/", "Annotations/")):
+            for modal_tok in ("NSAlert(", ".runModal(", ".beginSheetModal("):
+                if modal_tok in code:
+                    errors.append(
+                        f"L18 {rel}: Overlay/ and Annotations/ must never call {modal_tok} (prefer non-blocking UI & single-step Undo)"
+                    )
+
+        # L19: Enforce atomic file writes in Capture exporters.
+        if rel in capture_exporter_files:
+            check_atomic_file_writes(rel, code, errors)
+
     snip_code = strip_comments((SOURCES / "Capture" / "SnipController.swift").read_text(encoding="utf-8"))
     if "self.sharingType = .none" not in snip_code:
         errors.append("L9 Capture/SnipController.swift: SnipWindow.init must enforce self.sharingType = .none")
@@ -224,7 +277,7 @@ def main() -> int:
             print(f"FAIL: {err}", file=sys.stderr)
         return 1
 
-    rule_count = 16 if args.skip_prose_ban else 17
+    rule_count = 19 if args.skip_prose_ban else 20
     print(f"Architecture invariant audit: {rule_count} rules verified across {len(swift_files)} Swift files (0 violations)")
     return 0
 
