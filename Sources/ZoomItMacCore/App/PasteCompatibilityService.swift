@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 
 struct KeyboardEventAccess: Equatable, Sendable {
@@ -144,7 +145,7 @@ final class SystemInputCompatibilityPermissionRequester: InputCompatibilityPermi
     func currentAccess() -> KeyboardEventAccess {
         KeyboardEventAccess(
             canListen: CGPreflightListenEventAccess(),
-            canPost: CGPreflightPostEventAccess()
+            canPost: AXIsProcessTrusted() || CGPreflightPostEventAccess()
         )
     }
 

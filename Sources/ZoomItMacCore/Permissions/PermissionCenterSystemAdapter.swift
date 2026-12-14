@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import AVFoundation
 import CoreGraphics
 
@@ -110,7 +111,13 @@ final class SystemPermissionCenterPlatformAccess: PermissionCenterPlatformAccess
 #if DORAZOOM_APP_STORE
         false
 #else
-        CGRequestPostEventAccess()
+        if AXIsProcessTrusted() || CGPreflightPostEventAccess() {
+            return true
+        }
+        // Use the documented constant key string directly to satisfy Swift 6 strict concurrency
+        // (Apple's C global `kAXTrustedCheckOptionPrompt` is imported as a non-isolated mutable var).
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        return AXIsProcessTrustedWithOptions(options)
 #endif
     }
     func requestInputListening() -> Bool {

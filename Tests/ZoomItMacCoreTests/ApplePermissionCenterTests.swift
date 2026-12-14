@@ -335,23 +335,64 @@ final class ApplePermissionCenterTests: XCTestCase {
         XCTAssertTrue(guide.isVisible)
     }
 
-    func testPermissionDragGuideProvidesDirectFileURLWithoutBundleCopy() {
+    func testPermissionDragGuideProvidesDirectNativeNSURLDraggingItemWithoutBundleCopy() {
         let appURL = URL(fileURLWithPath: "/Applications/DoraZoom.app")
-        let provider = PermissionDragGuidePanelController.makeFileURLDragProvider(for: appURL)
-        XCTAssertTrue(provider.hasItemConformingToTypeIdentifier("public.file-url"))
-        XCTAssertEqual(provider.registeredTypeIdentifiers, ["public.file-url"])
-
-        let exp = expectation(description: "file-url data loaded")
-        provider.loadDataRepresentation(forTypeIdentifier: "public.file-url") { data, error in
-            XCTAssertNil(error)
-            if let data, let decoded = URL(dataRepresentation: data, relativeTo: nil) {
-                XCTAssertEqual(decoded.path, "/Applications/DoraZoom.app")
-            } else {
-                XCTFail("Expected direct file URL payload")
-            }
-            exp.fulfill()
+        let item = PermissionDragGuidePanelController.makeNativeFileURLDraggingItem(
+            for: appURL,
+            frame: NSRect(x: 0, y: 0, width: 288, height: 46)
+        )
+        guard let draggedURL = item.item as? URL else {
+            XCTFail("Expected native NSURL pasteboard writer")
+            return
         }
-        wait(for: [exp], timeout: 2.0)
+        XCTAssertEqual(draggedURL.path, "/Applications/DoraZoom.app")
+
+        let pb = NSPasteboard.withUniqueName()
+        defer { pb.releaseGlobally() }
+        XCTAssertTrue(pb.writeObjects([draggedURL as NSURL]))
+        XCTAssertEqual(pb.string(forType: .fileURL), appURL.absoluteString)
+        let filenames = pb.propertyList(forType: NSPasteboard.PasteboardType("NSFilenamesPboardType")) as? [String]
+        XCTAssertEqual(filenames, ["/Applications/DoraZoom.app"])
+    }
+
+    func testPermissionDragGuideStaysVisibleDuringMacOSAuthSheetsAndDocksBesideSettings() {
+        XCTAssertTrue(PermissionDragGuidePanelController.shouldRemainVisible(
+            forActivatedBundleID: "com.apple.SecurityAgent",
+            ownBundleID: "com.duola.dorazoom"
+        ))
+        XCTAssertTrue(PermissionDragGuidePanelController.shouldRemainVisible(
+            forActivatedBundleID: "com.apple.LocalAuthenticationUIAgent",
+            ownBundleID: "com.duola.dorazoom"
+        ))
+        XCTAssertTrue(PermissionDragGuidePanelController.shouldRemainVisible(
+            forActivatedBundleID: "com.apple.systempreferences",
+            ownBundleID: "com.duola.dorazoom"
+        ))
+        XCTAssertFalse(PermissionDragGuidePanelController.shouldRemainVisible(
+            forActivatedBundleID: "com.apple.Safari",
+            ownBundleID: "com.duola.dorazoom"
+        ))
+
+        let visible = NSRect(x: 0, y: 0, width: 1728, height: 1080)
+        let panelSize = NSSize(width: 320, height: 150)
+
+        // Centered Settings window -> docks cleanly outside to the right (no occlusion)
+        let centeredSettings = NSRect(x: 300, y: 200, width: 720, height: 640)
+        let rightDocked = PermissionDragGuidePanelController.preferredDockedOrigin(
+            for: centeredSettings,
+            panelSize: panelSize,
+            within: visible
+        )
+        XCTAssertGreaterThanOrEqual(rightDocked.x, centeredSettings.maxX, "Should dock outside right edge when room exists")
+
+        // Right-aligned Settings window -> docks cleanly outside to the left
+        let rightEdgeSettings = NSRect(x: 980, y: 200, width: 720, height: 640)
+        let leftDocked = PermissionDragGuidePanelController.preferredDockedOrigin(
+            for: rightEdgeSettings,
+            panelSize: panelSize,
+            within: visible
+        )
+        XCTAssertLessThanOrEqual(leftDocked.x + panelSize.width, rightEdgeSettings.minX, "Should dock outside left edge when right edge is tight")
     }
 
     func testAppStorePermissionPlanOmitsInputCompatibilityRows() {

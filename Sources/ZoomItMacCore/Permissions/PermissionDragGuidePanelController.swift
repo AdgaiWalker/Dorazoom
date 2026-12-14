@@ -1,14 +1,26 @@
 import AppKit
 import CoreGraphics
 import SwiftUI
-import UniformTypeIdentifiers
 
-/// Compact, borderless floating card anchored over macOS System Settings'
+/// Compact, borderless floating card docked beside macOS System Settings'
 /// permission list for list-based privacy permissions (Screen Recording,
 /// Accessibility, Input Monitoring).
+///
+/// Uses a native AppKit `NSDraggingSource` backed directly by `NSURL` instead of
+/// SwiftUI's `.onDrag { NSItemProvider }`, which avoids SwiftUI staging 15 MB
+/// duplicate `.app` bundles into `~/Library/Caches/com.apple.SwiftUI.Drag-*`
+/// (which both polluted LaunchServices and broke System Settings drop acceptance).
 @MainActor
 final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
-    private static let systemSettingsBundleID = "com.apple.systempreferences"
+    private nonisolated static let systemSettingsBundleID = "com.apple.systempreferences"
+    private nonisolated static let systemAuthBundleIDs: Set<String> = [
+        "com.apple.SecurityAgent",
+        "com.apple.SecurityAgentHelper",
+        "com.apple.LocalAuthenticationUIAgent",
+        "com.apple.CoreServicesUIAgent",
+        "com.apple.AuthKitUI",
+        "com.apple.UserNotificationCenter"
+    ]
 
     private let planProvider: () -> PermissionCenterPlan
     private let onReopenSystemSettings: (PermissionCenterKind) -> Void
@@ -17,6 +29,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
     private let appBundleURLProvider: () -> URL
     private let duplicateBundlesProvider: () -> [URL]
     private let onRevealDuplicates: ([URL]) -> Void
+    private let onRevealAppInFinder: (URL) -> Void
 
     private(set) var panel: NSPanel?
     private(set) var activeKind: PermissionCenterKind?
@@ -40,6 +53,23 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    nonisolated static func shouldRemainVisible(forActivatedBundleID bundleID: String?, ownBundleID: String?) -> Bool {
+        guard let bundleID else { return false }
+        if bundleID == systemSettingsBundleID { return true }
+        if let ownBundleID, bundleID == ownBundleID { return true }
+        return systemAuthBundleIDs.contains(bundleID)
+    }
+
+    nonisolated static func makeNativeFileURLDraggingItem(
+        for appURL: URL,
+        frame: NSRect,
+        previewImage: NSImage? = nil
+    ) -> NSDraggingItem {
+        let item = NSDraggingItem(pasteboardWriter: appURL as NSURL)
+        item.setDraggingFrame(frame, contents: previewImage)
+        return item
+    }
+
     init(
         planProvider: @escaping () -> PermissionCenterPlan,
         onReopenSystemSettings: @escaping (PermissionCenterKind) -> Void,
@@ -47,7 +77,8 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         onPermissionResolved: @escaping () -> Void = {},
         appBundleURLProvider: @escaping () -> URL = { Bundle.main.bundleURL },
         duplicateBundlesProvider: @escaping () -> [URL] = { InstallLocationGuard.currentAssessment().duplicateBundleURLs },
-        onRevealDuplicates: @escaping ([URL]) -> Void = { InstallLocationGuard.revealDuplicateBundles($0) }
+        onRevealDuplicates: @escaping ([URL]) -> Void = { InstallLocationGuard.revealDuplicateBundles($0) },
+        onRevealAppInFinder: @escaping (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     ) {
         self.planProvider = planProvider
         self.onReopenSystemSettings = onReopenSystemSettings
@@ -56,6 +87,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         self.appBundleURLProvider = appBundleURLProvider
         self.duplicateBundlesProvider = duplicateBundlesProvider
         self.onRevealDuplicates = onRevealDuplicates
+        self.onRevealAppInFinder = onRevealAppInFinder
         super.init()
     }
 
@@ -132,15 +164,14 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         }
         guard let panel, activeKind != nil else { return }
         let ownBundleID = Bundle.main.bundleIdentifier
-        if bundleIdentifier == Self.systemSettingsBundleID {
+        if Self.shouldRemainVisible(forActivatedBundleID: bundleIdentifier, ownBundleID: ownBundleID) {
             isHiddenForUnrelatedApp = false
-            anchorPanelToSystemSettings(panel, force: false)
+            if bundleIdentifier == Self.systemSettingsBundleID {
+                anchorPanelToSystemSettings(panel, force: false)
+            }
             panel.orderFrontRegardless()
             if displayedState != .ready { startPolling() }
-        } else if ownBundleID != nil, bundleIdentifier == ownBundleID {
-            isHiddenForUnrelatedApp = false
-            panel.orderFrontRegardless()
-            if displayedState != .ready { startPolling() }
+            refreshIfVisible()
         } else {
             isHiddenForUnrelatedApp = true
             stopPolling()
@@ -187,7 +218,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
 
     private func startPolling() {
         stopPolling()
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.refreshIfVisible() }
         }
     }
@@ -195,7 +226,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
     private func stopPolling() { pollTimer?.invalidate(); pollTimer = nil }
 
     private func makePanel() -> NSPanel {
-        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 344, height: 130),
+        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 140),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.level = .floating; p.isFloatingPanel = true; p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false; p.isOpaque = false; p.backgroundColor = .clear
@@ -212,8 +243,14 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
                abs(prev.origin.x - settingsFrame.origin.x) < 1, abs(prev.origin.y - settingsFrame.origin.y) < 1,
                abs(prev.width - settingsFrame.width) < 1, abs(prev.height - settingsFrame.height) < 1 { return }
             lastAnchoredSettingsFrame = settingsFrame
-            let target = NSPoint(x: settingsFrame.maxX - panelSize.width - 28, y: settingsFrame.minY + 52)
-            setPanelOriginProgrammatically(panel, origin: Self.clampOrigin(target, size: panelSize, near: settingsFrame))
+            let screen = NSScreen.screens.first { $0.frame.intersects(settingsFrame) } ?? NSScreen.main ?? NSScreen.screens.first
+            let target: NSPoint
+            if let visible = screen?.visibleFrame {
+                target = Self.preferredDockedOrigin(for: settingsFrame, panelSize: panelSize, within: visible)
+            } else {
+                target = NSPoint(x: settingsFrame.maxX + 12, y: settingsFrame.maxY - panelSize.height - 96)
+            }
+            setPanelOriginProgrammatically(panel, origin: target)
             return
         }
         guard force, let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return }
@@ -222,6 +259,22 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
 
     private func setPanelOriginProgrammatically(_ panel: NSPanel, origin: NSPoint) {
         isProgrammaticallyPositioning = true; panel.setFrameOrigin(origin); isProgrammaticallyPositioning = false
+    }
+
+    nonisolated static func preferredDockedOrigin(for settingsFrame: NSRect, panelSize: NSSize, within visible: NSRect) -> NSPoint {
+        let gap: CGFloat = 12
+        let margin: CGFloat = 12
+        let preferredY = settingsFrame.maxY - panelSize.height - 96
+        let rightX = settingsFrame.maxX + gap
+        if rightX + panelSize.width <= visible.maxX - margin {
+            return clampOrigin(NSPoint(x: rightX, y: preferredY), size: panelSize, within: visible)
+        }
+        let leftX = settingsFrame.minX - panelSize.width - gap
+        if leftX >= visible.minX + margin {
+            return clampOrigin(NSPoint(x: leftX, y: preferredY), size: panelSize, within: visible)
+        }
+        let fallback = NSPoint(x: settingsFrame.maxX - panelSize.width - 20, y: settingsFrame.minY + 48)
+        return clampOrigin(fallback, size: panelSize, within: visible)
     }
 
     nonisolated static func selectPrimarySettingsWindow(from candidates: [CGRect], primaryDisplayHeight: CGFloat) -> NSRect? {
@@ -254,12 +307,6 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         return NSPoint(x: min(max(origin.x, minX), maxX), y: min(max(origin.y, minY), maxY))
     }
 
-    private static func clampOrigin(_ origin: NSPoint, size: NSSize, near referenceRect: NSRect) -> NSPoint {
-        let screen = NSScreen.screens.first { $0.frame.intersects(referenceRect) } ?? NSScreen.main ?? NSScreen.screens.first
-        guard let visible = screen?.visibleFrame else { return origin }
-        return clampOrigin(origin, size: size, within: visible)
-    }
-
     private func render(kind: PermissionCenterKind, state: PermissionCenterRowState, in panel: NSPanel) {
         displayedState = state
         let bundleURL = appBundleURLProvider()
@@ -277,17 +324,31 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
             prompt: Self.promptText(for: kind, state: state, appName: appName),
             staleToggleHint: Self.staleToggleHintText(for: state, appName: appName),
             duplicateWarning: duplicateWarning,
-            state: state, appURL: bundleURL, appName: appName, appIcon: iconImage,
+            state: state,
+            appURL: bundleURL,
+            appName: appName,
+            appIcon: iconImage,
+            onDragEnded: { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.refreshIfVisible()
+                    for delay in [0.4, 1.0, 2.0] {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                            self?.refreshIfVisible()
+                        }
+                    }
+                }
+            },
+            onRevealInFinder: { [weak self] in self?.onRevealAppInFinder(bundleURL) },
             onRestart: { [weak self] in self?.onRestartApp() },
             onRevealDuplicates: { [weak self] in self?.onRevealDuplicates(duplicates) },
             onClose: { [weak self] in self?.close() }
         )
         let host = NSHostingView(rootView: view)
-        host.frame = NSRect(x: 0, y: 0, width: 344, height: 180)
+        host.frame = NSRect(x: 0, y: 0, width: 320, height: 180)
         panel.contentView = host
         let fitting = host.fittingSize
         var frame = panel.frame
-        frame.size = NSSize(width: 344, height: max(116, fitting.height))
+        frame.size = NSSize(width: 320, height: max(116, fitting.height))
         isProgrammaticallyPositioning = true; panel.setFrame(frame, display: true); isProgrammaticallyPositioning = false
     }
 
@@ -321,14 +382,168 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
             return AppLocalization.format("permission_drag_guide.prompt.drag", defaultValue: "Turn on “%1$@” in “%2$@”, or drag the app below into the list", appName, sectionName)
         }
     }
-    nonisolated static func makeFileURLDragProvider(for appURL: URL) -> NSItemProvider {
-        let provider = NSItemProvider()
-        let fileURLData = appURL.dataRepresentation
-        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
-            completion(fileURLData, nil)
-            return nil
+}
+
+/// Native AppKit drag chip that writes `NSURL` directly to `NSPasteboard`
+/// (identical to dragging `/Applications/DoraZoom.app` from Finder) with zero
+/// bundle copying and zero conflict with the floating panel's window dragging.
+private struct NativeAppDragChipView: NSViewRepresentable {
+    let appURL: URL
+    let appName: String
+    let appIcon: NSImage
+    let onDragEnded: () -> Void
+
+    func makeNSView(context: Context) -> NativeAppDragSourceView {
+        let view = NativeAppDragSourceView(appURL: appURL, appName: appName, appIcon: appIcon, onDragEnded: onDragEnded)
+        return view
+    }
+
+    func updateNSView(_ nsView: NativeAppDragSourceView, context: Context) {
+        nsView.configure(appURL: appURL, appName: appName, appIcon: appIcon, onDragEnded: onDragEnded)
+    }
+}
+
+private final class NativeAppDragSourceView: NSView, NSDraggingSource {
+    private var appURL: URL
+    private var appName: String
+    private var appIcon: NSImage
+    private var onDragEnded: () -> Void
+    private var mouseDownLocation: NSPoint?
+    private var didStartDrag = false
+    private var didPushClosedHand = false
+    private var isHovered = false { didSet { needsDisplay = true } }
+    private var trackingArea: NSTrackingArea?
+
+    override var mouseDownCanMoveWindow: Bool { false }
+    override var isFlipped: Bool { true }
+
+    init(appURL: URL, appName: String, appIcon: NSImage, onDragEnded: @escaping () -> Void) {
+        self.appURL = appURL
+        self.appName = appName
+        self.appIcon = appIcon
+        self.onDragEnded = onDragEnded
+        super.init(frame: NSRect(x: 0, y: 0, width: 288, height: 46))
+        wantsLayer = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func configure(appURL: URL, appName: String, appIcon: NSImage, onDragEnded: @escaping () -> Void) {
+        self.appURL = appURL
+        self.appName = appName
+        self.appIcon = appIcon
+        self.onDragEnded = onDragEnded
+        needsDisplay = true
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .openHand)
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
+
+    override func mouseDown(with event: NSEvent) {
+        mouseDownLocation = convert(event.locationInWindow, from: nil)
+        didStartDrag = false
+        if !didPushClosedHand {
+            NSCursor.closedHand.push()
+            didPushClosedHand = true
         }
-        return provider
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        mouseDownLocation = nil
+        didStartDrag = false
+        if didPushClosedHand {
+            NSCursor.pop()
+            didPushClosedHand = false
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard !didStartDrag, let start = mouseDownLocation else { return }
+        let current = convert(event.locationInWindow, from: nil)
+        guard hypot(current.x - start.x, current.y - start.y) >= 3 else { return }
+        didStartDrag = true
+
+        let preview = renderSnapshotImage()
+        let draggingItem = PermissionDragGuidePanelController.makeNativeFileURLDraggingItem(
+            for: appURL,
+            frame: bounds,
+            previewImage: preview
+        )
+        let session = beginDraggingSession(with: [draggingItem], event: event, source: self)
+        session.animatesToStartingPositionsOnCancelOrFail = true
+    }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        context == .outsideApplication ? [.copy, .link, .generic] : [.copy]
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        mouseDownLocation = nil
+        didStartDrag = false
+        if didPushClosedHand {
+            NSCursor.pop()
+            didPushClosedHand = false
+        }
+        onDragEnded()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let rect = bounds.insetBy(dx: 0.5, dy: 0.5)
+        let path = NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10)
+        let fillAlpha: CGFloat = isHovered ? 0.10 : 0.06
+        NSColor.labelColor.withAlphaComponent(fillAlpha).setFill()
+        path.fill()
+
+        let strokeColor = isHovered ? NSColor.controlAccentColor.withAlphaComponent(0.65) : NSColor.separatorColor.withAlphaComponent(0.55)
+        strokeColor.setStroke()
+        path.lineWidth = isHovered ? 1.25 : 0.75
+        path.stroke()
+
+        let iconRect = NSRect(x: 12, y: (bounds.height - 26) / 2, width: 26, height: 26)
+        appIcon.draw(in: iconRect)
+
+        let titleAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 14, weight: .medium),
+            .foregroundColor: NSColor.labelColor
+        ]
+        let title = NSString(string: appName)
+        let titleSize = title.size(withAttributes: titleAttrs)
+        title.draw(
+            in: NSRect(x: 46, y: (bounds.height - titleSize.height) / 2, width: bounds.width - 84, height: titleSize.height),
+            withAttributes: titleAttrs
+        )
+
+        if let grip = NSImage(systemSymbolName: "line.3.horizontal", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 12, weight: .semibold).applying(.init(paletteColors: [.tertiaryLabelColor]))) {
+            let gripSize = grip.size
+            let gripRect = NSRect(x: bounds.width - gripSize.width - 14, y: (bounds.height - gripSize.height) / 2, width: gripSize.width, height: gripSize.height)
+            grip.draw(in: gripRect)
+        }
+    }
+
+    private func renderSnapshotImage() -> NSImage {
+        let size = bounds.size
+        return NSImage(size: size, flipped: true) { [weak self] rect in
+            self?.draw(rect)
+            return true
+        }
     }
 }
 
@@ -340,6 +555,8 @@ private struct PermissionDragGuideCardView: View {
     let appURL: URL
     let appName: String
     let appIcon: NSImage
+    let onDragEnded: () -> Void
+    let onRevealInFinder: () -> Void
     let onRestart: () -> Void
     let onRevealDuplicates: () -> Void
     let onClose: () -> Void
@@ -348,19 +565,19 @@ private struct PermissionDragGuideCardView: View {
         switch state {
         case .ready: ("checkmark.circle.fill", .green)
         case .restartRequired: ("arrow.clockwise.circle.fill", .blue)
-        case .notRequested, .optionalNotRequested, .needsSettings: ("arrow.up", .blue)
+        case .notRequested, .optionalNotRequested, .needsSettings: ("hand.draw.fill", .blue)
         }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
                 Image(systemName: iconSpec.name)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(iconSpec.color)
                     .frame(width: 20, height: 20)
                 Text(prompt)
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: onClose) {
@@ -377,21 +594,35 @@ private struct PermissionDragGuideCardView: View {
                 Button(AppLocalization.string("permission_center.action.restart_app", defaultValue: "Restart DoraZoom"), action: onRestart)
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
-            } else {
-                HStack(spacing: 10) {
-                    Image(nsImage: appIcon).resizable().frame(width: 24, height: 24)
-                    Text(appName).font(.system(size: 14.5)).lineLimit(1)
-                    Spacer()
+            } else if state != .ready {
+                NativeAppDragChipView(
+                    appURL: appURL,
+                    appName: appName,
+                    appIcon: appIcon,
+                    onDragEnded: onDragEnded
+                )
+                .frame(height: 46)
+
+                HStack(spacing: 8) {
+                    Button(
+                        AppLocalization.string("recording.editor.action.reveal_in_finder", defaultValue: "Show in Finder"),
+                        action: onRevealInFinder
+                    )
+                    .controlSize(.small)
+
+                    if state == .needsSettings {
+                        Button(
+                            AppLocalization.string("permission_center.action.restart_app", defaultValue: "Restart DoraZoom"),
+                            action: onRestart
+                        )
+                        .controlSize(.small)
+                    }
+                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .frame(height: 44)
-                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 0.5))
-                .onDrag { PermissionDragGuidePanelController.makeFileURLDragProvider(for: appURL) }
 
                 if let staleToggleHint {
                     Text(staleToggleHint)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -399,7 +630,7 @@ private struct PermissionDragGuideCardView: View {
                 if let duplicateWarning {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(duplicateWarning)
-                            .font(.system(size: 11.5, weight: .medium))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)
                         Button(
@@ -409,16 +640,11 @@ private struct PermissionDragGuideCardView: View {
                         .controlSize(.small)
                     }
                 }
-
-                if state == .needsSettings {
-                    Button(AppLocalization.string("permission_center.action.restart_app", defaultValue: "Restart DoraZoom"), action: onRestart)
-                        .controlSize(.small)
-                }
             }
         }
-        .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 14))
-        .frame(width: 344)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(nsColor: .separatorColor).opacity(0.55), lineWidth: 0.5))
+        .padding(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 12))
+        .frame(width: 320)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(nsColor: .separatorColor).opacity(0.55), lineWidth: 0.5))
     }
 }

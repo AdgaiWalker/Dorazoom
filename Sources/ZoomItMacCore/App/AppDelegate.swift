@@ -155,7 +155,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onMenuNeedsUpdate: { [weak self] in self?.rebuildStatusMenu() }
         )
-        pasteCoordinator.onInputPostingPermissionNeeded = { [weak controller] in controller?.checkPermissions() }
+        // Do not interrupt screenshots with the Permissions window for the optional ⌃V -> ⌘V helper;
+        // native ⌘V already works and users can opt in from Settings -> Permissions anytime.
         appController = controller
 
         DistributedNotificationCenter.default().addObserver(
