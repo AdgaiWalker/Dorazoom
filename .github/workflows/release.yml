@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build (e.g. v1.1.0)'
+        description: 'Release tag to build (e.g. v1.0.1)'
         required: true
         type: string
 
@@ -28,22 +28,27 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Resolve release tag & version
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         shell: zsh {0}
         run: |
           set -euo pipefail
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            TAG="${{ inputs.tag }}"
+            TAG="$INPUT_TAG"
           else
             TAG="${GITHUB_REF_NAME}"
           fi
           VERSION="${TAG#v}"
           if [[ ! "$VERSION" =~ '^[0-9]+\.[0-9]+(\.[0-9]+)?$' ]]; then
-            echo "error: tag '$TAG' must start with v followed by dotted numeric version (e.g. v1.1.0)" >&2
+            echo "error: tag '$TAG' must start with v followed by dotted numeric version (e.g. v1.0.1)" >&2
             exit 2
           fi
+          [[ "$(git rev-parse HEAD)" == "$(git rev-parse "refs/tags/$TAG^{commit}")" ]]
+          python3 Scripts/verify-release-metadata.py --tag "$TAG" --notes "$RUNNER_TEMP/release-notes.md"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Resolved tag=$TAG version=$VERSION"
@@ -52,10 +57,12 @@ jobs:
         shell: zsh {0}
         run: |
           set -euo pipefail
+          Scripts/verify-test-boundary.sh
           python3 Scripts/audit-architecture-invariants.py
           python3 Scripts/audit-localization-catalog.py
           python3 Scripts/audit-appkit-localization.py Sources/ZoomItMacCore
           swift test
+          swift run ZoomItMacSelfTest
 
       - name: Import Developer ID certificate (optional)
         id: signing
@@ -113,7 +120,8 @@ jobs:
           APP=".build/DoraZoom.app"
           [[ -d "$APP" ]]
           codesign --verify --deep --strict --verbose=2 "$APP"
-          lipo -info "$APP/Contents/MacOS/DoraZoom"
+          lipo "$APP/Contents/MacOS/DoraZoom" -verify_arch arm64 x86_64
+          [[ "$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")" == "$VERSION" ]]
 
       - name: Package DMG, ZIP & SHA-256 checksums
         shell: zsh {0}
@@ -169,40 +177,29 @@ jobs:
           (cd "$DIST" && shasum -a 256 "$DMG_NAME" "$ZIP_NAME" > SHA256SUMS.txt)
           cat "$DIST/SHA256SUMS.txt"
 
-      - name: Generate Release Notes
+      - name: Append download information to release notes
         shell: zsh {0}
         env:
-          TAG: ${{ steps.meta.outputs.tag }}
           VERSION: ${{ steps.meta.outputs.version }}
           SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
           set -euo pipefail
           NOTES="$RUNNER_TEMP/release-notes.md"
-          cat > "$NOTES" <<EOF
-          ## DoraZoom ${VERSION} — Free First Release (macOS Universal: Apple Silicon & Intel)
+          cat >> "$NOTES" <<EOF
+          ### Download for macOS 14+
 
-          Pre-compiled macOS 14+ Universal application bundle — **free to download and use, no compilation required**.
+          Free Universal build for Apple silicon and Intel Macs. Open the DMG or unzip the ZIP, then drag **DoraZoom.app** into **Applications**.
 
-          ### Downloads (Pre-compiled Packages)
-          - **\`DoraZoom-${VERSION}-macOS.dmg\`** — Recommended macOS installer (open and drag **DoraZoom.app** into **Applications**)
-          - **\`DoraZoom-${VERSION}-macOS.zip\`** — Pre-compiled portable **DoraZoom.app** archive
-          - **\`SHA256SUMS.txt\`** — SHA-256 verification checksums
-
-          ### Highlights
-          - **Minimal 4-Card Quick Panel**: Focused entry for Zoom (\`⌃1\`), Draw (\`⌃2\`), Record (\`⌃5\`), and Screenshot (\`⌃6\`) with inline recording controls and consolidated Settings → Permissions.
-          - **Fail-Closed Privacy Blur & Undo Safety**: Multi-tier privacy blur fallback (GPU → software CI → CPU 3-pass box blur → Display P3 luminance-adaptive mask) with full Display P3 preservation and recoverable Clear-All (\`⌘Z\`).
-          - **3-Layer Zero-Copy Canvas**: Hardware-composited backdrop (\`IOSurface\` / \`contentsRect\`), vector annotation layer, and O(1) cursor indicator with pixel-aligned coordinates.
-          - **Performance & Reliability**: Up to 195x faster panorama stitching, coalesced display capture cache, atomic safe file export, 313 automated unit/property/invariant tests, and 17 executable architecture checks.
+          - DoraZoom-${VERSION}-macOS.dmg
+          - DoraZoom-${VERSION}-macOS.zip
+          - SHA256SUMS.txt
           EOF
-
           if [[ "$SIGNED" != "true" ]]; then
             cat >> "$NOTES" <<'EOF'
 
-          ### First Launch (Ad-hoc Signed Build)
-          If macOS Gatekeeper warns that the developer cannot be verified, run once after dragging to `/Applications`:
-          ```zsh
-          xattr -dr com.apple.quarantine /Applications/DoraZoom.app
-          ```
+          这个安装包采用临时签名，未经过 Apple 公证。首次打开前请核对下载来源和 SHA-256 校验值，参阅 [Apple 的安全提示说明](https://support.apple.com/zh-cn/102445)。
+
+          This build is ad hoc signed and has not been notarized by Apple. Check the download source and SHA-256 checksum. See [Apple’s guide to opening apps safely](https://support.apple.com/102445).
           EOF
           fi
 
@@ -214,7 +211,8 @@ jobs:
           draft: false
           make_latest: true
           body_path: ${{ runner.temp }}/release-notes.md
-          generate_release_notes: true
+          generate_release_notes: false
+          fail_on_unmatched_files: true
           files: |
             ${{ runner.temp }}/dist/DoraZoom-${{ steps.meta.outputs.version }}-macOS.dmg
             ${{ runner.temp }}/dist/DoraZoom-${{ steps.meta.outputs.version }}-macOS.zip

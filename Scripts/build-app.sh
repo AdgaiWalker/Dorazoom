@@ -6,12 +6,12 @@ CONFIGURATION="${1:-debug}"
 ICON_SOURCE="$ROOT_DIR/Sources/ZoomItMacCore/Resources/DoraZoomColorIcon.png"
 ENTITLEMENTS="${ZOOMIT_ENTITLEMENTS:-$ROOT_DIR/Scripts/ZoomIt.entitlements}"
 
-# Local builds default to 1.0 when ZOOMIT_VERSION is absent. An explicitly
+# Local builds default to 1.0.1 when ZOOMIT_VERSION is absent. An explicitly
 # empty value still fails, which prevents a queued official build from silently
 # using the development default. Restrict the value to dotted numeric
 # components so it is valid for both macOS bundle version keys and cannot
 # inject content into the generated plist.
-VERSION="${ZOOMIT_VERSION-1.0}"
+VERSION="${ZOOMIT_VERSION-1.0.1}"
 VERSION_PATTERN='^[0-9]+\.[0-9]+(\.[0-9]+)?$'
 if [[ ! "$VERSION" =~ $VERSION_PATTERN ]]; then
     echo "error: ZOOMIT_VERSION must be a dotted numeric version such as 1.0 or 1.0.0 (got '$VERSION')." >&2

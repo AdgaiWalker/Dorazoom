@@ -32,6 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           Scripts/verify-test-boundary.sh
+          python3 Scripts/verify-release-metadata.py
           python3 Scripts/audit-architecture-invariants.py
           Scripts/phase7-preflight.sh --self-test
           Scripts/audit-install-surface.sh --self-test

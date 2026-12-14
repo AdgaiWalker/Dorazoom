@@ -14,7 +14,10 @@
 :root{--support:#626975;--support-on-dark:#b8bdc8;--muted:var(--support)}
 .hero-description,.hero-note,.release-note,.eyebrow,.demo-intro,.demo-intro>span:last-child,.demo-caption,.demo-caption>span:last-child,.canvas-title,.canvas-instruction,.canvas-footer,.canvas-footer button,.prompt-pane label,.prompt-pane>p:not(.demo-disclaimer),.demo-disclaimer,.attachment-empty,.window-chrome,.live-label,.section-heading>p,.scene-copy>p,.scene-copy ul,.step p,.faq details p,.scene-tab:not(.active),.media-caption,.capabilities,.capabilities>div,.footer{color:var(--support)}
 .release-note{font-size:14px;line-height:1.8;margin:9px auto 0;max-width:520px;text-wrap:pretty}
-.release-note a{display:inline-block;text-decoration:underline;text-underline-offset:4px;margin-left:8px}
+.release-note a,.release-links a,.faq details a{text-decoration:underline;text-underline-offset:4px}
+.release-note a{display:inline-block;color:var(--ink);font-weight:600}
+.release-links a{display:inline-block;padding:5px 7px}
+.release-links a:hover{color:white}
 .example-note,.canvas-view-note{font-size:13px;line-height:1.7;color:var(--support);margin:0 0 12px}
 .canvas-view-note{font-size:12px}
 .drawing-pane{container-type:inline-size;container-name:drawing}

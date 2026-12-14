@@ -158,14 +158,6 @@
   function saveBlob(blob) {
     const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = t('DoraZoom-我的标注.png'); document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
-const saveSiteButton = $('#save-site');
-if (saveSiteButton) saveSiteButton.addEventListener('click', () => {
-    const file = new Blob(['[InternetShortcut]\r\nURL=https://dorazoom.iwalk.pro/\r\n'], { type: 'application/internet-shortcut' });
-    const url = URL.createObjectURL(file), link = document.createElement('a');
-    link.href = url; link.download = t('DoraZoom-官网.url'); document.body.append(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    toast(t('官网快捷方式已保存，打开它即可查看下载状态。'));
-});
   $('#generate').addEventListener('click', async () => { try { await makeExport(); toast(t('标注截图已生成，可以复制或保存了。')); } catch (error) { toast(error.message); } });
   $('#save-image').addEventListener('click', async () => { try { saveBlob(await makeExport()); toast(t('已开始保存标注图片。')); } catch (error) { toast(error.message); } });
   $('#copy-image').addEventListener('click', async () => {
@@ -200,7 +192,7 @@ if (saveSiteButton) saveSiteButton.addEventListener('click', () => {
   const scenes = {
     ai: { tag: 'VIBE CODING', title: t('你的想法，<br>不必翻译成长提示词。'), description: t('圈出想修改的组件，标好方向，截下画面。把「改这里」连同上下文，一起粘贴给 AI。'), points: [t('圈出具体元素，减少位置描述'), t('截图到剪贴板，接上现有工作流'), t('由你使用的 AI 工具完成后续修改')], image: 'assets/ai-result.png', alt: t('圈选按钮、粘贴到 AI 对话并展示页面结果的示意画面'), caption: t('圈出意图 → 截图传达 → AI 接着完成'), start: 12.5 },
     teach: { tag: 'PRESENT & EXPLAIN', title: t('你讲到哪里，<br>目光就跟到哪里。'), description: t('放大关键一步，圈出需要注意的细节。面对文档、公式和复杂界面，让大家始终看见同一个重点。'), points: [t('静态与实时缩放，聚焦细节'), t('圈画、高亮、文字，一起讲清楚'), t('白板与黑板，随时展开思路')], image: 'assets/teach.png', alt: t('放大数学推导步骤，并用红笔圈出重点的教学示意画面'), caption: t('放大细节 → 圈出重点 → 同步理解'), start: 2.5 },
-    record: { tag: 'RECORD & SHARE', title: t('你不在场，<br>讲解也能继续。'), description: t('把操作过程和屏幕圈画一起录下来。发出一段有重点的演示，让反馈、交接和说明都更直观。'), points: [t('全屏、区域或窗口录制'), t('把圈画保留在讲解视频中'), t('录制后预览、裁剪与导出')], image: 'assets/record.png', alt: t('包含红色圈画标注的录制视频播放器示意画面'), caption: t('开始录制 → 边操作边标注 → 分享讲解'), start: 22.5 }
+    record: { tag: 'RECORD & SHARE', title: t('你不在场，<br>讲解也能继续。'), description: t('把操作过程和屏幕圈画一起录下来。发出一段有重点的演示，让反馈、交接和说明都更直观。'), points: [t('全屏、区域或窗口录制'), t('全屏和区域录制可保留圈画'), t('录制后预览、裁剪与导出')], image: 'assets/record.png', alt: t('包含红色圈画标注的录制视频播放器示意画面'), caption: t('开始录制 → 边操作边标注 → 分享讲解'), start: 22.5 }
   };
   let currentScene = 'ai';
   function setScene(key) {
