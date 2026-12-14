@@ -35,6 +35,20 @@ for name in ("README.md", "website/dist/index.html", "website/dist/support/index
     if versions != {version}:
         raise SystemExit(f"{name}: displayed versions {versions} differ from {version}")
 
+cask_path = root / "Casks/dorazoom.rb"
+if not cask_path.exists():
+    raise SystemExit("Missing Casks/dorazoom.rb")
+cask_text = cask_path.read_text(encoding="utf-8")
+cask_ver_match = re.search(r'^\s*version\s+"(\d+\.\d+\.\d+)"', cask_text, flags=re.M)
+if not cask_ver_match or cask_ver_match.group(1) != version:
+    found = cask_ver_match.group(1) if cask_ver_match else None
+    raise SystemExit(f"Casks/dorazoom.rb: version {found!r} differs from {version!r}")
+expected_cask_url = f"{base}/download/v#{{version}}/DoraZoom-#{{version}}-macOS.dmg"
+if f'url "{expected_cask_url}"' not in cask_text:
+    raise SystemExit(f"Casks/dorazoom.rb: must reference official DMG URL {expected_cask_url}")
+if not re.search(r'^\s*sha256\s+"[0-9a-f]{64}"', cask_text, flags=re.M):
+    raise SystemExit("Casks/dorazoom.rb: missing valid 64-char hex sha256")
+
 if args.notes:
     args.notes.write_text(f"## DoraZoom {version}\n\n{notes}\n\n", encoding="utf-8")
-print(f"PASS: {tag} changelog, README and website downloads agree")
+print(f"PASS: {tag} changelog, README, Cask and website downloads agree")

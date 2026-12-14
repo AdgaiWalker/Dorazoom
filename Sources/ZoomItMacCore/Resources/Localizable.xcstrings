@@ -3251,6 +3251,136 @@
         }
       }
     },
+    "feedback.completed.secrets_redacted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redacted %lld secrets · ⌘Z to undo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已自动涂黑 %lld 处敏感信息 · ⌘Z 撤销"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已自動塗黑 %lld 處敏感資訊 · ⌘Z 復原"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "機密情報を%lld件墨消ししました · ⌘Z で元に戻す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "민감한 정보 %lld건을 가렸습니다 · ⌘Z로 실행 취소"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sensible Stellen geschwärzt · ⌘Z zum Widerrufen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld éléments sensibles masqués · ⌘Z pour annuler"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld datos sensibles ocultados · ⌘Z para deshacer"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld datos sensibles ocultados · ⌘Z para deshacer"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dados sensíveis ocultados · ⌘Z para desfazer"
+          }
+        }
+      }
+    },
+    "feedback.completed.secrets_redacted.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redacted %lld secret · ⌘Z to undo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已自动涂黑 %lld 处敏感信息 · ⌘Z 撤销"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已自動塗黑 %lld 處敏感資訊 · ⌘Z 復原"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "機密情報を%lld件墨消ししました · ⌘Z で元に戻す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "민감한 정보 %lld건을 가렸습니다 · ⌘Z로 실행 취소"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sensible Stelle geschwärzt · ⌘Z zum Widerrufen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld élément sensible masqué · ⌘Z pour annuler"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dato sensible ocultado · ⌘Z para deshacer"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dato sensible ocultado · ⌘Z para deshacer"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dado sensível ocultado · ⌘Z para desfazer"
+          }
+        }
+      }
+    },
     "feedback.mode.break_timer": {
       "extractionState": "manual",
       "localizations": {
@@ -4222,6 +4352,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@%2$@ · %3$@ · %4$lld pt · Esc para sair"
+          }
+        }
+      }
+    },
+    "feedback.warning.no_secrets_found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sensitive text detected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未检测到敏感文本"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未偵測到敏感文字"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "機密テキストは検出されませんでした"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "감지된 민감한 텍스트가 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein sensibler Text erkannt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun texte sensible détecté"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se detectó texto sensible"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se detectó texto sensible"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum texto sensível detectado"
           }
         }
       }

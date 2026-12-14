@@ -140,6 +140,10 @@ final class OverlayWindowController {
         canvasView?.captureRecordingImage(sourceRect: sourceRect)
     }
 
+    func captureImageForSecretScan() -> (image: CGImage, viewportSize: CGSize, mapViewRectToContent: (CGRect) -> CGRect)? {
+        canvasView?.captureImageForSecretScan()
+    }
+
     func requestRedraw() {
         canvasView?.needsDisplay = true
     }

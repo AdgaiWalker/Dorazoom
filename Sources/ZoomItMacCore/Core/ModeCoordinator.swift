@@ -52,6 +52,7 @@ final class ModeCoordinator {
     private var modeBeforeTyping: AppMode = .staticZoom
     private var isActivatingOverlay = false
     private var isExiting = false
+    private var isAutoRedacting = false
     private var isSnipping = false
     private var isRecordingActive = false
     private var isRecordingPaused = false
@@ -136,6 +137,7 @@ final class ModeCoordinator {
         case .adjustZoomFromScroll(let dy, let precise): adjustZoomFromScroll(scrollingDeltaY: dy, isPrecise: precise)
         case .undo: annotationController.undo(); overlayController.requestRedraw()
         case .clear: annotationController.clear(); overlayController.requestRedraw()
+        case .autoRedactSecrets: performAutoRedactSecrets()
         case .setTool(let tool):
             annotationController.currentTool = tool
             if tool == .redact { annotationController.currentStyle.color = .black; annotationController.currentStyle.alpha = 1 }
@@ -172,6 +174,28 @@ final class ModeCoordinator {
     private func presentToolFeedback(tool: AnnotationTool) {
         feedbackAdapter.present(.toolChanged(tool: tool, color: annotationController.currentStyle.color,
                                              width: annotationController.currentStyle.rootWidth, canvas: annotationController.canvasBackground))
+    }
+
+    private func performAutoRedactSecrets() {
+        guard mode == .staticZoom || mode == .drawOnly || mode == .liveZoom, !isExiting, !isAutoRedacting else { return }
+        guard let scanTarget = overlayController.captureImageForSecretScan() else { return }
+        isAutoRedacting = true
+        Task { @MainActor [weak self] in
+            defer { self?.isAutoRedacting = false }
+            let viewRects = await SecretRedactionScanner.scanImage(scanTarget.image, contentSize: scanTarget.viewportSize)
+            guard let self, self.mode != .idle, !self.isExiting else { return }
+            let contentRects = viewRects.map(scanTarget.mapViewRectToContent)
+            let applied = self.annotationController.applyBatchRedactions(contentRects, tool: .redact)
+            if applied > 0 {
+                self.overlayController.requestRedraw()
+                self.feedbackAdapter.present(.completed(.secretsRedacted(count: applied)))
+            } else {
+                self.feedbackAdapter.present(.warning(AppLocalization.string(
+                    "feedback.warning.no_secrets_found",
+                    defaultValue: "No sensitive text detected"
+                )))
+            }
+        }
     }
 
     private func activateOverlay(target: AppMode) {

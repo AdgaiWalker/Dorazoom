@@ -27,6 +27,8 @@ enum DrawingShortcutCommandPolicy {
             return .undo
         case .clear:
             return .clear
+        case .autoRedactSecrets:
+            return .autoRedactSecrets
         }
     }
 }
@@ -53,6 +55,7 @@ enum DrawingAction: Equatable, Sendable {
     case decreasePenWidth
     case undo
     case clear
+    case autoRedactSecrets
 }
 
 struct DrawingShortcutPolicy: Equatable, Sendable {
@@ -86,7 +89,8 @@ struct DrawingShortcutPolicy: Equatable, Sendable {
         DrawingShortcut(key: "]"): .increasePenWidth,
         DrawingShortcut(key: "z", modifiers: [.command]): .undo,
         DrawingShortcut(key: "z", modifiers: [.control]): .undo,
-        DrawingShortcut(key: "e"): .clear
+        DrawingShortcut(key: "e"): .clear,
+        DrawingShortcut(key: "d"): .autoRedactSecrets
     ])
 
     func action(for shortcut: DrawingShortcut) -> DrawingAction? {

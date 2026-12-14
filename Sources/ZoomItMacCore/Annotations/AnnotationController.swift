@@ -5,6 +5,7 @@ final class AnnotationController {
     private struct ClearedCanvasSnapshot {
         let annotations: [Annotation]
         let nextCalloutNumber: Int
+        let undoGroupSizes: [Int]
     }
 
     var currentTool: AnnotationTool = .pen
@@ -17,6 +18,7 @@ final class AnnotationController {
     var typingFontName = ""
 
     private var annotations: [Annotation] = [] { didSet { cachedRenderPlan = nil } }
+    private var undoGroupSizes: [Int] = []
     private var inProgress: Annotation? { didSet { cachedRenderPlan = nil } }
     private var textAnnotationIndex: Int? { didSet { cachedRenderPlan = nil } }
     private var clearedSnapshot: ClearedCanvasSnapshot?
@@ -42,7 +44,7 @@ final class AnnotationController {
     }
 
     func reset() {
-        annotations.removeAll(); inProgress = nil; textAnnotationIndex = nil; clearedSnapshot = nil
+        annotations.removeAll(); undoGroupSizes.removeAll(); inProgress = nil; textAnnotationIndex = nil; clearedSnapshot = nil
         insertionPoint = CGPoint(x: 120, y: 120); currentTool = .pen; currentStyle = .default
         canvasBackground = .transparent; typingFontSize = Self.defaultFontSize
         typingRightAligned = false; isTypingDraftPresentedByNativeEditor = false; nextCalloutNumber = 1
@@ -103,7 +105,34 @@ final class AnnotationController {
             ann.calloutNumber = num; nextCalloutNumber = max(nextCalloutNumber, num + 1)
         }
         clearedSnapshot = nil
-        annotations.append(ann); inProgress = nil
+        annotations.append(ann); undoGroupSizes.append(1); inProgress = nil
+    }
+
+    @discardableResult
+    func applyBatchRedactions(_ rects: [CGRect], tool: AnnotationTool = .redact) -> Int {
+        let validRects = rects.map(\.standardized).filter { rect in
+            rect.minX.isFinite && rect.minY.isFinite && rect.width.isFinite && rect.height.isFinite
+                && rect.width > 0 && rect.height > 0
+        }
+        guard !validRects.isEmpty else { return 0 }
+
+        let style = AnnotationStyle(
+            color: tool == .redact ? .black : currentStyle.color,
+            rootWidth: currentStyle.rootWidth,
+            alpha: 1
+        )
+        let batch = validRects.map { rect in
+            Annotation(
+                tool: tool,
+                points: [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY)],
+                style: style
+            )
+        }
+        clearedSnapshot = nil
+        textAnnotationIndex = nil
+        annotations.append(contentsOf: batch)
+        undoGroupSizes.append(batch.count)
+        return batch.count
     }
 
     func undo() {
@@ -111,6 +140,7 @@ final class AnnotationController {
         if annotations.isEmpty, let snapshot = clearedSnapshot {
             clearedSnapshot = nil
             annotations = snapshot.annotations
+            undoGroupSizes = snapshot.undoGroupSizes
             let restoredMax = annotations.compactMap(\.calloutNumber).max() ?? 0
             let restoredNext = max(snapshot.nextCalloutNumber, restoredMax + 1)
             if var active = inProgress, active.tool == .numberedCallout {
@@ -125,7 +155,10 @@ final class AnnotationController {
             return
         }
         clearedSnapshot = nil
-        _ = annotations.popLast()
+        let removeCount = min(max(1, undoGroupSizes.popLast() ?? 1), annotations.count)
+        if removeCount > 0 {
+            annotations.removeLast(removeCount)
+        }
         nextCalloutNumber = max(annotations.compactMap(\.calloutNumber).max() ?? 0, inProgress?.calloutNumber ?? 0) + 1
     }
 
@@ -134,22 +167,32 @@ final class AnnotationController {
             let maxExisting = annotations.compactMap(\.calloutNumber).max() ?? 0
             clearedSnapshot = ClearedCanvasSnapshot(
                 annotations: annotations,
-                nextCalloutNumber: max(nextCalloutNumber, maxExisting + 1)
+                nextCalloutNumber: max(nextCalloutNumber, maxExisting + 1),
+                undoGroupSizes: undoGroupSizes
             )
         }
-        annotations.removeAll(); inProgress = nil; textAnnotationIndex = nil; nextCalloutNumber = 1
+        annotations.removeAll(); undoGroupSizes.removeAll(); inProgress = nil; textAnnotationIndex = nil; nextCalloutNumber = 1
     }
 
     func replaceTypingText(_ text: String) {
         if let i = textAnnotationIndex, annotations.indices.contains(i), annotations[i].tool == .text {
             clearedSnapshot = nil
-            if text.isEmpty { annotations.remove(at: i); textAnnotationIndex = nil } else { annotations[i].text = text }
+            if text.isEmpty {
+                annotations.remove(at: i)
+                if let lastGroup = undoGroupSizes.popLast(), lastGroup > 1 {
+                    undoGroupSizes.append(lastGroup - 1)
+                }
+                textAnnotationIndex = nil
+            } else {
+                annotations[i].text = text
+            }
             return
         }
         guard !text.isEmpty else { return }
         clearedSnapshot = nil
         annotations.append(Annotation(tool: .text, points: [insertionPoint], style: currentStyle, text: text,
                                       fontSize: typingFontSize, fontName: typingFontName, rightAligned: typingRightAligned))
+        undoGroupSizes.append(1)
         textAnnotationIndex = annotations.indices.last
     }
 

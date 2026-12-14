@@ -479,8 +479,14 @@ final class ZoomCanvasView: NSView {
             let up = event.keyCode == 126
             commandSink(event.modifierFlags.contains(.shift) ? (up ? .increasePenWidth : .decreasePenWidth) : (up ? .zoomIn : .zoomOut))
             syncAllLayers(annotationsDirty: false)
+        case 36 where !annotationController.annotationSnapshot.isEmpty,
+             76 where !annotationController.annotationSnapshot.isEmpty:
+            copySmartCroppedContextToPasteboard()
+            commandSink(.exit)
         case 6 where event.modifierFlags.contains(.command) || event.modifierFlags.contains(.control): commandSink(.undo)
         case 1 where event.modifierFlags.contains(.command): if let img = captureViewportImage() { presentSavePanelOverOverlay(img, respectPrefs: true) }
+        case 8 where event.modifierFlags.contains(.command) && event.modifierFlags.contains(.shift):
+            copySmartCroppedContextToPasteboard()
         case 8 where event.modifierFlags.contains(.command):
             if let img = captureViewportImage() { onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img))) }
         default:
@@ -764,6 +770,49 @@ final class ZoomCanvasView: NSView {
         guard let r = sourceRect else { return img }
         let s = window?.backingScaleFactor ?? capturedFrame.display.scaleFactor
         return img.cropping(to: CGRect(x: r.minX * s, y: r.minY * s, width: r.width * s, height: r.height * s).integral)
+    }
+
+    /// Captures the P3-preserving viewport image and crops it around current annotations
+    /// using `AnnotationContextCropPlanner` for 1-step AI context copy (`Return` / `⌘⇧C`).
+    func captureSmartCroppedViewportImage() -> CGImage? {
+        guard let fullImage = captureViewportImage(), bounds.width > 0, bounds.height > 0 else { return nil }
+        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
+        let c2v = viewportController.contentToDestinationTransform(source: source, destinationBounds: bounds)
+        let zoomScale = source.width > 0 ? bounds.width / source.width : 1
+        let viewportAnnotations = annotationController.annotationSnapshot.map { ann -> Annotation in
+            var mapped = ann
+            mapped.points = ann.points.map { $0.applying(c2v) }
+            mapped.style.rootWidth = ann.style.rootWidth * zoomScale
+            mapped.fontSize = ann.fontSize * zoomScale
+            return mapped
+        }
+        let cropRect = AnnotationContextCropPlanner.cropRect(for: viewportAnnotations, in: bounds)
+        return AnnotationContextCropPlanner.cropImage(fullImage, cropRect: cropRect, viewportBounds: bounds)
+    }
+
+    private func copySmartCroppedContextToPasteboard() {
+        guard let img = captureSmartCroppedViewportImage() else { return }
+        onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img)))
+    }
+
+    /// Captures the currently visible overlay image alongside a snapshot transform
+    /// mapping detected viewport rectangles back into content coordinates for `.redact` insertion.
+    func captureImageForSecretScan() -> (image: CGImage, viewportSize: CGSize, mapViewRectToContent: (CGRect) -> CGRect)? {
+        guard let img = captureViewportImage(), bounds.width > 0, bounds.height > 0 else { return nil }
+        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
+        let viewBounds = bounds
+        return (
+            image: img,
+            viewportSize: viewBounds.size,
+            mapViewRectToContent: { viewRect in
+                let r = viewRect.standardized
+                let x1 = source.minX + (r.minX / viewBounds.width) * source.width
+                let y1 = source.minY + (r.minY / viewBounds.height) * source.height
+                let x2 = source.minX + (r.maxX / viewBounds.width) * source.width
+                let y2 = source.minY + (r.maxY / viewBounds.height) * source.height
+                return CGRect(x: min(x1, x2), y: min(y1, y2), width: abs(x2 - x1), height: abs(y2 - y1))
+            }
+        )
     }
 
     func beginRegionSnip(action: SnipAction, onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil, onFinished: @escaping () -> Void) {

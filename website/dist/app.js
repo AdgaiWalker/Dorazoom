@@ -11,7 +11,7 @@
   const W = 720, H = 450;
   let viewport = { x: 0, y: 0, width: W, height: H };
   const font = '"DM Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
-  let tool = 'ellipse', color = '#f04438', drawing = null, pointerId = null;
+  let tool = 'ellipse', color = '#f04438', drawing = null, draggingCallout = null, pointerId = null;
   let marks = [{ type: 'ellipse', color: '#f04438', points: [{ x: 283, y: 299 }, { x: 458, y: 352 }] }];
   let revision = 0, exportRevision = -1, exportBlob = null, exportUrl = null;
   let toastTimer;
@@ -68,6 +68,16 @@
       ctx.moveTo(first.x, first.y); ctx.lineTo(last.x, last.y); ctx.stroke();
       const angle = Math.atan2(last.y - first.y, last.x - first.x), head = 13;
       ctx.beginPath(); ctx.moveTo(last.x - head * Math.cos(angle - .45), last.y - head * Math.sin(angle - .45)); ctx.lineTo(last.x, last.y); ctx.lineTo(last.x - head * Math.cos(angle + .45), last.y - head * Math.sin(angle + .45)); ctx.stroke();
+    } else if (mark.type === 'callout') {
+      const p = first, r = 13;
+      ctx.save();
+      ctx.shadowColor = 'rgba(20, 24, 38, 0.22)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fillStyle = mark.color; ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.lineWidth = 2.2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = `700 13px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(mark.number || 1), p.x, p.y + 0.5);
+      ctx.restore();
     } else {
       ctx.moveTo(first.x, first.y); mark.points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y)); ctx.stroke();
     }
@@ -94,7 +104,7 @@
     const compact = entry.contentRect.width < 480;
     const next = compact ? { x: 260, y: 184, width: 200, height: 220 } : { x: 0, y: 0, width: W, height: H };
     if (next.width === viewport.width) return;
-    drawing = null;
+    drawing = null; draggingCallout = null;
     if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
     pointerId = null; viewport = next;
     canvas.width = next.width * 2; canvas.height = next.height * 2;
@@ -104,21 +114,53 @@
     render();
   });
   canvasResize.observe($('.canvas-container'));
+  function nextCalloutNumber() {
+    return marks.filter((m) => m.type === 'callout').length + 1;
+  }
+  function findCalloutAt(pt) {
+    for (let i = marks.length - 1; i >= 0; i--) {
+      if (marks[i].type === 'callout' && Math.hypot(marks[i].points[0].x - pt.x, marks[i].points[0].y - pt.y) <= 15) return marks[i];
+    }
+    return null;
+  }
   canvas.addEventListener('pointerdown', (event) => {
     if (pointerId !== null || event.button !== 0 || !event.isPrimary) return;
     event.preventDefault(); canvas.focus({ preventScroll: true }); pointerId = event.pointerId; canvas.setPointerCapture(pointerId);
-    drawing = { type: tool, color, points: [point(event), point(event)] }; $('#canvas-hint').classList.add('used');
+    const pt = point(event);
+    $('#canvas-hint').classList.add('used');
+    if (tool === 'callout') {
+      const hit = findCalloutAt(pt);
+      if (hit) { draggingCallout = { mark: hit, origin: { ...hit.points[0] } }; render(); return; }
+      drawing = { type: 'callout', color, number: nextCalloutNumber(), points: [pt] };
+      render();
+      return;
+    }
+    drawing = { type: tool, color, points: [pt, pt] };
   });
   canvas.addEventListener('pointermove', (event) => {
-    if (!drawing || event.pointerId !== pointerId) return;
-    if (tool === 'pen') drawing.points.push(point(event)); else drawing.points[1] = point(event);
+    if (event.pointerId !== pointerId) return;
+    if (draggingCallout) { draggingCallout.mark.points[0] = point(event); render(); return; }
+    if (!drawing) return;
+    if (tool === 'callout') drawing.points[0] = point(event);
+    else if (tool === 'pen') drawing.points.push(point(event));
+    else drawing.points[1] = point(event);
     render();
   });
   function finishDraw(event, cancel = false) {
-    if (!drawing || event.pointerId !== pointerId) return;
+    if (event.pointerId !== pointerId) return;
+    if (draggingCallout) {
+      if (cancel) draggingCallout.mark.points[0] = draggingCallout.origin;
+      draggingCallout = null; pointerId = null; invalidate();
+      return;
+    }
+    if (!drawing) return;
     if (!cancel) {
-      const a = drawing.points[0], b = drawing.points[drawing.points.length - 1];
-      if (Math.hypot(b.x - a.x, b.y - a.y) > 3 || drawing.points.length > 3) { marks.push(drawing); if (marks.length > 150) marks.shift(); }
+      if (drawing.type === 'callout') {
+        marks.push(drawing); if (marks.length > 150) marks.shift();
+      } else {
+        const a = drawing.points[0], b = drawing.points[drawing.points.length - 1];
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 3 || drawing.points.length > 3) { marks.push(drawing); if (marks.length > 150) marks.shift(); }
+      }
     }
     drawing = null; pointerId = null; invalidate();
   }
@@ -126,21 +168,21 @@
   canvas.addEventListener('pointercancel', (event) => finishDraw(event, true));
   canvas.addEventListener('lostpointercapture', (event) => finishDraw(event, true));
   function setTool(next) {
-    if (!['ellipse', 'pen', 'arrow'].includes(next)) throw new Error(t('不支持的圈画工具'));
+    if (!['ellipse', 'pen', 'arrow', 'callout'].includes(next)) throw new Error(t('不支持的圈画工具'));
     tool = next; $$('[data-tool]').forEach((button) => { const selected = button.dataset.tool === next; button.classList.toggle('active', selected); button.setAttribute('aria-pressed', String(selected)); });
-    $('#canvas-instruction').textContent = { ellipse: t('拖动画一个圈'), pen: t('自由画出你的想法'), arrow: t('拖动指出方向') }[next];
+    $('#canvas-instruction').textContent = { ellipse: t('拖动画一个圈'), pen: t('自由画出你的想法'), arrow: t('拖动指出方向'), callout: t('点击或拖动放置步骤编号') }[next];
   }
   $$('[data-tool]').forEach((button) => button.addEventListener('click', () => setTool(button.dataset.tool)));
   $$('[data-color]').forEach((button) => button.addEventListener('click', () => { color = button.dataset.color; $$('[data-color]').forEach((b) => { const selected = b === button; b.classList.toggle('active', selected); b.setAttribute('aria-pressed', String(selected)); }); }));
   function undo() { if (marks.length) { marks.pop(); invalidate(); } }
-  function clearMarks() { marks = []; drawing = null; pointerId = null; invalidate(); }
+  function clearMarks() { marks = []; drawing = null; draggingCallout = null; pointerId = null; invalidate(); }
   function addExample() { marks.push({ type: 'ellipse', color, points: [{ x: 283, y: 299 }, { x: 458, y: 352 }] }); invalidate(); $('#canvas-hint').classList.add('used'); }
   $('#undo').addEventListener('click', undo); $('#clear').addEventListener('click', clearMarks); $('#add-example').addEventListener('click', addExample);
   canvas.addEventListener('keydown', (event) => {
-    if (['1', '2', '3'].includes(event.key)) { event.preventDefault(); setTool({ 1: 'ellipse', 2: 'pen', 3: 'arrow' }[event.key]); }
+    if (['1', '2', '3', '4'].includes(event.key)) { event.preventDefault(); setTool({ 1: 'ellipse', 2: 'pen', 3: 'arrow', 4: 'callout' }[event.key]); }
     if (event.key === 'Enter') { event.preventDefault(); addExample(); }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); }
-    if (event.key === 'Escape' && drawing) { drawing = null; pointerId = null; render(); }
+    if (event.key === 'Escape' && (drawing || draggingCallout)) { if (draggingCallout) draggingCallout.mark.points[0] = draggingCallout.origin; drawing = null; draggingCallout = null; pointerId = null; render(); }
   });
   async function makeExport() {
     if (exportRevision === revision && exportBlob) return exportBlob;

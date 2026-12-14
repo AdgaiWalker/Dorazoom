@@ -68,8 +68,8 @@ jobs:
         id: signing
         shell: zsh {0}
         env:
-          CERT_P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_CERT_P12 }}
-          CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD }}
+          CERT_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
         run: |
           set -euo pipefail
           if [[ -z "${CERT_P12_BASE64:-}" ]]; then
@@ -83,7 +83,7 @@ jobs:
           KEYCHAIN_PASS="$(uuidgen)"
           CERT_PATH="$RUNNER_TEMP/dev-id.p12"
 
-          echo "$CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          printf '%s' "$CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
           security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
@@ -104,6 +104,7 @@ jobs:
         shell: zsh {0}
         env:
           VERSION: ${{ steps.meta.outputs.version }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
           SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
         run: |
           set -euo pipefail
@@ -119,18 +120,26 @@ jobs:
 
           APP=".build/DoraZoom.app"
           [[ -d "$APP" ]]
+          if [[ "$SIGNED" == "true" ]]; then
+            codesign --force --deep --options runtime --timestamp \
+              --entitlements Scripts/ZoomIt.entitlements \
+              --sign "$SIGN_IDENTITY" \
+              "$APP"
+          fi
           codesign --verify --deep --strict --verbose=2 "$APP"
           lipo "$APP/Contents/MacOS/DoraZoom" -verify_arch arm64 x86_64
           [[ "$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")" == "$VERSION" ]]
 
-      - name: Package DMG, ZIP & SHA-256 checksums
+      - name: Package DMG, ZIP, Notarize & SHA-256 checksums
+        id: package
         shell: zsh {0}
         env:
           VERSION: ${{ steps.meta.outputs.version }}
           SIGNED: ${{ steps.signing.outputs.signed }}
-          NOTARY_APPLE_ID: ${{ secrets.APPLE_NOTARY_APPLE_ID }}
-          NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD }}
-          NOTARY_TEAM_ID: ${{ secrets.APPLE_NOTARY_TEAM_ID }}
+          SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
+          NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: |
           set -euo pipefail
           DIST="$RUNNER_TEMP/dist"
@@ -138,17 +147,30 @@ jobs:
           APP=".build/DoraZoom.app"
           ZIP_NAME="DoraZoom-${VERSION}-macOS.zip"
           DMG_NAME="DoraZoom-${VERSION}-macOS.dmg"
+          NOTARIZED="false"
+          NOTARY_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
 
-          rm -rf "$DIST" "$DMG_STAGE"
+          rm -rf "$DIST" "$DMG_STAGE" "$NOTARY_KEY_PATH"
           mkdir -p "$DIST" "$DMG_STAGE"
+
+          CAN_NOTARIZE="false"
+          if [[ "$SIGNED" == "true" && -n "${NOTARY_KEY_P8:-}" && -n "${NOTARY_KEY_ID:-}" && -n "${NOTARY_ISSUER_ID:-}" ]]; then
+            CAN_NOTARIZE="true"
+            if [[ "$NOTARY_KEY_P8" == *"BEGIN PRIVATE KEY"* ]]; then
+              printf '%s\n' "$NOTARY_KEY_P8" > "$NOTARY_KEY_PATH"
+            else
+              printf '%s' "$NOTARY_KEY_P8" | base64 --decode > "$NOTARY_KEY_PATH"
+            fi
+            chmod 600 "$NOTARY_KEY_PATH"
+          fi
 
           ditto --norsrc -c -k --keepParent "$APP" "$DIST/$ZIP_NAME"
 
-          if [[ "$SIGNED" == "true" && -n "${NOTARY_APPLE_ID:-}" && -n "${NOTARY_PASSWORD:-}" && -n "${NOTARY_TEAM_ID:-}" ]]; then
+          if [[ "$CAN_NOTARIZE" == "true" ]]; then
             xcrun notarytool submit "$DIST/$ZIP_NAME" \
-              --apple-id "$NOTARY_APPLE_ID" \
-              --password "$NOTARY_PASSWORD" \
-              --team-id "$NOTARY_TEAM_ID" \
+              --key "$NOTARY_KEY_PATH" \
+              --key-id "$NOTARY_KEY_ID" \
+              --issuer "$NOTARY_ISSUER_ID" \
               --wait
             xcrun stapler staple "$APP"
             rm -f "$DIST/$ZIP_NAME"
@@ -164,24 +186,31 @@ jobs:
             -format UDZO \
             "$DIST/$DMG_NAME" >/dev/null
 
-          if [[ "$SIGNED" == "true" && -n "${NOTARY_APPLE_ID:-}" && -n "${NOTARY_PASSWORD:-}" && -n "${NOTARY_TEAM_ID:-}" ]]; then
+          if [[ "$SIGNED" == "true" ]]; then
+            codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DIST/$DMG_NAME"
+          fi
+
+          if [[ "$CAN_NOTARIZE" == "true" ]]; then
             xcrun notarytool submit "$DIST/$DMG_NAME" \
-              --apple-id "$NOTARY_APPLE_ID" \
-              --password "$NOTARY_PASSWORD" \
-              --team-id "$NOTARY_TEAM_ID" \
+              --key "$NOTARY_KEY_PATH" \
+              --key-id "$NOTARY_KEY_ID" \
+              --issuer "$NOTARY_ISSUER_ID" \
               --wait
             xcrun stapler staple "$DIST/$DMG_NAME"
+            NOTARIZED="true"
           fi
 
           hdiutil verify "$DIST/$DMG_NAME" >/dev/null
           (cd "$DIST" && shasum -a 256 "$DMG_NAME" "$ZIP_NAME" > SHA256SUMS.txt)
           cat "$DIST/SHA256SUMS.txt"
+          echo "notarized=$NOTARIZED" >> "$GITHUB_OUTPUT"
 
       - name: Append download information to release notes
         shell: zsh {0}
         env:
           VERSION: ${{ steps.meta.outputs.version }}
           SIGNED: ${{ steps.signing.outputs.signed }}
+          NOTARIZED: ${{ steps.package.outputs.notarized }}
         run: |
           set -euo pipefail
           NOTES="$RUNNER_TEMP/release-notes.md"
@@ -194,7 +223,14 @@ jobs:
           - DoraZoom-${VERSION}-macOS.zip
           - SHA256SUMS.txt
           EOF
-          if [[ "$SIGNED" != "true" ]]; then
+          if [[ "$NOTARIZED" == "true" ]]; then
+            cat >> "$NOTES" <<'EOF'
+
+          这个安装包已使用 Apple Developer ID 签名并通过 Apple 公证（Notarized），可直接在 macOS 14+ 上打开。
+
+          This build is signed with an Apple Developer ID certificate and notarized by Apple for direct opening on macOS 14+.
+          EOF
+          else
             cat >> "$NOTES" <<'EOF'
 
           这个安装包采用临时签名，未经过 Apple 公证。首次打开前请核对下载来源和 SHA-256 校验值，参阅 [Apple 的安全提示说明](https://support.apple.com/zh-cn/102445)。
@@ -202,6 +238,13 @@ jobs:
           This build is ad hoc signed and has not been notarized by Apple. Check the download source and SHA-256 checksum. See [Apple’s guide to opening apps safely](https://support.apple.com/102445).
           EOF
           fi
+
+      - name: Clean up temporary signing credentials
+        if: always()
+        shell: zsh {0}
+        run: |
+          security delete-keychain "$RUNNER_TEMP/release-signing.keychain-db" >/dev/null 2>&1 || true
+          rm -f "$RUNNER_TEMP/dev-id.p12" "$RUNNER_TEMP/AuthKey.p8"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

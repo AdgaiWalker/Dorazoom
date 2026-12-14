@@ -7,7 +7,7 @@ struct FeedbackPresentationEnvironment: Equatable, Sendable {
     static let `default` = FeedbackPresentationEnvironment(reduceMotion: false, reduceTransparency: false, increaseContrast: false)
 }
 
-enum FeedbackCompletion: Equatable, Sendable { case screenshotCopied, ocrCopied(characterCount: Int), recordingSaved }
+enum FeedbackCompletion: Equatable, Sendable { case screenshotCopied, ocrCopied(characterCount: Int), secretsRedacted(count: Int), recordingSaved }
 enum FeedbackPresentationEvent: Equatable, Sendable {
     case modeEntered(InteractionState), zoomChanged(factor: CGFloat)
     case toolChanged(tool: AnnotationTool, color: AnnotationColor, width: CGFloat, canvas: CanvasBackground)
@@ -83,6 +83,9 @@ final class FeedbackPresentationAdapter {
         case .completed(.ocrCopied(let n)):
             return (AppLocalization.format(n == 1 ? "feedback.completed.ocr_copied.one" : "feedback.completed.ocr_copied",
                                            defaultValue: n == 1 ? "Copied %lld character" : "Copied %lld characters", Int64(n)), .completion, 1.2, true)
+        case .completed(.secretsRedacted(let n)):
+            return (AppLocalization.format(n == 1 ? "feedback.completed.secrets_redacted.one" : "feedback.completed.secrets_redacted",
+                                           defaultValue: n == 1 ? "Redacted %lld secret · ⌘Z to undo" : "Redacted %lld secrets · ⌘Z to undo", Int64(n)), .completion, 1.6, true)
         case .completed(.recordingSaved): return (text("feedback.completed.recording_saved", "Recording saved"), .completion, 1.2, false)
         case .warning(let msg): return (msg, .warning, 1.6, false)
         case .error(let msg): return (msg, .error, 2.4, false)

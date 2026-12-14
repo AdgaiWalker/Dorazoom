@@ -19,7 +19,7 @@
   <header class="header">
     <div class="nav-wrap">
       <a class="brand" href="#" aria-label="DoraZoom 首页"><img class="brand-mark app-icon" src="assets/dorazoom-icon.png" width="36" height="36" alt="">DoraZoom<span class="brand-mac">for Mac</span></a>
-      <nav aria-label="主导航"><a href="#playground">亲手试试</a><a href="#scenes">使用场景</a><a href="#workflow">如何使用</a></nav>
+      <nav aria-label="主导航"><a href="#playground">亲手试试</a><a href="#scenes">使用场景</a><a href="#workflow">如何使用</a><a href="https://github.com/AdgaiWalker/Dorazoom" target="_blank" rel="noreferrer">MIT 开源 · GitHub</a></nav>
       <div class="nav-actions"><div class="language-switch" role="group" aria-label="Language"><a href="?lang=zh" data-language="zh" lang="zh-CN" aria-current="true">中文</a><span aria-hidden="true">/</span><a href="?lang=en" data-language="en" lang="en">EN</a></div><a class="nav-cta" href="#get-started">免费下载 <span aria-hidden="true">↓</span></a></div>
     </div>
   </header>
@@ -32,7 +32,7 @@
         <p class="hero-description">把想改的地方指给 AI，<wbr>把重点讲给别人。<br>在屏幕上圈画、标注，<wbr>让沟通更直观。</p>
         <div class="hero-actions"><a class="button button-dark" href="#playground">动手圈一下 <span aria-hidden="true">↗</span></a><button class="button button-video" data-video><span class="play-icon" aria-hidden="true">▶</span> 看看它怎么用 <span class="duration">33 秒</span></button></div>
         <p class="hero-note">DoraZoom 1.0.1 · macOS 14+ · Apple Silicon &amp; Intel</p>
-        <p class="release-note"><a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.1/DoraZoom-1.0.1-macOS.dmg">免费下载 Mac 版（DMG）</a></p>
+        <p class="release-note"><a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.1/DoraZoom-1.0.1-macOS.dmg">免费下载 Mac 版（DMG）</a><a class="trust-pill" href="https://github.com/AdgaiWalker/Dorazoom" target="_blank" rel="noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 0 0-2.05 12.67c.33.06.45-.14.45-.31v-1.1c-1.82.4-2.2-.88-2.2-.88-.3-.75-.73-.95-.73-.95-.6-.4.04-.4.04-.4.66.05 1 .68 1 .68.59 1 1.54.71 1.92.54.06-.42.23-.71.42-.88-1.45-.16-2.98-.73-2.98-3.23 0-.71.26-1.3.68-1.75-.07-.17-.3-.83.06-1.73 0 0 .55-.18 1.8.67a6.2 6.2 0 0 1 3.28 0c1.25-.85 1.8-.67 1.8-.67.36.9.13 1.56.06 1.73.42.45.68 1.04.68 1.75 0 2.51-1.53 3.07-2.99 3.23.24.2.45.6.45 1.22v1.8c0 .18.12.38.45.31A6.5 6.5 0 0 0 8 1.5Z"/></svg>MIT 开源 · GitHub</a></p>
       </div>
       <div class="demo-wrap" id="playground">
         <div class="demo-intro"><span class="section-index">01 / TRY IT YOURSELF</span><span>少说几句，亲手画一下 <span aria-hidden="true">↘</span></span></div>
@@ -48,6 +48,7 @@
                   <button class="tool active" data-tool="ellipse" aria-label="画圈" aria-pressed="true" title="画圈 (1)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="7" transform="rotate(-12 12 12)"/></svg></button>
                   <button class="tool" data-tool="pen" aria-label="自由画笔" aria-pressed="false" title="画笔 (2)"><svg viewBox="0 0 24 24"><path d="m5 15 10-10 4 4L9 19l-5 1 1-5ZM13 7l4 4"/></svg></button>
                   <button class="tool" data-tool="arrow" aria-label="画箭头" aria-pressed="false" title="箭头 (3)"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
+                  <button class="tool" data-tool="callout" aria-label="步骤标注" aria-pressed="false" title="步骤标注 (4)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10.5 9.5 12.2 8v8M10.4 16h3.4"/></svg></button>
                 </div>
                 <span class="tool-divider"></span>
                 <div class="color-group" role="group" aria-label="画笔颜色"><button class="color active" data-color="#f04438" style="--swatch:#f04438" aria-label="红色" aria-pressed="true"></button><button class="color" data-color="#4665df" style="--swatch:#4665df" aria-label="蓝色" aria-pressed="false"></button><button class="color" data-color="#c7860a" style="--swatch:#c7860a" aria-label="金色" aria-pressed="false"></button></div>
@@ -55,7 +56,7 @@
                 <div class="history-group" role="group" aria-label="标注历史"><button class="tool" id="undo" aria-label="撤销上一步" title="撤销"><svg viewBox="0 0 24 24"><path d="m8 5-5 5 5 5M3 10h10a6 6 0 0 1 0 12" transform="translate(0 -2)"/></svg></button>
                 <button class="tool" id="clear" aria-label="清空标注" title="清空"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6M14 10v6"/></svg></button></div>
               </div>
-              <div class="canvas-footer"><span><kbd>1</kbd> 圈画 <kbd>2</kbd> 画笔 <kbd>3</kbd> 箭头</span><button id="add-example">帮我圈一下</button><span id="annotation-count">1 处标注</span></div>
+              <div class="canvas-footer"><span><kbd>1</kbd> 圈画 <kbd>2</kbd> 画笔 <kbd>3</kbd> 箭头 <kbd>4</kbd> 步骤</span><button id="add-example">帮我圈一下</button><span id="annotation-count">1 处标注</span></div>
             </div>
             <aside class="prompt-pane" aria-labelledby="prompt-title">
               <span class="prompt-eyebrow"><span aria-hidden="true">✦</span> SHOW. DON'T EXPLAIN.</span>
@@ -100,7 +101,7 @@
           <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.1/DoraZoom-1.0.1-macOS.dmg" class="button button-light">下载 DMG <span aria-hidden="true">↓</span></a>
           <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.1/DoraZoom-1.0.1-macOS.zip" class="button closing-video">下载 ZIP <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="release-links"><a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.0.1">版本说明</a> · <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.1/SHA256SUMS.txt">SHA-256</a> · <a href="support/">安装帮助</a></p>
+        <p class="release-links"><a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.0.1">版本说明</a> · <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.1/SHA256SUMS.txt">SHA-256</a> · <a href="support/">安装帮助</a> · <a class="trust-pill trust-pill-dark" href="https://github.com/AdgaiWalker/Dorazoom" target="_blank" rel="noreferrer">MIT 开源 · GitHub</a></p>
       </div>
     </section>
     <section class="faq section-shell"><div><span class="section-index">A FEW MORE THINGS</span><h2>你可能还想知道。</h2></div><div class="faq-list"><details><summary>DoraZoom 会直接帮我修改代码吗？<span aria-hidden="true">+</span></summary><p>DoraZoom 负责屏幕圈画、标注和截图，帮你把需求表达清楚。将标注图粘贴到支持图片输入的 AI 工具后，由该工具继续完成代码或页面修改。</p></details><details><summary>可以在哪些地方使用？<span aria-hidden="true">+</span></summary><p>DoraZoom 是 macOS 屏幕工具，可用于网页、应用界面、文档和演示内容。截图可以粘贴到支持图片的聊天、协作和 AI 工具中；具体接收方式取决于目标应用。</p></details><details><summary>网页上的圈画会上传吗？<span aria-hidden="true">+</span></summary><p>这个网页体验在你的浏览器内处理标注和生成图片，不会上传圈画内容或补充文字。复制或保存后，由你决定把它们交给谁。</p></details><details><summary>如何安装 DoraZoom？<span aria-hidden="true">+</span></summary><p><a href="#get-started">下载 Mac 版</a>。打开 DMG，把 DoraZoom 拖入“应用程序”文件夹。也可以解压 ZIP 后将应用移入同一文件夹。首次使用时，请按需授予屏幕录制等权限。</p></details></div></section>

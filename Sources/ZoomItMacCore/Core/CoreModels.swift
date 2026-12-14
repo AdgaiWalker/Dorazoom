@@ -40,6 +40,7 @@ enum AppCommand: Equatable {
     case decreasePenWidth
     case undo
     case clear
+    case autoRedactSecrets
     case snipRegion(save: Bool)
     case snipPreviousRegion
     case snipWindowAtPointer
