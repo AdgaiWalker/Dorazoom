@@ -35,6 +35,7 @@
   "recording.error.plan.display_not_found": "Display %u is no longer available.",
   "recording.error.plan.invalid_region": "The selected recording region is invalid (%.0f × %.0f).",
   "recording.error.plan.no_display_available": "No display is available for recording.",
+  "recording.error.plan.no_window_at_pointer": "Move the pointer over a window in another app and try again.",
   "recording.error.plan.window_display_not_found": "Window %u belongs to display %u, which is no longer available.",
   "recording.error.plan.window_not_found": "Window %u is no longer available for recording.",
   "recording.input_overlay.key.delete": "Delete",

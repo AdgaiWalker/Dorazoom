@@ -430,8 +430,9 @@ private final class RecordingMicOutput: NSObject, AVCaptureAudioDataOutputSample
 }
 
 @MainActor
-final class RecordingController {
+final class RecordingController: NSObject, SCStreamDelegate {
     private let captureService: ScreenCaptureService
+    private let windowCaptureService: WindowCaptureService
     private let displayManager: DisplayManager
     private let permissionService: PermissionService
     private let settingsStore: SettingsStore
@@ -456,8 +457,8 @@ final class RecordingController {
     private var captureSession: AVCaptureSession?
     private var engine: RecordingEngine?
     private var borderWindow: NSWindow?
-    private var recordingDisplay: DisplayDescriptor?
-    private var recordingSourceRect: CGRect?
+    private var fallbackDisplay: DisplayDescriptor?
+    private var fallbackSourceRect: CGRect?
     private let webcam: WebcamOverlayController
     private let inputOverlay = RecordingInputOverlayController()
     private let sampleQueue = DispatchQueue(label: "com.zoomitmac.recorder.samples")
@@ -465,11 +466,13 @@ final class RecordingController {
     private var recordingResult: RecordingResultController?
     var overlayFrameProvider: (@MainActor @Sendable (CGRect?) -> CGImage?)?
 
-    init(captureService: ScreenCaptureService, displayManager: DisplayManager, permissionService: PermissionService,
+    init(captureService: ScreenCaptureService, windowCaptureService: WindowCaptureService,
+         displayManager: DisplayManager, permissionService: PermissionService,
          settingsStore: SettingsStore, permissionRelaunchCoordinator: PermissionRelaunchCoordinator? = nil,
          screenRecordingPermissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter(),
          preflightProvider: RecordingPreflightProviding, preflightWindowController: RecordingPreflightWindowController,
          recoveryStore: RecordingRecoveryStoring) {
+        self.windowCaptureService = windowCaptureService
         self.captureService = captureService; self.displayManager = displayManager; self.permissionService = permissionService
         self.settingsStore = settingsStore; self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
         self.screenRecordingPermissionArbiter = screenRecordingPermissionArbiter
@@ -480,14 +483,14 @@ final class RecordingController {
 
     var webcamWindowNumberForScreenCaptureExclusion: Int? { webcam.windowNumber }
 
-    func toggle(region: Bool, onStateChange: @escaping (Bool) -> Void) {
+    func toggle(scope: RecordingScope, onStateChange: @escaping (Bool) -> Void) {
         if isStoppingRecording || isFinalizingRecording || isStartingRecording || clipEditor != nil || recordingResult != nil {
             NSSound.beep()
         } else if isRecording {
             stop()
         } else {
             self.onStateChange = onStateChange
-            start(region: region)
+            start(scope: scope)
         }
     }
 
@@ -503,32 +506,45 @@ final class RecordingController {
         return effect
     }
 
-    private func start(region: Bool) {
+    private func start(scope: RecordingScope) {
         guard ScreenRecordingPrompt.ensureGranted(permissionService, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
                                                   permissionArbiter: screenRecordingPermissionArbiter) else { return }
         guard let display = displayManager.activeDisplay() else { NSSound.beep(); return }
         isStartingRecording = true
-        if region {
+        switch scope {
+        case .windowAtPointer:
+            do {
+                let window = try windowCaptureService.recordingWindow(on: display)
+                beginCapture(display: display, target: .window(windowID: window.windowID), windows: [window])
+            } catch {
+                isStartingRecording = false
+                presentError(error)
+            }
+        case .region:
             selectRegion(on: display) { [weak self] rect in
                 guard let self else { return }
                 guard let rect else { self.isStartingRecording = false; return }
                 self.beginCapture(display: display, target: .region(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height))
             }
-        } else {
+        case .fullScreen:
             beginCapture(display: display, target: .fullScreen(displayID: display.id))
         }
     }
 
-    private func beginCapture(display: DisplayDescriptor, target: RecordingTarget) {
+    private func beginCapture(display: DisplayDescriptor, target: RecordingTarget, windows: [RecordingWindowDescriptor] = []) {
         let plan: RecordingCaptureRequestPlan
-        do { plan = try RecordingCaptureRequestPlanner.plan(target: target, displays: [display], windows: []) }
+        do { plan = try RecordingCaptureRequestPlanner.plan(target: target, displays: [display], windows: windows) }
         catch { isStartingRecording = false; presentError(error); return }
 
         let settings = settingsStore.load()
-        let targetName: String = switch target {
-        case .fullScreen: AppLocalization.string("recording.target.display", defaultValue: "Display")
-        case .region: AppLocalization.string("recording.target.selected_region", defaultValue: "Selected Region")
-        case .window: AppLocalization.string("recording.target.selected_window", defaultValue: "Selected Window")
+        let targetName: String
+        switch target {
+        case .fullScreen: targetName = AppLocalization.string("recording.target.display", defaultValue: "Display")
+        case .region: targetName = AppLocalization.string("recording.target.selected_region", defaultValue: "Selected Region")
+        case .window:
+            let label = AppLocalization.string("recording.target.selected_window", defaultValue: "Selected Window")
+            let app = plan.window.flatMap { NSRunningApplication(processIdentifier: $0.ownerProcessID)?.localizedName }
+            targetName = label + (app.map { " · " + $0 } ?? "")
         }
         let preflight = RecordingPreflightPlanner.plan(preflightProvider.input(targetName: targetName, targetAvailable: true, settings: settings))
         preflightWindowController.present(
@@ -564,11 +580,13 @@ final class RecordingController {
     }
 
     private func beginCaptureAfterAudioPermission(display: DisplayDescriptor, plan: RecordingCaptureRequestPlan) {
-        recordingDisplay = display; recordingSourceRect = plan.sourceRect
-        showBorder(display: display, region: plan.sourceRect)
+        // Only a display recording may append a desktop snapshot when stopping.
+        fallbackDisplay = plan.allowsDisplayFrames ? display : nil
+        fallbackSourceRect = plan.sourceRect
+        if plan.allowsDisplayFrames { showBorder(display: display, region: plan.sourceRect) }
         Task { @MainActor in
             do {
-                await self.webcam.start(settings: self.settingsStore.load(), area: self.recordedArea(display: display, region: plan.sourceRect))
+                await self.webcam.start(settings: self.settingsStore.load(), area: self.recordedArea(display: display, region: plan.presentationRect))
                 try await self.startStreaming(display: display, plan: plan)
                 self.isStartingRecording = false; self.isRecording = true; self.isPaused = false
                 self.onStateChange?(true)
@@ -598,19 +616,25 @@ final class RecordingController {
 
     private func startStreaming(display: DisplayDescriptor, plan: RecordingCaptureRequestPlan) async throws {
         let settings = settingsStore.load()
-        let content = try await DisplayCaptureEngine.shared.shareableContent(excludingDesktopWindows: false)
+        let content = try await DisplayCaptureEngine.shared.shareableContent(
+            excludingDesktopWindows: false, forceRefresh: !plan.allowsDisplayFrames
+        )
         let filter: SCContentFilter
         switch plan.filter {
         case .display(let id, let excluded):
             guard let scDisplay = content.displays.first(where: { $0.displayID == id }) else { throw ScreenCaptureError.displayNotFound }
             filter = SCContentFilter(display: scDisplay, excludingWindows: content.windows.filter { excluded.contains($0.windowID) })
         case .window(let id):
-            guard let win = content.windows.first(where: { $0.windowID == id }) else { throw RecordingCaptureRequestPlanError.windowNotFound(id) }
+            guard let window = plan.window, window.windowID == id,
+                  let win = content.windows.first(where: {
+                      window.matches(id: $0.windowID, owner: $0.owningApplication?.processID, isOnScreen: $0.isOnScreen)
+                  }) else { throw RecordingCaptureRequestPlanError.windowNotFound(id) }
             filter = SCContentFilter(desktopIndependentWindow: win)
         }
 
         let cfg = SCStreamConfiguration()
         if let rect = plan.sourceRect { cfg.sourceRect = rect }
+        if !plan.allowsDisplayFrames { cfg.ignoreShadowsSingleWindow = true }
         cfg.width = plan.pixelWidth; cfg.height = plan.pixelHeight; cfg.showsCursor = plan.showsCursor
         cfg.pixelFormat = kCVPixelFormatType_32BGRA; cfg.sampleRate = movieProfile.audioSampleRate
         cfg.channelCount = movieProfile.audioChannelCount
@@ -626,19 +650,28 @@ final class RecordingController {
         await engine.startWriting()
         self.engine = engine
 
-        let stream = SCStream(filter: filter, configuration: cfg, delegate: nil)
-        let rect = plan.sourceRect
+        let stream = SCStream(filter: filter, configuration: cfg, delegate: self)
+        let rect = plan.presentationRect
+        let displayOverlay = plan.allowsDisplayFrames ? overlayFrameProvider : nil
         let output = RecordingStreamOutput(
             engine: engine,
-            overlayFrameProvider: overlayFrameProvider.map { provider in
+            overlayFrameProvider: displayOverlay.map { provider in
                 { @MainActor @Sendable in
                     guard let img = provider(rect) else { return nil }
                     let base = self.webcam.recordingSnapshot().map { self.composite($0, over: img, display: display, sourceRect: rect) } ?? img
                     return self.inputOverlay.compositeIfActive(over: base) ?? base
                 }
             },
-            rawFrameDecorationNeeded: { @MainActor @Sendable in self.inputOverlay.hasActivePresentation() },
-            rawFrameDecorator: { @MainActor @Sendable img in self.inputOverlay.compositeIfActive(over: img) }
+            rawFrameDecorationNeeded: { @MainActor @Sendable in
+                self.inputOverlay.hasActivePresentation() || (plan.window != nil && self.webcam.windowNumber != nil)
+            },
+            rawFrameDecorator: { @MainActor @Sendable img in
+                // Single-window filters exclude the floating webcam. Composite it over
+                // the filtered frame, never over a screenshot of the surrounding desktop.
+                let camera = plan.window == nil ? nil : self.webcam.recordingSnapshot()
+                let base = camera.map { self.composite($0, over: img, display: display, sourceRect: rect) }
+                return self.inputOverlay.compositeIfActive(over: base ?? img) ?? base
+            }
         )
         try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: sampleQueue)
         if settings.recordSystemAudio { try stream.addStreamOutput(output, type: .audio, sampleHandlerQueue: sampleQueue) }
@@ -649,6 +682,7 @@ final class RecordingController {
             try? setupMicrophone(device: dev, engine: engine, windNoiseRemoval: settings.recordNoiseCancellation)
         }
         try await stream.startCapture()
+        guard self.stream === stream else { throw ScreenCaptureError.recordingFailed }
     }
 
     private func composite(_ webcamFrame: WebcamRecordingFrame, over overlayImage: CGImage, display: DisplayDescriptor, sourceRect: CGRect?) -> CGImage {
@@ -694,14 +728,28 @@ final class RecordingController {
         captureSession = session; micOutput = mic
     }
 
+    nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
+        let stopped = ObjectIdentifier(stream)
+        Task { @MainActor [weak self] in
+            // Closing the recorded window can end the stream before the user presses Stop.
+            guard let self, let current = self.stream, ObjectIdentifier(current) == stopped else { return }
+            if self.isStartingRecording {
+                // The stream ended while startCapture() was suspended.
+                self.stream = nil
+            } else {
+                self.stop()
+            }
+        }
+    }
+
     private func stop() {
         guard isRecording, !isStoppingRecording else { return }
         isStoppingRecording = true; isFinalizingRecording = true
         try? recoverySession.setPhase(.finalizing)
         isPaused = false; engine?.setPaused(false); hideBorder()
         captureSession?.stopRunning(); captureSession = nil; micOutput = nil
-        let (eng, str, out, disp, rect) = (engine, stream, streamOutput, recordingDisplay, recordingSourceRect)
-        stream = nil; streamOutput = nil; recordingDisplay = nil; recordingSourceRect = nil
+        let (eng, str, out, disp, rect) = (engine, stream, streamOutput, fallbackDisplay, fallbackSourceRect)
+        stream = nil; streamOutput = nil; fallbackDisplay = nil; fallbackSourceRect = nil
 
         Task { @MainActor in
             try? await str?.stopCapture()
@@ -734,7 +782,9 @@ final class RecordingController {
         let frame = try await captureService.captureDisplay(display)
         guard let r = sourceRect else { return frame.image }
         let s = display.scaleFactor
-        return frame.image.cropping(to: CGRect(x: r.minX * s, y: r.minY * s, width: r.width * s, height: r.height * s).integral) ?? frame.image
+        guard let cropped = frame.image.cropping(to: CGRect(x: r.minX * s, y: r.minY * s, width: r.width * s, height: r.height * s).integral)
+        else { throw ScreenCaptureError.recordingFailed }
+        return cropped
     }
 
     private func presentResultPage(tempURL: URL) {
@@ -859,7 +909,7 @@ final class RecordingController {
 
     private func cleanup() {
         captureSession?.stopRunning(); captureSession = nil; micOutput = nil
-        stream = nil; streamOutput = nil; engine = nil; recordingDisplay = nil; recordingSourceRect = nil
+        stream = nil; streamOutput = nil; engine = nil; fallbackDisplay = nil; fallbackSourceRect = nil
         isFinalizingRecording = false; isStartingRecording = false; isStoppingRecording = false
         hideBorder(); webcam.stop(); inputOverlay.stop(); isRecording = false; isPaused = false
     }

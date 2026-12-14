@@ -337,6 +337,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         var moreSlots: [(String, String, AppSettings.HotKeySlot)] = [
             ("settings.shortcuts.live_zoom", "Live Zoom:", .live),
             ("settings.shortcuts.ocr", "OCR:", .snipOcr),
+            ("settings.shortcuts.record_window", "Record Window Under Pointer:", .recordWindow),
             ("settings.shortcuts.panorama", "Panorama:", .panorama),
             ("settings.shortcuts.break_timer", "Break Timer:", .breakTimer)
         ]
@@ -546,7 +547,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     }
 
     private func makeRecordTab() -> NSView {
-        let help = makeLabel(localized("settings.record.description", "Press the record shortcut to record the whole screen to a MOV file; hold Shift with the shortcut to drag a rectangle and record just that region. Press the shortcut again to stop, then choose where to save the recording.\n\nEnable system audio to capture what you hear, and choose a microphone to also record your voice. Microphone recording requires the bundled app and microphone permission."), wraps: true)
+        let help = makeLabel(localized("settings.record.description", "Press the record shortcut to record the whole screen to a MOV file; hold Shift with the shortcut to drag a rectangle and record just that region. Press the shortcut again to stop, then choose where to save the recording. To record a single window, point at it and use the window recording shortcut.\n\nEnable system audio to capture what you hear, and choose a microphone to also record your voice. Microphone recording requires the bundled app and microphone permission."), wraps: true)
         help.font = .systemFont(ofSize: 12); help.textColor = .secondaryLabelColor
         let sysAudio = makeCheckbox(localized("settings.record.system_audio", "Capture system audio"), state: settings.recordSystemAudio) { [weak self] b in self?.settings.recordSystemAudio = b.state == .on; self?.persist() }
         let micCheck = makeCheckbox(localized("settings.record.microphone", "Capture microphone audio"), state: settings.recordMicrophone) { [weak self] b in
@@ -576,6 +577,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
             title: nil,
             views: [
                 makeRow([makeLabel(localized("settings.record.shortcut", "Record shortcut:")), makeHotKeyButton(for: .record)]),
+                makeRow([makeLabel(localized("settings.shortcuts.record_window", "Record Window Under Pointer:")), makeHotKeyButton(for: .recordWindow)]),
                 makeColumn([sysAudio, micCheck, clicks, shortcuts], spacing: 6),
                 makeIndentedColumn([wind, makeRow([makeLabel(localized("settings.record.microphone_device", "Microphone:")), micPopup])]),
                 guide

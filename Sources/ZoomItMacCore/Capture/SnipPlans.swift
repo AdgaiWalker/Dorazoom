@@ -9,6 +9,13 @@ struct WindowSnipCandidate: Equatable, Sendable {
     var layer: Int
     var isOnScreen: Bool
     var scaleFactor: CGFloat
+
+    static func frontmost(at pointer: CGPoint, in candidates: [Self], excluding ownProcessID: Int32) -> Self? {
+        candidates.first {
+            $0.ownerProcessID != ownProcessID && $0.layer == 0 && $0.isOnScreen
+                && !$0.frame.isEmpty && $0.frame.contains(pointer)
+        }
+    }
 }
 
 struct WindowSnipRequestPlan: Equatable, Sendable {
@@ -40,13 +47,7 @@ struct WindowSnipSession: Equatable, Sendable {
         ownProcessID: Int32,
         includeShadow: Bool
     ) -> WindowSnipRequestPlan? {
-        guard let target = candidatesFrontToBack.first(where: {
-            $0.ownerProcessID != ownProcessID
-                && $0.layer == 0
-                && $0.isOnScreen
-                && !$0.frame.isEmpty
-                && $0.frame.contains(pointer)
-        }) else {
+        guard let target = WindowSnipCandidate.frontmost(at: pointer, in: candidatesFrontToBack, excluding: ownProcessID) else {
             state = .idle
             return nil
         }

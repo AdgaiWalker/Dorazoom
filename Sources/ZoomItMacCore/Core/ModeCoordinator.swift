@@ -24,7 +24,7 @@ final class ModeCoordinator {
         onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) }
     )
     private lazy var recordingController = RecordingController(
-        captureService: captureService, displayManager: displayManager, permissionService: permissionService,
+        captureService: captureService, windowCaptureService: windowCaptureService, displayManager: displayManager, permissionService: permissionService,
         settingsStore: settingsStore, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
         screenRecordingPermissionArbiter: screenRecordingPermissionArbiter,
         preflightProvider: SystemRecordingPreflightProvider(permissionService: permissionService),
@@ -111,7 +111,7 @@ final class ModeCoordinator {
         case .snipPreviousRegion: startPreviousRegionSnip()
         case .snipWindowAtPointer: startWindowSnip()
         case .snipOcr: startSnip(action: .recognizeText)
-        case .toggleRecording(let region): toggleRecording(region: region)
+        case .toggleRecording(let scope): toggleRecording(scope)
         case .toggleRecordingPause:
             switch recordingController.togglePause() {
             case .pause:
@@ -341,10 +341,10 @@ final class ModeCoordinator {
 
     func openTrimEditor() { recordingController.openForTrim() }
 
-    private func toggleRecording(region: Bool) {
+    private func toggleRecording(_ scope: RecordingScope) {
         recordingController.overlayFrameProvider = { [weak self] r in self?.overlayController.captureFrameForRecording(sourceRect: r) }
         recordingController.onWillShowSaveDialog = { [weak self] in self?.overlayController.prepareForPresentedWindow(); self?.exitActiveMode() }
-        recordingController.toggle(region: region) { [weak self] active in
+        recordingController.toggle(scope: scope) { [weak self] active in
             self?.isRecordingActive = active
             if !active { self?.isRecordingPaused = false }
             self?.onRecordingStateChanged?(active)

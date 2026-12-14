@@ -26,11 +26,27 @@ enum WindowCaptureError: LocalizedError, Equatable {
 protocol WindowCaptureService {
     func candidatesFrontToBack() async throws -> [WindowSnipCandidate]
     func pointerLocation() -> CGPoint
+    func recordingWindow(on display: DisplayDescriptor) throws -> RecordingWindowDescriptor
     func capture(_ plan: WindowSnipRequestPlan) async throws -> CGImage
 }
 
 @MainActor
 final class ScreenCaptureKitWindowCaptureService: WindowCaptureService {
+    func recordingWindow(on display: DisplayDescriptor) throws -> RecordingWindowDescriptor {
+        // Freeze the hit test before showing preflight. Quartz supplies z-order and
+        // global top-left coordinates, including displays above the main screen.
+        let pointer = MultiDisplayTargetingPolicy.localTopLeftPoint(fromAppKitPoint: NSEvent.mouseLocation, in: display)
+        let bounds = CGDisplayBounds(display.id)
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        let candidates = (info as? [[String: Any]] ?? []).compactMap {
+            WindowSnipCandidate(onScreenInfo: $0, scaleFactor: display.scaleFactor)
+        }
+        return try RecordingWindowDescriptor.select(
+            at: pointer, displayID: display.id, displayOrigin: bounds.origin,
+            candidatesFrontToBack: candidates, excluding: ProcessInfo.processInfo.processIdentifier
+        )
+    }
+
     func candidatesFrontToBack() async throws -> [WindowSnipCandidate] {
         let content = try await DisplayCaptureEngine.shared.shareableContent(excludingDesktopWindows: true)
         return content.windows.map { window in
@@ -78,5 +94,18 @@ final class ScreenCaptureKitWindowCaptureService: WindowCaptureService {
         return NSScreen.screens.first(where: { $0.frame.contains(centerInAppKit) })?.backingScaleFactor
             ?? NSScreen.main?.backingScaleFactor
             ?? 1
+    }
+}
+
+extension WindowSnipCandidate {
+    init?(onScreenInfo row: [String: Any], scaleFactor: CGFloat) {
+        guard let id = row[kCGWindowNumber as String] as? UInt32, id != kCGNullWindowID,
+              let pid = row[kCGWindowOwnerPID as String] as? Int32, pid > 0,
+              let layer = row[kCGWindowLayer as String] as? Int, layer == 0,
+              (row[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+              let values = row[kCGWindowBounds as String] as? [String: Any],
+              let frame = CGRect(dictionaryRepresentation: values as CFDictionary),
+              !frame.isEmpty, !frame.isInfinite else { return nil }
+        self.init(windowID: id, ownerProcessID: pid, frame: frame, layer: layer, isOnScreen: true, scaleFactor: scaleFactor)
     }
 }

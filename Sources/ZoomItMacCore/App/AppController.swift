@@ -158,11 +158,11 @@ final class AppController: NSObject {
     }
 
     @objc func toggleRecording() {
-        modeCoordinator.handle(.toggleRecording(region: false))
+        modeCoordinator.handle(.toggleRecording(.fullScreen))
     }
 
     @objc func toggleRegionRecording() {
-        modeCoordinator.handle(.toggleRecording(region: true))
+        modeCoordinator.handle(.toggleRecording(.region))
     }
 
     @objc func toggleRecordingPause() {

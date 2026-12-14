@@ -563,9 +563,10 @@ final class BugAndInvariantPropertyTests: XCTestCase {
     func testTheorem_CE7_HotkeyConflictMatrixIsSymmetricAndComplete() {
         let slots = AppSettings.HotKeySlot.allCases
         let pairs = slots.flatMap { a in slots.filter { $0 != a }.map { (a, $0) } }
-        XCTAssertEqual(pairs.count, 72)
+        XCTAssertTrue(slots.contains(.recordWindow))
+        XCTAssertEqual(pairs.count, slots.count * (slots.count - 1))
 
-        PropertyTesting.proveExhaustively("All 72 distinct hotkey slot pairs detect conflicts symmetrically", domain: pairs) { pair in
+        PropertyTesting.proveExhaustively("All distinct hotkey slot pairs detect conflicts symmetrically", domain: pairs) { pair in
             var settings = AppSettings.defaults
             // Every default hotkey is distinct; assigning slot B's current hotkey to slot A MUST conflict!
             let existing = settings.hotKey(for: pair.1)

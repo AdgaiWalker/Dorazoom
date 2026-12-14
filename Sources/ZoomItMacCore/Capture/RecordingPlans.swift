@@ -10,22 +10,51 @@ enum RecordingCaptureRequestFilter: Equatable, Sendable {
     case window(windowID: UInt32)
 }
 
-struct RecordingWindowDescriptor: Equatable, Sendable { var windowID: UInt32; var displayID: UInt32; var frameInDisplay: CGRect }
+struct RecordingWindowDescriptor: Equatable, Sendable {
+    var windowID: UInt32
+    var ownerProcessID: Int32
+    var displayID: UInt32
+    var frameInDisplay: CGRect
+
+    static func select(at localPointer: CGPoint, displayID: UInt32, displayOrigin: CGPoint,
+                       candidatesFrontToBack: [WindowSnipCandidate], excluding ownProcessID: Int32) throws -> Self {
+        let point = CGPoint(x: displayOrigin.x + localPointer.x, y: displayOrigin.y + localPointer.y)
+        guard let match = WindowSnipCandidate.frontmost(at: point, in: candidatesFrontToBack, excluding: ownProcessID) else {
+            throw RecordingCaptureRequestPlanError.noWindowAtPointer
+        }
+        return Self(windowID: match.windowID, ownerProcessID: match.ownerProcessID, displayID: displayID,
+                    frameInDisplay: match.frame.offsetBy(dx: -displayOrigin.x, dy: -displayOrigin.y))
+    }
+
+    func matches(id: UInt32, owner: Int32?, isOnScreen: Bool) -> Bool {
+        windowID == id && ownerProcessID == owner && isOnScreen
+    }
+}
 
 struct RecordingCaptureRequestPlan: Equatable, Sendable {
     var target: RecordingTarget; var filter: RecordingCaptureRequestFilter
-    var displayID: UInt32; var windowID: UInt32?; var sourceRect: CGRect?
+    var displayID: UInt32; var window: RecordingWindowDescriptor?; var sourceRect: CGRect?
     var pixelWidth: Int; var pixelHeight: Int; var showsCursor: Bool
+
+    // A window's on-screen position is for UI placement only. A desktop crop,
+    // the zoom canvas and the final display snapshot can all contain other apps.
+    var presentationRect: CGRect? { window?.frameInDisplay ?? sourceRect }
+    var allowsDisplayFrames: Bool {
+        if case .display = filter { return true }
+        return false
+    }
 }
 
 enum RecordingCaptureRequestPlanError: LocalizedError, Equatable {
-    case displayNotFound(UInt32), noDisplayAvailable, windowNotFound(UInt32)
+    case displayNotFound(UInt32), noDisplayAvailable, noWindowAtPointer, windowNotFound(UInt32)
     case windowDisplayNotFound(windowID: UInt32, displayID: UInt32), invalidRegion(CGRect)
 
     var errorDescription: String? {
         switch self {
         case .displayNotFound(let id): AppLocalization.format("recording.error.plan.display_not_found", defaultValue: "Display %u is no longer available.", id)
         case .noDisplayAvailable: AppLocalization.string("recording.error.plan.no_display_available", defaultValue: "No display is available for recording.")
+        case .noWindowAtPointer:
+            AppLocalization.string("recording.error.plan.no_window_at_pointer", defaultValue: "Move the pointer over a window in another app and try again.")
         case .windowNotFound(let id): AppLocalization.format("recording.error.plan.window_not_found", defaultValue: "Window %u is no longer available for recording.", id)
         case .windowDisplayNotFound(let wid, let did):
             AppLocalization.format("recording.error.plan.window_display_not_found", defaultValue: "Window %u belongs to display %u, which is no longer available.", wid, did)
@@ -42,25 +71,30 @@ enum RecordingCaptureRequestPlanner {
         case .fullScreen(let displayID):
             guard let d = displays.first(where: { $0.id == displayID }) else { throw RecordingCaptureRequestPlanError.displayNotFound(displayID) }
             let r = CGRect(origin: .zero, size: d.frame.size)
-            return make(target: target, filter: .display(displayID: displayID, excludingWindowIDs: excludingWindowIDs), display: d, windowID: nil, sourceRect: r, size: r.size)
+            return make(target: target, filter: .display(displayID: displayID, excludingWindowIDs: excludingWindowIDs), display: d, window: nil, sourceRect: r, size: r.size)
         case .region(let x, let y, let w, let h):
             let r = CGRect(x: x, y: y, width: w, height: h)
             guard w > 0, h > 0 else { throw RecordingCaptureRequestPlanError.invalidRegion(r) }
             guard let d = displays.first else { throw RecordingCaptureRequestPlanError.noDisplayAvailable }
-            return make(target: target, filter: .display(displayID: d.id, excludingWindowIDs: excludingWindowIDs), display: d, windowID: nil, sourceRect: r, size: r.size)
+            return make(target: target, filter: .display(displayID: d.id, excludingWindowIDs: excludingWindowIDs), display: d, window: nil, sourceRect: r, size: r.size)
         case .window(let windowID):
             guard let win = windows.first(where: { $0.windowID == windowID }) else { throw RecordingCaptureRequestPlanError.windowNotFound(windowID) }
             guard let d = displays.first(where: { $0.id == win.displayID }) else {
                 throw RecordingCaptureRequestPlanError.windowDisplayNotFound(windowID: windowID, displayID: win.displayID)
             }
-            return make(target: target, filter: .window(windowID: windowID), display: d, windowID: windowID, sourceRect: nil, size: win.frameInDisplay.size)
+            return make(target: target, filter: .window(windowID: windowID), display: d, window: win, sourceRect: nil, size: win.frameInDisplay.size)
         }
     }
 
     private static func make(target: RecordingTarget, filter: RecordingCaptureRequestFilter, display: DisplayDescriptor,
-                             windowID: UInt32?, sourceRect: CGRect?, size: CGSize) -> RecordingCaptureRequestPlan {
-        RecordingCaptureRequestPlan(target: target, filter: filter, displayID: display.id, windowID: windowID, sourceRect: sourceRect,
-                                    pixelWidth: Int(size.width * display.scaleFactor), pixelHeight: Int(size.height * display.scaleFactor), showsCursor: true)
+                             window: RecordingWindowDescriptor?, sourceRect: CGRect?, size: CGSize) -> RecordingCaptureRequestPlan {
+        func pixels(_ length: CGFloat) -> Int {
+            let value = Int(length * display.scaleFactor)
+            // Single windows frequently have odd dimensions. H.264 needs even sizes.
+            return window == nil ? value : max(2, value + value % 2)
+        }
+        return RecordingCaptureRequestPlan(target: target, filter: filter, displayID: display.id, window: window, sourceRect: sourceRect,
+                                           pixelWidth: pixels(size.width), pixelHeight: pixels(size.height), showsCursor: true)
     }
 }
 

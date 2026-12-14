@@ -38,6 +38,7 @@ final class Phase5RecordingTargetRequestPlanTests: XCTestCase {
     func testWindowTargetPlansWindowCaptureRequestByWindowID() throws {
         let window = RecordingWindowDescriptor(
             windowID: 9001,
+            ownerProcessID: 42,
             displayID: 42,
             frameInDisplay: CGRect(x: 50, y: 70, width: 320, height: 240)
         )

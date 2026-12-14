@@ -45,7 +45,7 @@ enum AppCommand: Equatable {
     case snipWindowAtPointer
     case snipOcr
     case startPanorama(save: Bool)
-    case toggleRecording(region: Bool)
+    case toggleRecording(RecordingScope)
     case toggleRecordingPause
     case startDemoType
     case resetDemoType
@@ -60,6 +60,10 @@ enum RegionSelectionPurpose: Equatable, Sendable { case screenshotToClipboard, s
 enum InteractionState: Equatable, Sendable {
     case idle, staticZoom, liveZoom, drawing(live: Bool), typing(rightAligned: Bool)
     case regionSelection(RegionSelectionPurpose), panorama(save: Bool), demoType, timer
+}
+
+enum RecordingScope: Equatable, Sendable {
+    case fullScreen, region, windowAtPointer
 }
 
 enum RecordingTarget: Equatable, Sendable {

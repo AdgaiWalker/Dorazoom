@@ -216,7 +216,7 @@ final class FormalInvariantProofsTests: XCTestCase {
         let commands: [AppCommand] = [
             .activateStaticZoom, .activateLiveZoom, .activateDrawWithoutZoom,
             .zoomIn, .zoomOut, .exit, .undo, .clear, .toggleBreakTimer,
-            .toggleRecording(region: false), .startPanorama(save: false)
+            .toggleRecording(.fullScreen), .startPanorama(save: false)
         ]
         let domain = modes.flatMap { m in commands.map { (m, $0) } }
         PropertyTesting.proveExhaustively("LiveZoomCommandPolicy", domain: domain) { pair in

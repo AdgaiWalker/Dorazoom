@@ -2,7 +2,15 @@ import Foundation
 
 struct AppSettings: Equatable, Sendable {
     enum HotKeySlot: CaseIterable, Sendable {
-        case zoom, draw, live, snip, snipOcr, record, demoType, panorama, breakTimer
+        case zoom, draw, live, snip, snipOcr, record, recordWindow, demoType, panorama, breakTimer
+
+        // Shift variants are also global bindings, even though only the base key is editable.
+        func registeredModifiers(_ raw: UInt) -> Set<UInt> {
+            switch self {
+            case .record, .snip, .panorama, .demoType: [raw, raw ^ (1 << 17)]
+            default: [raw]
+            }
+        }
 
         var codeKeyPath: WritableKeyPath<AppSettings, Int> {
             switch self {
@@ -12,6 +20,7 @@ struct AppSettings: Equatable, Sendable {
             case .snip: \.snipHotKeyCode
             case .snipOcr: \.snipOcrHotKeyCode
             case .record: \.recordHotKeyCode
+            case .recordWindow: \.recordWindowHotKeyCode
             case .demoType: \.demoTypeHotKeyCode
             case .panorama: \.panoramaHotKeyCode
             case .breakTimer: \.breakHotKeyCode
@@ -26,6 +35,7 @@ struct AppSettings: Equatable, Sendable {
             case .snip: \.snipHotKeyModifiers
             case .snipOcr: \.snipOcrHotKeyModifiers
             case .record: \.recordHotKeyModifiers
+            case .recordWindow: \.recordWindowHotKeyModifiers
             case .demoType: \.demoTypeHotKeyModifiers
             case .panorama: \.panoramaHotKeyModifiers
             case .breakTimer: \.breakHotKeyModifiers
@@ -54,6 +64,8 @@ struct AppSettings: Equatable, Sendable {
     var snipOcrHotKeyModifiers: UInt
     var recordHotKeyCode: Int
     var recordHotKeyModifiers: UInt
+    var recordWindowHotKeyCode: Int
+    var recordWindowHotKeyModifiers: UInt
     var demoTypeHotKeyCode: Int
     var demoTypeHotKeyModifiers: UInt
     var demoTypeFile: String
@@ -102,6 +114,7 @@ struct AppSettings: Equatable, Sendable {
         snipHotKeyCode: 22, snipHotKeyModifiers: 1 << 18,
         snipOcrHotKeyCode: 22, snipOcrHotKeyModifiers: (1 << 18) | (1 << 19),
         recordHotKeyCode: 23, recordHotKeyModifiers: 1 << 18,
+        recordWindowHotKeyCode: 23, recordWindowHotKeyModifiers: (1 << 18) | (1 << 19),
         demoTypeHotKeyCode: 26, demoTypeHotKeyModifiers: 1 << 18,
         demoTypeFile: "", demoTypeSpeed: 55, demoTypeUserDriven: false,
         panoramaHotKeyCode: 28, panoramaHotKeyModifiers: 1 << 18,
@@ -128,7 +141,7 @@ struct AppSettings: Equatable, Sendable {
             let otherMods = self[keyPath: other.modifiersKeyPath]
             if HotkeyService.isShortcutBound(keyCode: otherCode, modifiers: otherMods),
                otherCode == code,
-               otherMods == modifiers {
+               !slot.registeredModifiers(modifiers).isDisjoint(with: other.registeredModifiers(otherMods)) {
                 return true
             }
         }
@@ -193,6 +206,7 @@ final class UserDefaultsSettingsStore: SettingsStore {
         ("hotKeyCode", \.hotKeyCode), ("drawHotKeyCode", \.drawHotKeyCode),
         ("liveHotKeyCode", \.liveHotKeyCode), ("snipHotKeyCode", \.snipHotKeyCode),
         ("snipOcrHotKeyCode", \.snipOcrHotKeyCode), ("recordHotKeyCode", \.recordHotKeyCode),
+        ("recordWindowHotKeyCode", \.recordWindowHotKeyCode),
         ("demoTypeHotKeyCode", \.demoTypeHotKeyCode), ("demoTypeSpeed", \.demoTypeSpeed),
         ("panoramaHotKeyCode", \.panoramaHotKeyCode), ("breakHotKeyCode", \.breakHotKeyCode),
         ("breakDurationMinutes", \.breakDurationMinutes), ("breakTimerPosition", \.breakTimerPosition),
@@ -203,6 +217,7 @@ final class UserDefaultsSettingsStore: SettingsStore {
         ("hotKeyModifiers", \.hotKeyModifiers), ("drawHotKeyModifiers", \.drawHotKeyModifiers),
         ("liveHotKeyModifiers", \.liveHotKeyModifiers), ("snipHotKeyModifiers", \.snipHotKeyModifiers),
         ("snipOcrHotKeyModifiers", \.snipOcrHotKeyModifiers), ("recordHotKeyModifiers", \.recordHotKeyModifiers),
+        ("recordWindowHotKeyModifiers", \.recordWindowHotKeyModifiers),
         ("demoTypeHotKeyModifiers", \.demoTypeHotKeyModifiers), ("panoramaHotKeyModifiers", \.panoramaHotKeyModifiers),
         ("breakHotKeyModifiers", \.breakHotKeyModifiers)
     ] }
@@ -234,6 +249,12 @@ final class UserDefaultsSettingsStore: SettingsStore {
         for (k, kp) in Self.uintFields where defaults.object(forKey: k) != nil { s[keyPath: kp] = UInt(bitPattern: defaults.integer(forKey: k)) }
         for (k, kp) in Self.uint32Fields where defaults.object(forKey: k) != nil { s[keyPath: kp] = UInt32(truncatingIfNeeded: defaults.integer(forKey: k)) }
         for (k, kp) in Self.stringFields { if let v = defaults.string(forKey: k) { s[keyPath: kp] = v } }
+        // Existing installations may already use the new default for a different action.
+        if defaults.object(forKey: "recordWindowHotKeyCode") == nil,
+           s.hasHotKeyConflict(assigning: .recordWindow, code: s.recordWindowHotKeyCode,
+                               modifiers: s.recordWindowHotKeyModifiers, includeDemoType: DemoTypeBuildAvailability.isIncludedInBuild) {
+            s.setHotKey(.recordWindow, code: 0, modifiers: 0)
+        }
         return s.sanitized()
     }
 

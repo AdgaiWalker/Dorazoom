@@ -10661,6 +10661,71 @@
         }
       }
     },
+    "recording.error.plan.no_window_at_pointer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move the pointer over a window in another app and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请将指针移到其他应用的窗口上，然后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請將游標移到其他 App 的視窗上，然後再試一次。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のアプリのウインドウにポインタを合わせて、もう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "포인터를 다른 앱의 윈도우 위로 옮긴 후 다시 시도하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewege den Zeiger auf ein Fenster einer anderen App und versuche es erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Placez le pointeur sur une fenêtre d’une autre app et réessayez."
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitúa el puntero sobre una ventana de otra app y vuelve a intentarlo."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coloca el puntero sobre una ventana de otra app y vuelve a intentarlo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posicione o cursor sobre uma janela de outro app e tente novamente."
+          }
+        }
+      }
+    },
     "recording.error.plan.window_display_not_found": {
       "extractionState": "manual",
       "localizations": {
@@ -18727,61 +18792,61 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press the record shortcut to record the whole screen to a MOV file; hold Shift with the shortcut to drag a rectangle and record just that region. Press the shortcut again to stop, then choose where to save the recording.\n\nEnable system audio to capture what you hear, and choose a microphone to also record your voice. Microphone recording requires the bundled app and microphone permission."
+            "value": "Press the record shortcut to record the whole screen to a MOV file; hold Shift with the shortcut to drag a rectangle and record just that region. Press the shortcut again to stop, then choose where to save the recording. To record a single window, point at it and use the window recording shortcut.\n\nEnable system audio to capture what you hear, and choose a microphone to also record your voice. Microphone recording requires the bundled app and microphone permission."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按录制快捷键将整个屏幕录制为 MOV 文件；按住 Shift 再按快捷键，可拖出矩形并仅录制该区域。再次按快捷键停止，然后选择录制的保存位置。\n\n启用系统音频可捕捉你听到的声音；选择麦克风还可录制你的声音。麦克风录制需要从 DoraZoom.app 运行，并授予麦克风权限。"
+            "value": "按录制快捷键将整个屏幕录制为 MOV 文件；按住 Shift 再按快捷键，可拖出矩形并仅录制该区域。再次按快捷键停止，然后选择录制的保存位置。要单独录制一个窗口，请将指针移到该窗口上，按下窗口录制快捷键。\n\n启用系统音频可捕捉你听到的声音；选择麦克风还可录制你的声音。麦克风录制需要从 DoraZoom.app 运行，并授予麦克风权限。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按錄製快速鍵將整個螢幕錄製為 MOV 檔案；按住 Shift 再按快速鍵，可拖出矩形並只錄製該區域。再次按快速鍵停止，然後選擇錄製內容的儲存位置。\n\n啟用系統音訊可擷取你聽到的聲音；選擇麥克風還可錄製你的聲音。麥克風錄製需要從 DoraZoom.app 執行，並授予麥克風權限。"
+            "value": "按錄製快速鍵將整個螢幕錄製為 MOV 檔案；按住 Shift 再按快速鍵，可拖出矩形並只錄製該區域。再次按快速鍵停止，然後選擇錄製內容的儲存位置。若要單獨錄製一個視窗，請將游標移到該視窗上，按下視窗錄製快速鍵。\n\n啟用系統音訊可擷取你聽到的聲音；選擇麥克風還可錄製你的聲音。麥克風錄製需要從 DoraZoom.app 執行，並授予麥克風權限。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "収録ショートカットを押すと画面全体を MOV ファイルに収録します。Shift を押しながらショートカットを使うと、長方形をドラッグしてその範囲だけを収録できます。もう一度ショートカットを押して停止し、収録の保存先を選択します。\n\nシステムオーディオを有効にすると聞こえている音を取り込み、マイクを選ぶと声も収録できます。マイク収録には DoraZoom.app からの実行とマイクへのアクセス許可が必要です。"
+            "value": "収録ショートカットを押すと画面全体を MOV ファイルに収録します。Shift を押しながらショートカットを使うと、長方形をドラッグしてその範囲だけを収録できます。もう一度ショートカットを押して停止し、収録の保存先を選択します。ウインドウだけを収録するには、そのウインドウにポインタを合わせ、ウインドウ収録のショートカットを押します。\n\nシステムオーディオを有効にすると聞こえている音を取り込み、マイクを選ぶと声も収録できます。マイク収録には DoraZoom.app からの実行とマイクへのアクセス許可が必要です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "녹화 단축키를 누르면 전체 화면을 MOV 파일로 녹화합니다. Shift와 함께 단축키를 누르면 직사각형을 드래그해 해당 영역만 녹화합니다. 단축키를 다시 눌러 중지한 다음 녹화 저장 위치를 선택합니다.\n\n시스템 오디오를 활성화하면 들리는 소리를 캡처하고, 마이크를 선택하면 목소리도 녹음할 수 있습니다. 마이크 녹음에는 DoraZoom.app 실행과 마이크 권한이 필요합니다."
+            "value": "녹화 단축키를 누르면 전체 화면을 MOV 파일로 녹화합니다. Shift와 함께 단축키를 누르면 직사각형을 드래그해 해당 영역만 녹화합니다. 단축키를 다시 눌러 중지한 다음 녹화 저장 위치를 선택합니다. 윈도우 하나만 녹화하려면 해당 윈도우 위에 포인터를 놓고 윈도우 녹화 단축키를 누르세요.\n\n시스템 오디오를 활성화하면 들리는 소리를 캡처하고, 마이크를 선택하면 목소리도 녹음할 수 있습니다. 마이크 녹음에는 DoraZoom.app 실행과 마이크 권한이 필요합니다."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drücke den Aufnahmekurzbefehl, um den gesamten Bildschirm als MOV-Datei aufzunehmen. Halte zusätzlich Shift gedrückt, um ein Rechteck zu ziehen und nur diesen Bereich aufzunehmen. Drücke den Kurzbefehl erneut zum Beenden und wähle anschließend den Speicherort.\n\nAktiviere Systemaudio, um den wiedergegebenen Ton aufzunehmen, und wähle ein Mikrofon für deine Stimme aus. Für die Mikrofonaufnahme muss DoraZoom über DoraZoom.app ausgeführt werden und die Mikrofonberechtigung erteilt sein."
+            "value": "Drücke den Aufnahmekurzbefehl, um den gesamten Bildschirm als MOV-Datei aufzunehmen. Halte zusätzlich Shift gedrückt, um ein Rechteck zu ziehen und nur diesen Bereich aufzunehmen. Drücke den Kurzbefehl erneut zum Beenden und wähle anschließend den Speicherort. Für die Aufnahme eines einzelnen Fensters bewege den Zeiger darauf und drücke den Kurzbefehl für die Fensteraufnahme.\n\nAktiviere Systemaudio, um den wiedergegebenen Ton aufzunehmen, und wähle ein Mikrofon für deine Stimme aus. Für die Mikrofonaufnahme muss DoraZoom über DoraZoom.app ausgeführt werden und die Mikrofonberechtigung erteilt sein."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appuyez sur le raccourci d’enregistrement pour enregistrer tout l’écran dans un fichier MOV ; maintenez Shift avec le raccourci pour tracer un rectangle et n’enregistrer que cette zone. Appuyez de nouveau sur le raccourci pour arrêter, puis choisissez où enregistrer la vidéo.\n\nActivez le son du système pour capturer ce que vous entendez et choisissez un microphone pour enregistrer votre voix. Pour enregistrer le microphone, DoraZoom doit être exécuté depuis DoraZoom.app et disposer de l’autorisation d’accès au microphone."
+            "value": "Appuyez sur le raccourci d’enregistrement pour enregistrer tout l’écran dans un fichier MOV ; maintenez Shift avec le raccourci pour tracer un rectangle et n’enregistrer que cette zone. Appuyez de nouveau sur le raccourci pour arrêter, puis choisissez où enregistrer la vidéo. Pour enregistrer une seule fenêtre, placez le pointeur dessus et utilisez le raccourci d’enregistrement de fenêtre.\n\nActivez le son du système pour capturer ce que vous entendez et choisissez un microphone pour enregistrer votre voix. Pour enregistrer le microphone, DoraZoom doit être exécuté depuis DoraZoom.app et disposer de l’autorisation d’accès au microphone."
           }
         },
         "es-ES": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pulsa el atajo de grabación para grabar toda la pantalla en un archivo MOV; mantén Shift con el atajo para dibujar un rectángulo y grabar solo esa zona. Vuelve a pulsar el atajo para detener la grabación y elige dónde guardarla.\n\nActiva el audio del sistema para capturar lo que oyes y elige un micrófono para grabar también tu voz. Para grabar el micrófono, DoraZoom debe ejecutarse desde DoraZoom.app y tener permiso para usarlo."
+            "value": "Pulsa el atajo de grabación para grabar toda la pantalla en un archivo MOV; mantén Shift con el atajo para dibujar un rectángulo y grabar solo esa zona. Vuelve a pulsar el atajo para detener la grabación y elige dónde guardarla. Para grabar una sola ventana, sitúa el puntero sobre ella y usa el atajo de grabación de ventanas.\n\nActiva el audio del sistema para capturar lo que oyes y elige un micrófono para grabar también tu voz. Para grabar el micrófono, DoraZoom debe ejecutarse desde DoraZoom.app y tener permiso para usarlo."
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Presiona el atajo de grabación para grabar toda la pantalla en un archivo MOV; mantén Shift con el atajo para dibujar un rectángulo y grabar solo esa área. Vuelve a presionar el atajo para detener la grabación y elige dónde guardarla.\n\nActiva el audio del sistema para capturar lo que escuchas y elige un micrófono para grabar también tu voz. Para grabar el micrófono, DoraZoom debe ejecutarse desde DoraZoom.app y tener permiso para usarlo."
+            "value": "Presiona el atajo de grabación para grabar toda la pantalla en un archivo MOV; mantén Shift con el atajo para dibujar un rectángulo y grabar solo esa área. Vuelve a presionar el atajo para detener la grabación y elige dónde guardarla. Para grabar una sola ventana, coloca el puntero sobre ella y usa el atajo de grabación de ventanas.\n\nActiva el audio del sistema para capturar lo que escuchas y elige un micrófono para grabar también tu voz. Para grabar el micrófono, DoraZoom debe ejecutarse desde DoraZoom.app y tener permiso para usarlo."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pressione o atalho de gravação para gravar a tela inteira em um arquivo MOV; segure Shift com o atalho para desenhar um retângulo e gravar somente essa área. Pressione o atalho novamente para parar e escolha onde salvar a gravação.\n\nAtive o áudio do sistema para capturar o que você ouve e escolha um microfone para gravar sua voz também. Para gravar o microfone, o DoraZoom deve ser executado a partir do DoraZoom.app e ter permissão para usá-lo."
+            "value": "Pressione o atalho de gravação para gravar a tela inteira em um arquivo MOV; segure Shift com o atalho para desenhar um retângulo e gravar somente essa área. Pressione o atalho novamente para parar e escolha onde salvar a gravação. Para gravar uma única janela, posicione o cursor sobre ela e use o atalho de gravação de janela.\n\nAtive o áudio do sistema para capturar o que você ouve e escolha um microfone para gravar sua voz também. Para gravar o microfone, o DoraZoom deve ser executado a partir do DoraZoom.app e ter permissão para usá-lo."
           }
         }
       }
@@ -20147,6 +20212,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gravação:"
+          }
+        }
+      }
+    },
+    "settings.shortcuts.record_window": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record Window Under Pointer:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制指针下的窗口："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "錄製游標下的視窗："
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ポインタの下のウインドウを収録："
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "포인터 아래 윈도우 녹화:"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenster unter dem Zeiger aufnehmen:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer la fenêtre sous le pointeur :"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabar la ventana bajo el puntero:"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabar la ventana bajo el puntero:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravar janela sob o cursor:"
           }
         }
       }
