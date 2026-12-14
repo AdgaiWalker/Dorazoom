@@ -15,6 +15,8 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
     private let onRestartApp: () -> Void
     private let onPermissionResolved: () -> Void
     private let appBundleURLProvider: () -> URL
+    private let duplicateBundlesProvider: () -> [URL]
+    private let onRevealDuplicates: ([URL]) -> Void
 
     private(set) var panel: NSPanel?
     private(set) var activeKind: PermissionCenterKind?
@@ -43,13 +45,17 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         onReopenSystemSettings: @escaping (PermissionCenterKind) -> Void,
         onRestartApp: @escaping () -> Void,
         onPermissionResolved: @escaping () -> Void = {},
-        appBundleURLProvider: @escaping () -> URL = { Bundle.main.bundleURL }
+        appBundleURLProvider: @escaping () -> URL = { Bundle.main.bundleURL },
+        duplicateBundlesProvider: @escaping () -> [URL] = { InstallLocationGuard.currentAssessment().duplicateBundleURLs },
+        onRevealDuplicates: @escaping ([URL]) -> Void = { InstallLocationGuard.revealDuplicateBundles($0) }
     ) {
         self.planProvider = planProvider
         self.onReopenSystemSettings = onReopenSystemSettings
         self.onRestartApp = onRestartApp
         self.onPermissionResolved = onPermissionResolved
         self.appBundleURLProvider = appBundleURLProvider
+        self.duplicateBundlesProvider = duplicateBundlesProvider
+        self.onRevealDuplicates = onRevealDuplicates
         super.init()
     }
 
@@ -258,12 +264,22 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         displayedState = state
         let bundleURL = appBundleURLProvider()
         let appName = bundleURL.pathExtension == "app" ? bundleURL.deletingPathExtension().lastPathComponent : AppInfo.productName
+        let duplicates = duplicateBundlesProvider()
+        let duplicateWarning: String? = duplicates.isEmpty
+            ? nil
+            : AppLocalization.format(
+                "install_guard.duplicate_warning",
+                defaultValue: "Found %d other DoraZoom copies on this Mac, which can break permissions after relaunch.",
+                duplicates.count
+            )
         let iconImage = DoraZoomAppIcon.loadColorIcon() ?? NSApp.applicationIconImage ?? NSImage(size: NSSize(width: 24, height: 24))
         let view = PermissionDragGuideCardView(
             prompt: Self.promptText(for: kind, state: state, appName: appName),
             staleToggleHint: Self.staleToggleHintText(for: state, appName: appName),
+            duplicateWarning: duplicateWarning,
             state: state, appURL: bundleURL, appName: appName, appIcon: iconImage,
             onRestart: { [weak self] in self?.onRestartApp() },
+            onRevealDuplicates: { [weak self] in self?.onRevealDuplicates(duplicates) },
             onClose: { [weak self] in self?.close() }
         )
         let host = NSHostingView(rootView: view)
@@ -319,11 +335,13 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
 private struct PermissionDragGuideCardView: View {
     let prompt: String
     let staleToggleHint: String?
+    let duplicateWarning: String?
     let state: PermissionCenterRowState
     let appURL: URL
     let appName: String
     let appIcon: NSImage
     let onRestart: () -> Void
+    let onRevealDuplicates: () -> Void
     let onClose: () -> Void
 
     private var iconSpec: (name: String, color: Color) {
@@ -376,6 +394,20 @@ private struct PermissionDragGuideCardView: View {
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let duplicateWarning {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(duplicateWarning)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(
+                            AppLocalization.string("install_guard.reveal_duplicates", defaultValue: "Show Older Copies in Finder"),
+                            action: onRevealDuplicates
+                        )
+                        .controlSize(.small)
+                    }
                 }
 
                 if state == .needsSettings {

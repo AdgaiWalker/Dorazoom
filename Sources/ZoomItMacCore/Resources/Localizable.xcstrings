@@ -4746,6 +4746,526 @@
         }
       }
     },
+    "install_guard.duplicate_warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Found %d other DoraZoom copies on this Mac, which can break permissions after relaunch."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测到这台 Mac 上还有 %d 份其他 DoraZoom 副本，可能导致授权后无法打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偵測到這台 Mac 上還有 %d 份其他 DoraZoom 副本，可能導致授權後無法開啟。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac に他の DoraZoom のコピーが %d 件見つかりました。再起動後に権限が正常に機能しない原因になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac에 다른 DoraZoom 사본이 %d개 더 있어 재시작 후 권한 오류가 발생할 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Mac wurden %d weitere Kopien von DoraZoom gefunden, was nach einem Neustart Berechtigungen stören kann."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d autres copies de DoraZoom ont été détectées sur ce Mac, ce qui peut perturber les autorisations après redémarrage."
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se encontraron %d otras copias de DoraZoom en este Mac, lo que puede afectar a los permisos tras reiniciar."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se encontraron %d otras copias de DoraZoom en esta Mac, lo que puede afectar los permisos al reiniciar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foram encontradas %d outras cópias do DoraZoom neste Mac, o que pode afetar as permissões ao reiniciar."
+          }
+        }
+      }
+    },
+    "install_guard.move_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Applications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移动并重新打开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動並重新開啟"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリケーションへ移動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응용 프로그램으로 이동"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Programme verschieben"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer dans Applications"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover a Aplicaciones"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover a Aplicaciones"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para Aplicativos"
+          }
+        }
+      }
+    },
+    "install_guard.move_failed_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please drag DoraZoom.app into your Applications folder in Finder and open it from there."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在访达中手动将 DoraZoom.app 拖入“应用程序”文件夹，再从那里打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在 Finder 中手動將 DoraZoom.app 拖入「應用程式」資料夾，再從該處開啟。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder で DoraZoom.app をアプリケーションフォルダに手動でドラッグし、そこから開いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder에서 DoraZoom.app을 응용 프로그램 폴더로 직접 드래그한 뒤 거기서 열어 주세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitte ziehe DoraZoom.app im Finder manuell in den Programme-Ordner und öffne es von dort."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veuillez faire glisser manuellement DoraZoom.app dans votre dossier Applications dans le Finder, puis ouvrez-la depuis cet emplacement."
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastra manualmente DoraZoom.app a tu carpeta Aplicaciones en el Finder y ábrela desde allí."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastra manualmente DoraZoom.app a tu carpeta Aplicaciones en Finder y ábrela desde ahí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arraste manualmente o DoraZoom.app para a pasta Aplicativos no Finder e abra-o por lá."
+          }
+        }
+      }
+    },
+    "install_guard.move_failed_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Move DoraZoom Automatically"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法自动移动 DoraZoom"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法自動移動 DoraZoom"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom を自動的に移動できませんでした"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom을 자동으로 이동할 수 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom konnte nicht automatisch verschoben werden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de déplacer DoraZoom automatiquement"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo mover DoraZoom automáticamente"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo mover DoraZoom automáticamente"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível mover o DoraZoom automaticamente"
+          }
+        }
+      }
+    },
+    "install_guard.move_later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫不"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "後で"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Später"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus tard"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não"
+          }
+        }
+      }
+    },
+    "install_guard.move_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom is currently running from a temporary folder or disk image. Moving it to Applications keeps macOS Screen Recording permissions stable across updates and prevents duplicate app conflicts."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom 当前正从磁盘映像或临时下载目录运行。移动到“应用程序”文件夹可避免后续更新掉 macOS 屏幕录制权限，并防止多副本冲突。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom 目前正從磁碟映像或暫存下載資料夾執行。移至「應用程式」資料夾可確保後續更新維持 macOS 螢幕錄製權限穩定，並避免多副本衝突。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom は現在ディスクイメージまたは一時フォルダから実行されています。アプリケーションフォルダに移動すると、アップデート後も macOS の画面収録権限が維持され、重複コピーの競合を防げます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom이 현재 디스크 이미지나 임시 폴더에서 실행 중입니다. 응용 프로그램 폴더로 이동하면 업데이트 후에도 macOS 화면 녹화 권한이 유지되고 중복 앱 충돌을 방지할 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom wird derzeit aus einem temporären Ordner oder einem Festplattenimage ausgeführt. Das Verschieben in den Programme-Ordner hält macOS Bildschirmaufnahme-Berechtigungen stabil und verhindert Konflikte durch doppelte Kopien."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom s’exécute actuellement depuis un dossier temporaire ou une image disque. Le déplacer dans Applications stabilise les autorisations d’enregistrement d’écran macOS lors des mises à jour et évite les conflits de doublons."
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom se está ejecutando desde una carpeta temporal o una imagen de disco. Moverlo a Aplicaciones mantiene estables los permisos de grabación de pantalla de macOS al actualizar y evita conflictos por copias duplicadas."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom se está ejecutando desde una carpeta temporal o una imagen de disco. Moverlo a Aplicaciones mantiene estables los permisos de grabación de pantalla de macOS en las actualizaciones y evita conflictos por copias duplicadas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O DoraZoom está sendo executado de uma pasta temporária ou imagem de disco. Movê-lo para Aplicativos mantém as permissões de gravação de tela do macOS estáveis em atualizações e evita conflitos de cópias duplicadas."
+          }
+        }
+      }
+    },
+    "install_guard.move_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move DoraZoom to Applications?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将 DoraZoom 移至“应用程序”文件夹？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將 DoraZoom 移至「應用程式」資料夾？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom をアプリケーションフォルダに移動しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom을 응용 프로그램 폴더로 이동할까요?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoraZoom in den Programme-Ordner verschieben?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer DoraZoom dans Applications ?"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Mover DoraZoom a Aplicaciones?"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Mover DoraZoom a Aplicaciones?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover o DoraZoom para Aplicativos?"
+          }
+        }
+      }
+    },
+    "install_guard.reveal_duplicates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Older Copies in Finder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在访达中显示旧副本"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中顯示舊副本"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder で古いコピーを表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder에서 이전 사본 보기"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alte Kopien im Finder zeigen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher les anciennes copies dans le Finder"
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar copias antiguas en el Finder"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar copias anteriores en Finder"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar cópias antigas no Finder"
+          }
+        }
+      }
+    },
     "launch_at_login.unavailable": {
       "extractionState": "manual",
       "localizations": {

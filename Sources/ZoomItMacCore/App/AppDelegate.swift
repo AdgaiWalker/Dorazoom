@@ -19,6 +19,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         guard SingleInstance.claimOrActivateExisting() else { NSApplication.shared.terminate(nil); return }
+#if !DORAZOOM_APP_STORE
+        if InstallLocationGuard.promptToMoveToApplicationsIfNeeded() { return }
+#endif
         DoraZoomAppIcon.apply()
 
         let settingsStore = UserDefaultsSettingsStore()

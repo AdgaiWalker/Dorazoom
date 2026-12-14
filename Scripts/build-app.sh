@@ -6,12 +6,12 @@ CONFIGURATION="${1:-debug}"
 ICON_SOURCE="$ROOT_DIR/Sources/ZoomItMacCore/Resources/DoraZoomColorIcon.png"
 ENTITLEMENTS="${ZOOMIT_ENTITLEMENTS:-$ROOT_DIR/Scripts/ZoomIt.entitlements}"
 
-# Local builds default to 1.1.2 when ZOOMIT_VERSION is absent. An explicitly
+# Local builds default to 1.1.3 when ZOOMIT_VERSION is absent. An explicitly
 # empty value still fails, which prevents a queued official build from silently
 # using the development default. Restrict the value to dotted numeric
 # components so it is valid for both macOS bundle version keys and cannot
 # inject content into the generated plist.
-VERSION="${ZOOMIT_VERSION-1.1.2}"
+VERSION="${ZOOMIT_VERSION-1.1.3}"
 VERSION_PATTERN='^[0-9]+\.[0-9]+(\.[0-9]+)?$'
 if [[ ! "$VERSION" =~ $VERSION_PATTERN ]]; then
     echo "error: ZOOMIT_VERSION must be a dotted numeric version such as 1.0 or 1.0.0 (got '$VERSION')." >&2
@@ -26,7 +26,13 @@ case "${ZOOMIT_REQUIRE_RELEASE_VERSION:-false}" in
         ;;
 esac
 
-BUILD_NUMBER="${ZOOMIT_BUILD_NUMBER:-$VERSION}"
+# Encode dotted version MAJOR.MINOR[.PATCH] into a strictly monotonic integer
+# build number (e.g., 1.1.3 -> 10103) so CFBundleVersion is always higher than
+# historical App Store build numbers (4.0.1 / 5) and LaunchServices always
+# resolves to the newest build.
+IFS='.' read -r _ver_major _ver_minor _ver_patch <<< "$VERSION"
+DEFAULT_BUILD_NUMBER="$(( 10#${_ver_major:-0} * 10000 + 10#${_ver_minor:-0} * 100 + 10#${_ver_patch:-0} ))"
+BUILD_NUMBER="${ZOOMIT_BUILD_NUMBER:-$DEFAULT_BUILD_NUMBER}"
 BUILD_NUMBER_PATTERN='^[0-9]+(\.[0-9]+){0,2}$'
 if [[ ! "$BUILD_NUMBER" =~ $BUILD_NUMBER_PATTERN ]]; then
     echo "error: ZOOMIT_BUILD_NUMBER must be a numeric build such as 4 or 1.0.1 (got '$BUILD_NUMBER')." >&2
