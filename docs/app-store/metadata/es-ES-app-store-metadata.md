@@ -4,28 +4,6 @@
 > Idioma de App Store Connect: **Español (España)**
 > Configuración regional de la app: `es-ES`
 
-## 0. Resumen de localización
-
-| Elemento | Valor |
-|---|---|
-| Configuración regional | `es-ES` |
-| String Catalog | Se gestiona en el flujo compartido del catálogo; este documento no afirma que el catálogo esté completo |
-| InfoPlist.strings | `Sources/ZoomItMacCore/Resources/es-ES.lproj/InfoPlist.strings` |
-| Comportamiento del idioma | `system_only`; sigue el idioma de la app o del sistema en macOS |
-| Datos localizados persistentes | Este trabajo de metadatos no añade textos de presentación localizados a los datos persistentes |
-| Límite de IA | Comparte contexto visual con herramientas de IA que ya utiliza el usuario; no afirma tener IA integrada |
-
-## 1. Límites de App Store Connect
-
-| Campo | Límite |
-|---|---:|
-| Nombre de la app | 30 caracteres |
-| Subtítulo | 30 caracteres |
-| Texto promocional | 170 caracteres |
-| Descripción | 4000 caracteres |
-| Palabras clave | 100 caracteres |
-| Novedades | 4000 caracteres |
-
 ## 2. Metadatos
 
 ### 2.1 App Name

@@ -4,28 +4,6 @@
 > App Store Connect language: **English (U.S.)**
 > App binary locale: `en` (development language)
 
-## 0. Localization audit summary
-
-| Item | Value |
-|---|---|
-| App locale | `en` |
-| String Catalog | Managed in the shared catalog workstream; this document does not claim catalog completion |
-| InfoPlist.strings | `Sources/ZoomItMacCore/Resources/en.lproj/InfoPlist.strings` |
-| Language behavior | `system_only`; follows the macOS per-app/system language |
-| Persisted localized data | No localized display values introduced by this metadata work |
-| AI claim boundary | Shares visual context with AI tools the user already uses; no built-in AI claim |
-
-## 1. App Store Connect checklist
-
-| Field | Limit |
-|---|---:|
-| App name | 30 characters |
-| Subtitle | 30 characters |
-| Promotional text | 170 characters |
-| Description | 4,000 characters |
-| Keywords | 100 characters |
-| What's New | 4,000 characters |
-
 ## 2. Metadata
 
 ### 2.1 App Name

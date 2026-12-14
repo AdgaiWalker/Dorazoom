@@ -100,6 +100,48 @@ final class PrivacyBlurAndClearUndoTests: XCTestCase {
         }
     }
 
+    func testDimensionMismatchBlurRendererDegradesFailClosedWithoutLeakingSecret() throws {
+        let p3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+        let src = try makeSecretOnBackgroundImage(
+            width: 48, height: 48,
+            bg: [1, 1, 1, 1],
+            secret: [0.9, 0.1, 0.1, 1],
+            space: p3
+        )
+        let secretPixel = rgba(src, 24, 24, space: p3)
+        let wrongSmall = try makeSecretOnBackgroundImage(
+            width: 4, height: 4,
+            bg: [0.9, 0.1, 0.1, 1],
+            secret: [0.9, 0.1, 0.1, 1],
+            space: p3
+        )
+        let wrongLarge = try makeSecretOnBackgroundImage(
+            width: 96, height: 96,
+            bg: [0.9, 0.1, 0.1, 1],
+            secret: [0.9, 0.1, 0.1, 1],
+            space: p3
+        )
+        let tap = AnnotationRenderOperation(
+            kind: .blurFreehand,
+            points: [CGPoint(x: 24, y: 24)],
+            style: AnnotationStyle(color: .black, rootWidth: 14, alpha: 1),
+            text: "", fontSize: 20, fontName: "", rightAligned: false, calloutNumber: nil
+        )
+
+        for mismatched in [wrongSmall, wrongLarge] {
+            let out = try XCTUnwrap(PrivacyAnnotationCompositor.composite(
+                source: src,
+                operations: [tap],
+                contentToImageTransform: .identity,
+                blurRenderer: { _, _, _ in mismatched }
+            ))
+            XCTAssertEqual(out.colorSpace?.name, p3.name)
+            XCTAssertNotEqual(rgba(out, 24, 24, space: p3), secretPixel, "Wrong-dimension renderer must never leak raw secret")
+            XCTAssertEqual(rgba(out, 24, 24, space: p3), [0, 0, 0, 255], "Wrong-dimension renderer must degrade fail-closed")
+            XCTAssertEqual(rgba(out, 2, 2, space: p3), rgba(src, 2, 2, space: p3))
+        }
+    }
+
     func testDeterministicCPUBlurFallbackPreservesDisplayP3AndBlursEdgeClippedStrokes() throws {
         let p3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
         let src = makeChecker(width: 64, height: 64, space: p3)

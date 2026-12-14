@@ -4,28 +4,6 @@
 > App Store Connect 语言：**Chinese (Simplified)**
 > App 二进制 locale：`zh-Hans`
 
-## 0. 本地化审计摘要
-
-| 项目 | 值 |
-|---|---|
-| App locale | `zh-Hans` |
-| String Catalog | 由共享目录工作流统一维护；本文档不声明目录已全部完成 |
-| InfoPlist.strings | `Sources/ZoomItMacCore/Resources/zh-Hans.lproj/InfoPlist.strings` |
-| 语言消费模式 | `system_only`；跟随 macOS 的单 App / 系统语言 |
-| 持久化数据 | 本元数据任务未引入已翻译的持久化展示值 |
-| AI 表述边界 | 只描述向用户现有 AI 工具分享视觉上下文；不宣称内置 AI |
-
-## 1. App Store Connect 填写清单
-
-| 字段 | 上限 |
-|---|---:|
-| App 名称 | 30 字符 |
-| 副标题 | 30 字符 |
-| 推广文本 | 170 字符 |
-| 描述 | 4,000 字符 |
-| 关键词 | 100 字符 |
-| 此版本的新增内容 | 4,000 字符 |
-
 ## 2. 元数据
 
 ### 2.1 App 名称

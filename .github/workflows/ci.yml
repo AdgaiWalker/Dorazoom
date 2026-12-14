@@ -34,7 +34,7 @@ jobs:
           Scripts/verify-test-boundary.sh
           python3 Scripts/verify-release-metadata.py
           python3 Scripts/audit-architecture-invariants.py
-          python3 Scripts/audit-appstore-metadata.py
+          python3 Scripts/audit-appstore-metadata.py --forbid-audit-prose
           Scripts/phase7-preflight.sh --self-test
           Scripts/audit-install-surface.sh --self-test
 

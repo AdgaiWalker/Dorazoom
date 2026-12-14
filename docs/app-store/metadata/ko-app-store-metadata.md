@@ -4,28 +4,6 @@
 > App Store Connect 언어: **Korean**
 > App 바이너리 locale: `ko`
 
-## 0. 현지화 감사 요약
-
-| 항목 | 내용 |
-|---|---|
-| App locale | `ko` |
-| String Catalog | 공용 카탈로그 작업에서 일괄 관리하며, 이 문서는 전체 카탈로그 완료를 선언하지 않음 |
-| InfoPlist.strings | `Sources/ZoomItMacCore/Resources/ko.lproj/InfoPlist.strings` |
-| 언어 동작 | `system_only`; macOS의 App별/시스템 언어를 따름 |
-| 영구 데이터 | 이 메타데이터 작업은 번역된 표시 문자열을 영구 저장하지 않음 |
-| AI 표현 경계 | 사용자가 이미 쓰는 AI 도구와 시각적 맥락을 공유한다고만 설명하며, AI 내장 기능을 주장하지 않음 |
-
-## 1. App Store Connect 입력 목록
-
-| 필드 | 제한 |
-|---|---:|
-| App 이름 | 30자 |
-| 부제 | 30자 |
-| 홍보 문구 | 170자 |
-| 설명 | 4,000자 |
-| 키워드 | 100자 |
-| 새로운 기능 | 4,000자 |
-
 ## 2. 메타데이터
 
 ### 2.1 App Name

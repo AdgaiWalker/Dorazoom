@@ -4,28 +4,6 @@
 > App Store Connect-Sprache: **Deutsch**
 > App-Locale: `de`
 
-## 0. Zusammenfassung der Lokalisierung
-
-| Punkt | Wert |
-|---|---|
-| App-Locale | `de` |
-| String Catalog | Wird im gemeinsamen Katalog-Workstream gepflegt; dieses Dokument beansprucht keine vollständige Katalogabdeckung |
-| InfoPlist.strings | `Sources/ZoomItMacCore/Resources/de.lproj/InfoPlist.strings` |
-| Sprachverhalten | `system_only`; folgt der App- bzw. Systemsprache von macOS |
-| Persistierte lokalisierte Daten | Durch diese Metadatenarbeit werden keine lokalisierten Anzeigewerte gespeichert |
-| KI-Grenze | Teilt visuellen Kontext mit bereits genutzten KI-Tools; keine integrierte KI behauptet |
-
-## 1. App Store Connect-Grenzwerte
-
-| Feld | Limit |
-|---|---:|
-| App-Name | 30 Zeichen |
-| Untertitel | 30 Zeichen |
-| Werbetext | 170 Zeichen |
-| Beschreibung | 4.000 Zeichen |
-| Keywords | 100 Zeichen |
-| Neuigkeiten | 4.000 Zeichen |
-
 ## 2. Metadaten
 
 ### 2.1 App Name

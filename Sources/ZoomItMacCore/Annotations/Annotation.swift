@@ -1,6 +1,6 @@
 import AppKit
 
-enum AnnotationTool: Equatable, Sendable {
+enum AnnotationTool: CaseIterable, Equatable, Sendable {
     case pen
     case line
     case rectangle

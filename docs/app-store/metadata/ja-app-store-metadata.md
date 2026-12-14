@@ -4,28 +4,6 @@
 > App Store Connect 言語：**Japanese**
 > App バイナリの locale：`ja`
 
-## 0. ローカリゼーション監査概要
-
-| 項目 | 内容 |
-|---|---|
-| App locale | `ja` |
-| String Catalog | 共通カタログの作業で一元管理。本書ではカタログ全体の完了を宣言しない |
-| InfoPlist.strings | `Sources/ZoomItMacCore/Resources/ja.lproj/InfoPlist.strings` |
-| 言語の動作 | `system_only`。macOS の App ごと／システムの言語設定に従う |
-| 永続化データ | 本メタデータ作業では、翻訳済み表示文字列を永続化しない |
-| AI 表現の境界 | ユーザーが普段使う AI ツールに視覚的な文脈を共有できるとだけ記載し、AI 内蔵とは表現しない |
-
-## 1. App Store Connect 入力チェックリスト
-
-| フィールド | 上限 |
-|---|---:|
-| App 名 | 30 文字 |
-| サブタイトル | 30 文字 |
-| プロモーション用テキスト | 170 文字 |
-| 説明 | 4,000 文字 |
-| キーワード | 100 文字 |
-| このバージョンの最新情報 | 4,000 文字 |
-
 ## 2. メタデータ
 
 ### 2.1 App Name

@@ -4,28 +4,6 @@
 > Langue App Store Connect : **Français**
 > Locale de l’app : `fr`
 
-## 0. Résumé de la localisation
-
-| Élément | Valeur |
-|---|---|
-| Locale de l’app | `fr` |
-| String Catalog | Géré dans le chantier de catalogue partagé ; ce document ne prétend pas que le catalogue est complet |
-| InfoPlist.strings | `Sources/ZoomItMacCore/Resources/fr.lproj/InfoPlist.strings` |
-| Comportement linguistique | `system_only` ; suit la langue de l’app ou du système dans macOS |
-| Données localisées persistantes | Ce travail de métadonnées n’ajoute aucune valeur d’affichage localisée aux données persistantes |
-| Limite IA | Partage du contexte visuel avec les outils d’IA déjà utilisés ; aucune IA intégrée revendiquée |
-
-## 1. Limites App Store Connect
-
-| Champ | Limite |
-|---|---:|
-| Nom de l’app | 30 caractères |
-| Sous-titre | 30 caractères |
-| Texte promotionnel | 170 caractères |
-| Description | 4 000 caractères |
-| Mots-clés | 100 caractères |
-| Nouveautés | 4 000 caractères |
-
 ## 2. Métadonnées
 
 ### 2.1 App Name

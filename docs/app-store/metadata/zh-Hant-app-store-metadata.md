@@ -4,28 +4,6 @@
 > App Store Connect 語言：**Chinese (Traditional)**
 > App 二進位 locale：`zh-Hant`
 
-## 0. 本地化稽核摘要
-
-| 項目 | 值 |
-|---|---|
-| App locale | `zh-Hant` |
-| String Catalog | 由共用目錄工作流程統一維護；本文不宣稱目錄已全部完成 |
-| InfoPlist.strings | `Sources/ZoomItMacCore/Resources/zh-Hant.lproj/InfoPlist.strings` |
-| 語言模式 | `system_only`；跟隨 macOS 的單一 App / 系統語言 |
-| 持久化資料 | 本中繼資料工作未新增已翻譯的持久化顯示值 |
-| AI 表述邊界 | 只描述向使用者現有 AI 工具分享視覺脈絡；不宣稱內建 AI |
-
-## 1. App Store Connect 填寫清單
-
-| 欄位 | 上限 |
-|---|---:|
-| App 名稱 | 30 字元 |
-| 副標題 | 30 字元 |
-| 推廣文字 | 170 字元 |
-| 描述 | 4,000 字元 |
-| 關鍵字 | 100 字元 |
-| 此版本的新功能 | 4,000 字元 |
-
 ## 2. 中繼資料
 
 ### 2.1 App 名稱（App Name）

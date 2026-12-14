@@ -4,28 +4,6 @@
 > Idioma no App Store Connect: **Português (Brasil)**
 > Localidade do app: `pt-BR`
 
-## 0. Resumo da localização
-
-| Item | Valor |
-|---|---|
-| Localidade do app | `pt-BR` |
-| String Catalog | Gerenciado no fluxo compartilhado do catálogo; este documento não afirma que o catálogo esteja completo |
-| InfoPlist.strings | `Sources/ZoomItMacCore/Resources/pt-BR.lproj/InfoPlist.strings` |
-| Comportamento de idioma | `system_only`; segue o idioma do app ou do sistema no macOS |
-| Dados localizados persistentes | Este trabalho de metadados não adiciona textos localizados aos dados persistentes |
-| Limite de IA | Compartilha contexto visual com ferramentas de IA que a pessoa já usa; não afirma ter IA integrada |
-
-## 1. Limites do App Store Connect
-
-| Campo | Limite |
-|---|---:|
-| Nome do app | 30 caracteres |
-| Subtítulo | 30 caracteres |
-| Texto promocional | 170 caracteres |
-| Descrição | 4.000 caracteres |
-| Palavras-chave | 100 caracteres |
-| Novidades | 4.000 caracteres |
-
 ## 2. Metadados
 
 ### 2.1 App Name

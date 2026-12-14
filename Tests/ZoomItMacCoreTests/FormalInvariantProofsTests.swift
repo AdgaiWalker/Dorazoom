@@ -230,8 +230,23 @@ final class FormalInvariantProofsTests: XCTestCase {
     // MARK: - Theorem 5: AnnotationRenderPlan layering & normalization invariants
 
     func testTheorem_AnnotationRenderPlanLayerOrderAndNormalization() {
-        let tools: [AnnotationTool] = [.pen, .highlighter, .blur, .redact, .numberedCallout, .line, .arrow, .rectangle, .ellipse, .text]
-        let colors: [AnnotationColor] = [.red, .green, .blue, .yellow, .orange, .pink, .black, .white]
+        let tools = AnnotationTool.allCases
+        let colors = AnnotationColor.allCases
+        XCTAssertFalse(tools.isEmpty)
+        XCTAssertEqual(Set(tools), Set(AnnotationTool.allCases))
+
+        // Exhaustive deterministic pass over every AnnotationTool case so no future tool can be skipped silently.
+        let allToolsSample: [Annotation] = tools.enumerated().map { idx, tool in
+            Annotation(
+                tool: tool,
+                points: [CGPoint(x: 10, y: 10), CGPoint(x: 40, y: 40)],
+                style: AnnotationStyle(color: .red, rootWidth: 6, alpha: 0.4),
+                text: tool == .text ? "t\(idx)" : "",
+                calloutNumber: tool == .numberedCallout ? idx + 1 : nil
+            )
+        }
+        let allToolOps = AnnotationRenderPlan.operations(for: allToolsSample)
+        XCTAssertEqual(allToolOps.count, tools.count)
 
         PropertyTesting.forAll(
             "AnnotationRenderPlan ordering & style invariants",
