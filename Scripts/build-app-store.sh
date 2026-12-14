@@ -67,5 +67,17 @@ fi
 mkdir -p "${PKG_PATH:h}"
 cp "$EXPORTED_PKG" "$PKG_PATH"
 
+# Xcode's archive phase runs RegisterWithLaunchServices on the intermediate
+# store app inside DerivedData/xcarchive, which would otherwise hijack macOS
+# LaunchServices away from /Applications/DoraZoom.app on developer machines.
+LSREG="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+if [[ -x "$LSREG" ]]; then
+    "$LSREG" -u "$ARCHIVED_APP" 2>/dev/null || true
+    "$LSREG" -u "$DERIVED_DATA/Build/Intermediates.noindex/ArchiveIntermediates/DoraZoomStore/InstallationBuildProductsLocation/Applications/DoraZoom.app" 2>/dev/null || true
+    if [[ -d "/Applications/DoraZoom.app" ]]; then
+        "$LSREG" -f "/Applications/DoraZoom.app" 2>/dev/null || true
+    fi
+fi
+
 echo "Built Mac App Store archive: $ARCHIVE_PATH"
 echo "Built Mac App Store package: $PKG_PATH"

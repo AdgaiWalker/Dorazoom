@@ -335,6 +335,25 @@ final class ApplePermissionCenterTests: XCTestCase {
         XCTAssertTrue(guide.isVisible)
     }
 
+    func testPermissionDragGuideProvidesDirectFileURLWithoutBundleCopy() {
+        let appURL = URL(fileURLWithPath: "/Applications/DoraZoom.app")
+        let provider = PermissionDragGuidePanelController.makeFileURLDragProvider(for: appURL)
+        XCTAssertTrue(provider.hasItemConformingToTypeIdentifier("public.file-url"))
+        XCTAssertEqual(provider.registeredTypeIdentifiers, ["public.file-url"])
+
+        let exp = expectation(description: "file-url data loaded")
+        provider.loadDataRepresentation(forTypeIdentifier: "public.file-url") { data, error in
+            XCTAssertNil(error)
+            if let data, let decoded = URL(dataRepresentation: data, relativeTo: nil) {
+                XCTAssertEqual(decoded.path, "/Applications/DoraZoom.app")
+            } else {
+                XCTFail("Expected direct file URL payload")
+            }
+            exp.fulfill()
+        }
+        wait(for: [exp], timeout: 2.0)
+    }
+
     func testAppStorePermissionPlanOmitsInputCompatibilityRows() {
         let plan = PermissionCenterModel.plan(
             for: .init(

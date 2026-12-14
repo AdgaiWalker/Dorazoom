@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Compact, borderless floating card anchored over macOS System Settings'
 /// permission list for list-based privacy permissions (Screen Recording,
@@ -304,6 +305,15 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
             return AppLocalization.format("permission_drag_guide.prompt.drag", defaultValue: "Turn on “%1$@” in “%2$@”, or drag the app below into the list", appName, sectionName)
         }
     }
+    nonisolated static func makeFileURLDragProvider(for appURL: URL) -> NSItemProvider {
+        let provider = NSItemProvider()
+        let fileURLData = appURL.dataRepresentation
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
+            completion(fileURLData, nil)
+            return nil
+        }
+        return provider
+    }
 }
 
 private struct PermissionDragGuideCardView: View {
@@ -359,7 +369,7 @@ private struct PermissionDragGuideCardView: View {
                 .frame(height: 44)
                 .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 0.5))
-                .onDrag { NSItemProvider(object: appURL as NSURL) }
+                .onDrag { PermissionDragGuidePanelController.makeFileURLDragProvider(for: appURL) }
 
                 if let staleToggleHint {
                     Text(staleToggleHint)
