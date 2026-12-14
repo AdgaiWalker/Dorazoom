@@ -11,6 +11,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let permissionCenterRestartIntent = PermissionCenterRestartIntent()
     private let permissionRelaunchCoordinator = PermissionRelaunchCoordinator()
     private var permissionDragGuideController: PermissionDragGuidePanelController?
+#if !DORAZOOM_APP_STORE
+    private var updateController: AppUpdateController?
+#endif
     private var permissionPlanProvider: (() -> PermissionCenterPlan)?
     private var settingsProvider: (() -> AppSettings)?
     private var statusMenuRuntimeStatus: StatusMenuRuntimeStatus = .idle
@@ -131,6 +134,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         permissionPlanProvider = { permissionAdapter.plan() }
         settingsProvider = { settingsStore.load() }
 
+#if !DORAZOOM_APP_STORE
+        let updater = AppUpdateController(onAvailableUpdateChanged: { [weak self] _ in
+            self?.rebuildStatusMenu()
+        })
+        self.updateController = updater
+#endif
+
         let controller = AppController(
             settingsStore: settingsStore, fileAccess: fileAccessService, permissionService: permissionService,
             hotkeyService: hotkeyService, modeCoordinator: modeCoordinator,
@@ -138,6 +148,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             permissionArbiter: sharedPermissionArbiter,
             permissionRelaunchCoordinator: permissionRelaunchCoordinator,
             permissionPlanProvider: { permissionAdapter.plan() },
+            onCheckForUpdates: {
+#if !DORAZOOM_APP_STORE
+                updater.checkForUpdatesInteractively()
+#endif
+            },
             onMenuNeedsUpdate: { [weak self] in self?.rebuildStatusMenu() }
         )
         pasteCoordinator.onInputPostingPermissionNeeded = { [weak controller] in controller?.checkPermissions() }
@@ -162,6 +177,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async {
             recovery.presentPendingIfNeeded()
             controller.presentInitialLauncherIfNeeded(isLoginItemLaunch: isLoginLaunch)
+#if !DORAZOOM_APP_STORE
+            updater.checkInBackgroundIfDue()
+#endif
         }
     }
 
@@ -248,8 +266,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func rebuildStatusMenu() {
         guard statusItem != nil, let appController, let permissionPlanProvider, let settingsProvider else { return }
+#if !DORAZOOM_APP_STORE
+        let updateVer = updateController?.availableVersion
+#else
+        let updateVer: String? = nil
+#endif
         statusMenu = makeMenu(
-            StatusMenuPlan.make(status: statusMenuRuntimeStatus, permissions: permissionPlanProvider(), settings: settingsProvider()).topLevelItems,
+            StatusMenuPlan.make(
+                status: statusMenuRuntimeStatus,
+                permissions: permissionPlanProvider(),
+                settings: settingsProvider(),
+                availableUpdateVersion: updateVer
+            ).topLevelItems,
             controller: appController
         )
     }
@@ -290,6 +318,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         case .advancedEditor: #selector(AppController.openAdvancedEditor)
         case .permissions: #selector(AppController.checkPermissions)
         case .settings: #selector(AppController.showSettings)
+        case .checkForUpdates:
+#if DORAZOOM_APP_STORE
+            nil
+#else
+            #selector(AppController.checkForUpdates)
+#endif
         case .quit: #selector(AppController.quit)
         case .status, .screenshot, .coreSeparator, .moreFeatures, .managementSeparator, .quitSeparator: nil
         }

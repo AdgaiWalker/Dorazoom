@@ -1,12 +1,23 @@
 import AppKit
+import Combine
 import SwiftUI
 
 enum OverlayActionBarAction: Equatable, Sendable {
+    case selectTool(AnnotationTool)
+    case toggleText
+    case selectColor(AnnotationColor)
     case copyToAI
     case shareLink
     case autoRedactSecrets
     case undo
     case exit
+}
+
+@MainActor
+final class OverlayActionBarModel: ObservableObject {
+    @Published var activeTool: AnnotationTool = .pen
+    @Published var activeColor: AnnotationColor = .red
+    @Published var isTyping: Bool = false
 }
 
 /// Compact, behavior-triggered floating pill anchored at the bottom-center of
@@ -17,33 +28,44 @@ enum OverlayActionBarAction: Equatable, Sendable {
 @MainActor
 final class OverlayActionBarController {
     private(set) var panel: NSPanel?
+    private let model = OverlayActionBarModel()
     private var isTemporarilyHidden = false
     private var onAction: ((OverlayActionBarAction) -> Void)?
     private var onHoverChanged: ((Bool) -> Void)?
 
     var isVisible: Bool { panel?.isVisible == true && !isTemporarilyHidden }
+    var activeTool: AnnotationTool { model.activeTool }
+    var activeColor: AnnotationColor { model.activeColor }
 
     func show(
         on displayFrame: NSRect,
+        initialTool: AnnotationTool = .pen,
+        initialColor: AnnotationColor = .red,
         onAction: @escaping (OverlayActionBarAction) -> Void,
         onHoverChanged: @escaping (Bool) -> Void = { _ in }
     ) {
         self.onAction = onAction
         self.onHoverChanged = onHoverChanged
         self.isTemporarilyHidden = false
+        model.activeTool = initialTool
+        model.activeColor = initialColor
+        model.isTyping = false
 
         let panel = self.panel ?? makePanel()
         let content = OverlayActionBarHostView(
-            rootView: OverlayActionBarView(onAction: { [weak self] action in
-                self?.onAction?(action)
-            }),
+            rootView: OverlayActionBarView(
+                model: model,
+                onAction: { [weak self] action in
+                    self?.onAction?(action)
+                }
+            ),
             onHoverChanged: { [weak self] hovering in
                 self?.onHoverChanged?(hovering)
             }
         )
         panel.contentView = content
         let fitting = content.fittingSize
-        let size = NSSize(width: max(360, fitting.width), height: max(40, fitting.height))
+        let size = NSSize(width: max(540, fitting.width), height: max(42, fitting.height))
         let visibleFrame = NSScreen.screens.first { $0.frame.intersects(displayFrame) }?.visibleFrame ?? displayFrame
         let origin = Self.anchoredOrigin(barSize: size, within: visibleFrame, bottomMargin: 24)
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
@@ -61,6 +83,12 @@ final class OverlayActionBarController {
                 panel.animator().alphaValue = 1
             }
         }
+    }
+
+    func syncState(tool: AnnotationTool, color: AnnotationColor, isTyping: Bool = false) {
+        if model.activeTool != tool { model.activeTool = tool }
+        if model.activeColor != color { model.activeColor = color }
+        if model.isTyping != isTyping { model.isTyping = isTyping }
     }
 
     func setTemporarilyHidden(_ hidden: Bool) {
@@ -98,7 +126,7 @@ final class OverlayActionBarController {
 
     private func makePanel() -> NSPanel {
         let p = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 44),
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 44),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -157,17 +185,62 @@ private final class OverlayActionBarHostView: NSHostingView<OverlayActionBarView
 }
 
 private struct OverlayActionBarView: View {
+    @ObservedObject var model: OverlayActionBarModel
     let onAction: (OverlayActionBarAction) -> Void
+
+    private static let paletteColors: [AnnotationColor] = [.red, .yellow, .blue, .green]
 
     var body: some View {
         HStack(spacing: 4) {
+            // Compact mouse-friendly tools
+            toolButton(
+                symbol: "pencil.tip",
+                label: AppLocalization.string("overlay_bar.tool_pen", defaultValue: "Pen"),
+                isSelected: !model.isTyping && model.activeTool == .pen
+            ) { onAction(.selectTool(.pen)) }
+
+            toolButton(
+                symbol: "arrow.up.right",
+                label: AppLocalization.string("overlay_bar.tool_arrow", defaultValue: "Arrow"),
+                isSelected: !model.isTyping && model.activeTool == .arrow
+            ) { onAction(.selectTool(.arrow)) }
+
+            toolButton(
+                symbol: "rectangle",
+                label: AppLocalization.string("overlay_bar.tool_rectangle", defaultValue: "Rectangle"),
+                isSelected: !model.isTyping && model.activeTool == .rectangle
+            ) { onAction(.selectTool(.rectangle)) }
+
+            toolButton(
+                symbol: "1.circle",
+                label: AppLocalization.string("overlay_bar.tool_callout", defaultValue: "Step Number"),
+                isSelected: !model.isTyping && model.activeTool == .numberedCallout
+            ) { onAction(.selectTool(.numberedCallout)) }
+
+            toolButton(
+                symbol: "textformat",
+                label: AppLocalization.string("overlay_bar.tool_text", defaultValue: "Text"),
+                isSelected: model.isTyping
+            ) { onAction(.toggleText) }
+
+            divider
+
+            // Compact 4-color quick dots
+            HStack(spacing: 6) {
+                ForEach(Self.paletteColors, id: \.self) { color in
+                    colorDot(color, isSelected: model.activeColor == color)
+                }
+            }
+            .padding(.horizontal, 4)
+
+            divider
+
+            // Instant finish actions
             actionButton(
                 title: AppLocalization.string("overlay_bar.copy_ai", defaultValue: "Copy to AI"),
                 shortcut: "⏎",
                 isPrimary: true
             ) { onAction(.copyToAI) }
-
-            divider
 
             actionButton(
                 title: AppLocalization.string("overlay_bar.share_link", defaultValue: "Share Link"),
@@ -208,6 +281,46 @@ private struct OverlayActionBarView: View {
             .padding(.horizontal, 2)
     }
 
+    private func toolButton(
+        symbol: String,
+        label: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.76))
+                .frame(width: 28, height: 26)
+                .background(
+                    isSelected ? Color.white.opacity(0.22) : Color.white.opacity(0.001),
+                    in: Capsule()
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    private func colorDot(_ color: AnnotationColor, isSelected: Bool) -> some View {
+        Button(action: { onAction(.selectColor(color)) }) {
+            Circle()
+                .fill(Color(nsColor: color.nsColor))
+                .frame(width: 12, height: 12)
+                .overlay(
+                    Circle()
+                        .stroke(Color.white, lineWidth: isSelected ? 1.8 : 0)
+                        .padding(-2)
+                )
+                .frame(width: 18, height: 18)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(color.displayName)
+        .accessibilityLabel(color.displayName)
+    }
+
     private func actionButton(
         title: String,
         shortcut: String,
@@ -215,16 +328,16 @@ private struct OverlayActionBarView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 12.5, weight: isPrimary ? .semibold : .medium))
+                    .font(.system(size: 12, weight: isPrimary ? .semibold : .medium))
                     .foregroundStyle(isPrimary ? Color.white : Color.white.opacity(0.92))
                 Text(shortcut)
-                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
                     .foregroundStyle(isPrimary ? Color.white.opacity(0.85) : Color.white.opacity(0.5))
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
             .background(
                 isPrimary ? Color.accentColor : Color.white.opacity(0.001),
                 in: Capsule()

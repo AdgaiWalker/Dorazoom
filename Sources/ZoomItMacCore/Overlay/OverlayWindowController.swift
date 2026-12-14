@@ -10,6 +10,7 @@ final class OverlayWindowController {
     private var window: NSWindow?
     private weak var canvasView: ZoomCanvasView?
     private var viewportController: ZoomViewportController?
+    private var annotationController: AnnotationController?
     private var zoomDriver: DisplaySynchronizedZoomDriver?
     private let actionBarController = OverlayActionBarController()
 
@@ -71,14 +72,26 @@ final class OverlayWindowController {
         self.canvasView = canvasView
         self.window = window
         self.viewportController = viewportController
+        self.annotationController = annotationController
         canvasView.onStrokeActivityChanged = { [weak self] active in
             self?.actionBarController.setTemporarilyHidden(active)
         }
         actionBarController.show(
             on: capturedFrame.display.frame,
+            initialTool: annotationController.currentTool,
+            initialColor: annotationController.currentStyle.color,
             onAction: { [weak self] action in
                 guard let self else { return }
                 switch action {
+                case .selectTool(let tool):
+                    commandSink(.setTool(tool))
+                    self.syncActionBarState()
+                case .toggleText:
+                    commandSink(.toggleTyping(rightAligned: false))
+                    self.syncActionBarState()
+                case .selectColor(let color):
+                    commandSink(.setColor(color))
+                    self.syncActionBarState()
                 case .copyToAI:
                     self.canvasView?.triggerCopyToAIAndExit()
                 case .shareLink:
@@ -121,6 +134,7 @@ final class OverlayWindowController {
     func updateInteractionMode(_ mode: AppMode) {
         canvasView?.interactionMode = mode
         actionBarController.setTemporarilyHidden(mode == .typing)
+        syncActionBarState(isTyping: mode == .typing)
         requestRedraw()
     }
 
@@ -179,7 +193,17 @@ final class OverlayWindowController {
     }
 
     func requestRedraw() {
+        syncActionBarState()
         canvasView?.needsDisplay = true
+    }
+
+    private func syncActionBarState(isTyping: Bool? = nil) {
+        guard let annotationController else { return }
+        actionBarController.syncState(
+            tool: annotationController.currentTool,
+            color: annotationController.currentStyle.color,
+            isTyping: isTyping ?? (canvasView?.interactionMode == .typing)
+        )
     }
 
     func prepareForPresentedWindow() {
@@ -200,6 +224,7 @@ final class OverlayWindowController {
         window.orderOut(nil)
         canvasView = nil
         viewportController = nil
+        annotationController = nil
         self.window = nil
 
         // Defer the final close so the window and its content view are not

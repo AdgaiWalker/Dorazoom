@@ -3,7 +3,7 @@ import Foundation
 enum StatusMenuItemID: Equatable, Hashable, Sendable {
     case status, openLauncher, draw, staticZoom, liveZoom, screenshot, snipRegion, snipOCR, snipPreviousRegion, snipWindow
     case recordScreen, toggleRecordingPause, coreSeparator, moreFeatures, panorama, demoType, breakTimer
-    case advancedEditor, managementSeparator, permissions, settings, quitSeparator, quit
+    case advancedEditor, managementSeparator, permissions, settings, checkForUpdates, quitSeparator, quit
     var isSeparator: Bool { self == .coreSeparator || self == .managementSeparator || self == .quitSeparator }
 }
 
@@ -30,7 +30,9 @@ struct StatusMenuPlan: Equatable, Sendable {
     }
 
     static func make(status: StatusMenuRuntimeStatus, permissions: PermissionCenterPlan, settings: AppSettings,
-                     demoTypeAvailable: Bool = DemoTypeBuildAvailability.isIncludedInBuild) -> StatusMenuPlan {
+                     demoTypeAvailable: Bool = DemoTypeBuildAvailability.isIncludedInBuild,
+                     updatesAvailable: Bool = !InstallLocationPolicy.currentIsAppStoreBuild,
+                     availableUpdateVersion: String? = nil) -> StatusMenuPlan {
         let attention = permissions.requiresImmediateAttention
         var more: [StatusMenuItemPlan] = [
             cmd(.liveZoom, text("status_menu.live_zoom", "Live Zoom"), shortcut(settings.liveHotKeyCode, settings.liveHotKeyModifiers)),
@@ -65,7 +67,17 @@ struct StatusMenuPlan: Equatable, Sendable {
             .init(id: .moreFeatures, title: text("status_menu.more_features", "More Features"), children: more),
             .init(id: .managementSeparator, title: ""),
             .init(id: .permissions, title: attention ? text("status_menu.permissions.action_required", "Permissions · Action Required") : text("status_menu.permissions", "Permissions"), needsAttention: attention),
-            cmd(.settings, text("status_menu.settings", "Settings…"), .init(key: ",", modifiers: [.command])),
+            cmd(.settings, text("status_menu.settings", "Settings…"), .init(key: ",", modifiers: [.command]))
+        ]
+        if updatesAvailable {
+            let updateTitle: String = if let ver = availableUpdateVersion, !ver.isEmpty {
+                AppLocalization.format("status_menu.update_available", defaultValue: "Update to %@…", ver)
+            } else {
+                text("status_menu.check_for_updates", "Check for Updates…")
+            }
+            items.append(.init(id: .checkForUpdates, title: updateTitle, needsAttention: availableUpdateVersion != nil))
+        }
+        items += [
             .init(id: .quitSeparator, title: ""),
             cmd(.quit, text("status_menu.quit", "Quit DoraZoom"), .init(key: "q", modifiers: [.command]))
         ]

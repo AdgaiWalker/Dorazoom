@@ -11,6 +11,7 @@ final class AppController: NSObject {
     private let permissionArbiter: PermissionFlowArbiter
     private let permissionRelaunchCoordinator: PermissionRelaunchCoordinator?
     private let permissionPlanProvider: () -> PermissionCenterPlan
+    private let onCheckForUpdates: (() -> Void)?
     private let onMenuNeedsUpdate: () -> Void
 
     private lazy var launcherWindowController = LauncherWindowController { [weak self] action in
@@ -65,6 +66,7 @@ final class AppController: NSObject {
         permissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter(),
         permissionRelaunchCoordinator: PermissionRelaunchCoordinator? = nil,
         permissionPlanProvider: @escaping () -> PermissionCenterPlan = { .init(rows: [], platformBoundary: .simulatedOnly) },
+        onCheckForUpdates: (() -> Void)? = nil,
         onMenuNeedsUpdate: @escaping () -> Void
     ) {
         self.settingsStore = settingsStore
@@ -76,6 +78,7 @@ final class AppController: NSObject {
         self.permissionArbiter = permissionArbiter
         self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
         self.permissionPlanProvider = permissionPlanProvider
+        self.onCheckForUpdates = onCheckForUpdates
         self.onMenuNeedsUpdate = onMenuNeedsUpdate
         super.init()
     }
@@ -213,6 +216,12 @@ final class AppController: NSObject {
     @objc func checkPermissions() {
         settingsWindowController.show(section: .permissions)
     }
+
+#if !DORAZOOM_APP_STORE
+    @objc func checkForUpdates() {
+        onCheckForUpdates?()
+    }
+#endif
 
     func applicationBecameActive() {
         permissionCenterCoordinator.applicationBecameActive()
