@@ -80,7 +80,7 @@ final class TransientFeedbackWindowController: TransientFeedbackPresenting {
             backing: .buffered,
             defer: false
         )
-        panel.level = .statusBar
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         panel.backgroundColor = .clear
         panel.isOpaque = false

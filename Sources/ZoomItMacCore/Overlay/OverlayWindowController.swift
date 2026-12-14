@@ -11,6 +11,7 @@ final class OverlayWindowController {
     private weak var canvasView: ZoomCanvasView?
     private var viewportController: ZoomViewportController?
     private var zoomDriver: DisplaySynchronizedZoomDriver?
+    private let actionBarController = OverlayActionBarController()
 
     func show(
         frame capturedFrame: CapturedFrame,
@@ -70,6 +71,30 @@ final class OverlayWindowController {
         self.canvasView = canvasView
         self.window = window
         self.viewportController = viewportController
+        canvasView.onStrokeActivityChanged = { [weak self] active in
+            self?.actionBarController.setTemporarilyHidden(active)
+        }
+        actionBarController.show(
+            on: capturedFrame.display.frame,
+            onAction: { [weak self] action in
+                guard let self else { return }
+                switch action {
+                case .copyToAI:
+                    self.canvasView?.triggerCopyToAIAndExit()
+                case .shareLink:
+                    commandSink(.shareLink)
+                case .autoRedactSecrets:
+                    commandSink(.autoRedactSecrets)
+                case .undo:
+                    commandSink(.undo)
+                case .exit:
+                    commandSink(.exit)
+                }
+            },
+            onHoverChanged: { [weak self] hovering in
+                self?.canvasView?.setExternalHUDHovered(hovering)
+            }
+        )
     }
 
     /// Drives the viewport's telescope zoom animation, redrawing each step, and
@@ -95,6 +120,7 @@ final class OverlayWindowController {
 
     func updateInteractionMode(_ mode: AppMode) {
         canvasView?.interactionMode = mode
+        actionBarController.setTemporarilyHidden(mode == .typing)
         requestRedraw()
     }
 
@@ -124,10 +150,14 @@ final class OverlayWindowController {
             onFinished()
             return
         }
+        actionBarController.setTemporarilyHidden(true)
         canvasView.beginRegionSnip(
             action: action,
             onPasteboardOutput: onPasteboardOutput,
-            onFinished: onFinished
+            onFinished: { [weak self] in
+                self?.actionBarController.setTemporarilyHidden(false)
+                onFinished()
+            }
         )
     }
     /// The overlay's window number, used to exclude it from live screen capture
@@ -153,6 +183,7 @@ final class OverlayWindowController {
     }
 
     func prepareForPresentedWindow() {
+        actionBarController.close()
         guard let window else { return }
         canvasView?.prepareForClose()
         window.level = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
@@ -161,6 +192,7 @@ final class OverlayWindowController {
     func close() {
         zoomDriver?.stop()
         zoomDriver = nil
+        actionBarController.close()
 
         guard let window else { return }
 

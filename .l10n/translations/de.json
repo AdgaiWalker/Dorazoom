@@ -95,6 +95,11 @@
   "launcher.status.ready": "Bereit",
   "launcher.status.recording": "Aufnahme",
   "launcher.window.title": "DoraZoom",
+  "overlay_bar.auto_redact": "Schwärzen",
+  "overlay_bar.copy_ai": "Für AI kopieren",
+  "overlay_bar.exit": "Fertig",
+  "overlay_bar.share_link": "Link teilen",
+  "overlay_bar.undo": "Rückgängig",
   "panorama.capture.cancelled": "Panorama abgebrochen",
   "panorama.capture.cancelled_empty": "Panorama abgebrochen — es wurde nichts aufgenommen",
   "panorama.capture.instruction.many_frames": "Panorama: Inhalt scrollen und zum Beenden erneut den Kurzbefehl drücken — %d Bilder",
@@ -389,5 +394,6 @@
   "status_menu.static_zoom": "Statischer Zoom",
   "status_menu.status.drawing": "Zeichnen",
   "status_menu.status.ready": "Bereit",
-  "status_menu.status.recording": "Aufnahme läuft"
+  "status_menu.status.recording": "Aufnahme läuft",
+  "status_menu.tooltip": "Linksklick zum Zeichnen · Rechtsklick für Menü"
 }

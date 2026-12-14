@@ -77,7 +77,9 @@ final class ZoomCanvasView: NSView {
     )
 
     var onPasteboardOutput: ((SnipPasteboardOutput) -> Void)?
+    var onStrokeActivityChanged: ((Bool) -> Void)?
     var isDrawingMode = false
+    private var isExternalHUDHovered = false
     private let smoothImage: Bool
     var interactionMode: AppMode = .staticZoom {
         didSet {
@@ -401,7 +403,7 @@ final class ZoomCanvasView: NSView {
         let tool = gestureTool(for: event) ?? annotationController.currentTool
         let pt = contentPoint(for: event)
         annotationController.setInsertionPoint(pt); annotationController.begin(at: pt, tool: tool)
-        isStroking = true; activeStrokeTool = tool; syncAllLayers(annotationsDirty: true)
+        isStroking = true; activeStrokeTool = tool; onStrokeActivityChanged?(true); syncAllLayers(annotationsDirty: true)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -429,6 +431,7 @@ final class ZoomCanvasView: NSView {
         if isSelectingRegion { finishRegionSnip(); return }
         if isDrawingMode && isStroking {
             annotationController.end(at: contentPoint(for: event)); isStroking = false; activeStrokeTool = nil
+            onStrokeActivityChanged?(false)
             syncAllLayers(annotationsDirty: true)
         }
     }
@@ -575,7 +578,7 @@ final class ZoomCanvasView: NSView {
 
     private func leaveDrawingModeFromRightClick() {
         guard isDrawingMode else { return }
-        if isStroking { annotationController.end(at: contentPoint(forViewPoint: pointerViewPoint)) }
+        if isStroking { annotationController.end(at: contentPoint(forViewPoint: pointerViewPoint)); onStrokeActivityChanged?(false) }
         exitDrawingMode(); syncAllLayers(annotationsDirty: true)
     }
 
@@ -651,7 +654,32 @@ final class ZoomCanvasView: NSView {
         CursorVisibilityGuard.shared.releaseHiddenCursor(token)
     }
 
+    func setExternalHUDHovered(_ hovered: Bool) {
+        guard hovered != isExternalHUDHovered else { return }
+        isExternalHUDHovered = hovered
+        if hovered {
+            showSystemCursor()
+            cursorLayer.isHidden = true
+        } else {
+            if window != nil && !liveZoomClickThrough && !isSelectingRegion {
+                hideSystemCursor()
+            }
+            cursorLayer.isHidden = false
+            syncAllLayers(annotationsDirty: false)
+        }
+    }
+
+    func triggerCopyToAIAndExit() {
+        if !annotationController.annotationSnapshot.isEmpty {
+            copySmartCroppedContextToPasteboard()
+        } else if let img = captureViewportImage() {
+            onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img)))
+        }
+        commandSink(.exit)
+    }
+
     func prepareForClose() {
+        isExternalHUDHovered = false
         endTextEditingSession(); stopLiveMouseTracking(); stopDrawingRightClickMonitor(); showSystemCursor()
     }
 

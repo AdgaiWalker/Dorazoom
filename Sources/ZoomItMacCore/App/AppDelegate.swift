@@ -3,6 +3,7 @@ import AppKit
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
+    private var statusMenu: NSMenu?
     private var appController: AppController?
     private var pasteCompatibilityEventTap: SystemPasteCompatibilityEventTap?
     private var controlVPasteHotkeyService: ControlVPasteHotkeyService?
@@ -211,16 +212,40 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeStatusItem(controller: AppController, plan: StatusMenuPlan) -> NSStatusItem {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.autosaveName = NSStatusItem.AutosaveName("com.duola.DoraZoom.statusItem")
+        statusMenu = makeMenu(plan.topLevelItems, controller: controller)
         if let button = item.button {
             if let img = Self.menuBarIcon() { button.image = img } else { button.title = AppInfo.productName }
+            button.toolTip = AppLocalization.string("status_menu.tooltip", defaultValue: "Left-click to draw · Right-click for menu")
+            button.target = self
+            button.action = #selector(statusItemClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
-        item.menu = makeMenu(plan.topLevelItems, controller: controller)
         return item
     }
 
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        let wantsMenu = statusMenuRuntimeStatus == .recording
+            || event?.type == .rightMouseUp
+            || event?.modifierFlags.contains(.control) == true
+            || event?.modifierFlags.contains(.option) == true
+        if wantsMenu {
+            showStatusMenu()
+        } else {
+            appController?.activateDrawWithoutZoom()
+        }
+    }
+
+    private func showStatusMenu() {
+        guard let statusItem, let statusMenu else { return }
+        statusItem.menu = statusMenu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
     private func rebuildStatusMenu() {
-        guard let statusItem, let appController, let permissionPlanProvider, let settingsProvider else { return }
-        statusItem.menu = makeMenu(
+        guard statusItem != nil, let appController, let permissionPlanProvider, let settingsProvider else { return }
+        statusMenu = makeMenu(
             StatusMenuPlan.make(status: statusMenuRuntimeStatus, permissions: permissionPlanProvider(), settings: settingsProvider()).topLevelItems,
             controller: appController
         )

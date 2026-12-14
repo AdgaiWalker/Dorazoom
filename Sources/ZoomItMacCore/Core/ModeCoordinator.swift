@@ -232,6 +232,9 @@ final class ModeCoordinator {
                 let result = try await uploader.upload(pngData: pngData, source: "macos", lang: lang)
                 guard let self else { return }
                 _ = self.copyStringToPasteboard(result.url.absoluteString)
+                if self.mode == .staticZoom || self.mode == .drawOnly || self.mode == .liveZoom, !self.isExiting {
+                    self.animateExit()
+                }
                 self.feedbackAdapter.present(.completed(.shareLinkCopied))
             } catch {
                 self?.feedbackAdapter.present(.error(AppLocalization.string(

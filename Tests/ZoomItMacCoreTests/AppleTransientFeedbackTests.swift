@@ -123,6 +123,34 @@ final class AppleTransientFeedbackTests: XCTestCase {
         XCTAssertEqual(presenter.window?.sharingType, NSWindow.SharingType.none)
         XCTAssertTrue(presenter.window?.styleMask.contains(.nonactivatingPanel) == true)
         XCTAssertFalse(presenter.window?.canBecomeKey == true)
+        XCTAssertGreaterThan(
+            presenter.window?.level.rawValue ?? 0,
+            NSWindow.Level.screenSaver.rawValue,
+            "Transient HUD must float above the fullscreen .screenSaver overlay"
+        )
+    }
+
+    @MainActor
+    func testOverlayActionBarFloatsAboveOverlayExcludesCaptureAndHidesDuringStrokes() {
+        let bar = OverlayActionBarController()
+        let displayFrame = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        bar.show(on: displayFrame, onAction: { _ in })
+        defer { bar.close() }
+
+        XCTAssertTrue(bar.isVisible)
+        XCTAssertEqual(bar.panel?.sharingType, NSWindow.SharingType.none)
+        XCTAssertGreaterThan(
+            bar.panel?.level.rawValue ?? 0,
+            NSWindow.Level.screenSaver.rawValue,
+            "Overlay action bar must float above the fullscreen .screenSaver overlay"
+        )
+        XCTAssertEqual(bar.panel?.ignoresMouseEvents, false)
+
+        bar.setTemporarilyHidden(true)
+        XCTAssertEqual(bar.panel?.ignoresMouseEvents, true)
+
+        bar.setTemporarilyHidden(false)
+        XCTAssertEqual(bar.panel?.ignoresMouseEvents, false)
     }
 }
 

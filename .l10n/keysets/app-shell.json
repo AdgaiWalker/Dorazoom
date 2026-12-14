@@ -81,6 +81,11 @@
   "launcher.status.ready": "Ready",
   "launcher.status.recording": "Recording",
   "launcher.window.title": "DoraZoom",
+  "overlay_bar.auto_redact": "Redact",
+  "overlay_bar.copy_ai": "Copy to AI",
+  "overlay_bar.exit": "Done",
+  "overlay_bar.share_link": "Share Link",
+  "overlay_bar.undo": "Undo",
   "permission_center.action.open_system_settings": "Open System Settings",
   "permission_center.action.request": "Request Permission",
   "permission_center.action.restart_app": "Restart DoraZoom",
@@ -152,5 +157,6 @@
   "status_menu.static_zoom": "Static Zoom",
   "status_menu.status.drawing": "Drawing",
   "status_menu.status.ready": "Ready",
-  "status_menu.status.recording": "Recording"
+  "status_menu.status.recording": "Recording",
+  "status_menu.tooltip": "Left-click to draw · Right-click for menu"
 }

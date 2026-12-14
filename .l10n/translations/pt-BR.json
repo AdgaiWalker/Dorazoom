@@ -95,6 +95,11 @@
   "launcher.status.ready": "Pronto",
   "launcher.status.recording": "Gravando",
   "launcher.window.title": "DoraZoom",
+  "overlay_bar.auto_redact": "Ocultar",
+  "overlay_bar.copy_ai": "Copiar p/ AI",
+  "overlay_bar.exit": "Sair",
+  "overlay_bar.share_link": "Compartilhar",
+  "overlay_bar.undo": "Desfazer",
   "panorama.capture.cancelled": "Panorama cancelado",
   "panorama.capture.cancelled_empty": "Panorama cancelado — nada foi capturado",
   "panorama.capture.instruction.many_frames": "Panorama: role o conteúdo e pressione o atalho novamente para terminar — %d quadros",
@@ -389,5 +394,6 @@
   "status_menu.static_zoom": "Zoom estático",
   "status_menu.status.drawing": "Desenhando",
   "status_menu.status.ready": "Pronto",
-  "status_menu.status.recording": "Gravando"
+  "status_menu.status.recording": "Gravando",
+  "status_menu.tooltip": "Clique esquerdo para desenhar · Clique direito para menu"
 }

@@ -95,6 +95,11 @@
   "launcher.status.ready": "準備完了",
   "launcher.status.recording": "収録中",
   "launcher.window.title": "DoraZoom",
+  "overlay_bar.auto_redact": "自動マスク",
+  "overlay_bar.copy_ai": "AIにコピー",
+  "overlay_bar.exit": "終了",
+  "overlay_bar.share_link": "リンク共有",
+  "overlay_bar.undo": "戻す",
   "panorama.capture.cancelled": "パノラマをキャンセルしました",
   "panorama.capture.cancelled_empty": "パノラマをキャンセルしました — 何も取り込まれていません",
   "panorama.capture.instruction.many_frames": "パノラマ：内容をスクロールし、もう一度ショートカットを押して終了 — %dフレーム",
@@ -389,5 +394,6 @@
   "status_menu.static_zoom": "静止ズーム",
   "status_menu.status.drawing": "描画中",
   "status_menu.status.ready": "準備完了",
-  "status_menu.status.recording": "収録中"
+  "status_menu.status.recording": "収録中",
+  "status_menu.tooltip": "左クリックですぐに描画・右クリックでメニュー"
 }

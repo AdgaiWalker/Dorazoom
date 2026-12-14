@@ -95,6 +95,11 @@
   "launcher.status.ready": "就緒",
   "launcher.status.recording": "錄製中",
   "launcher.window.title": "DoraZoom",
+  "overlay_bar.auto_redact": "自動打碼",
+  "overlay_bar.copy_ai": "複製給 AI",
+  "overlay_bar.exit": "結束",
+  "overlay_bar.share_link": "分享連結",
+  "overlay_bar.undo": "還原",
   "panorama.capture.cancelled": "已取消全景擷取",
   "panorama.capture.cancelled_empty": "已取消全景擷取 — 未擷取任何內容",
   "panorama.capture.instruction.many_frames": "全景擷取：捲動內容，然後再次按快速鍵完成 — %d 格畫面",
@@ -389,5 +394,6 @@
   "status_menu.static_zoom": "靜態縮放",
   "status_menu.status.drawing": "正在繪圖",
   "status_menu.status.ready": "就緒",
-  "status_menu.status.recording": "正在錄製"
+  "status_menu.status.recording": "正在錄製",
+  "status_menu.tooltip": "左鍵一鍵圈畫 · 右鍵開啟選單"
 }
