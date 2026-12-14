@@ -13,6 +13,9 @@ final class OverlayWindowController {
     private var annotationController: AnnotationController?
     private var zoomDriver: DisplaySynchronizedZoomDriver?
     private let actionBarController = OverlayActionBarController()
+    private var previousFrontmostApp: NSRunningApplication?
+    private var stashedBackgroundWindows: [NSWindow] = []
+    private var suppressPreviousAppRestore = false
 
     func show(
         frame capturedFrame: CapturedFrame,
@@ -63,6 +66,7 @@ final class OverlayWindowController {
             onPasteboardOutput: onPasteboardOutput
         )
         window.contentView = canvasView
+        stashBackgroundWindowsIfInactive(excluding: window)
         window.makeKeyAndOrderFront(nil)
         // Activate the app so NSCursor.hide() takes effect immediately; as a
         // menu-bar accessory the app is otherwise inactive and the hidden cursor
@@ -207,6 +211,7 @@ final class OverlayWindowController {
     }
 
     func prepareForPresentedWindow() {
+        suppressPreviousAppRestore = true
         actionBarController.close()
         guard let window else { return }
         canvasView?.prepareForClose()
@@ -218,7 +223,10 @@ final class OverlayWindowController {
         zoomDriver = nil
         actionBarController.close()
 
-        guard let window else { return }
+        guard let window else {
+            restorePreviousAppAndBackgroundWindows()
+            return
+        }
 
         canvasView?.prepareForClose()
         window.orderOut(nil)
@@ -227,10 +235,39 @@ final class OverlayWindowController {
         annotationController = nil
         self.window = nil
 
+        restorePreviousAppAndBackgroundWindows()
+
         // Defer the final close so the window and its content view are not
         // deallocated while still unwinding the key event that triggered exit.
         DispatchQueue.main.async {
             window.close()
+        }
+    }
+
+    private func stashBackgroundWindowsIfInactive(excluding overlay: NSWindow) {
+        suppressPreviousAppRestore = false
+        let front = NSWorkspace.shared.frontmostApplication
+        guard front?.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            previousFrontmostApp = nil
+            stashedBackgroundWindows = []
+            return
+        }
+        previousFrontmostApp = front
+        let background = NSApp.windows.filter { $0 !== overlay && $0.isVisible && $0.level == .normal }
+        stashedBackgroundWindows = background
+        for win in background { win.orderOut(nil) }
+    }
+
+    private func restorePreviousAppAndBackgroundWindows() {
+        let windows = stashedBackgroundWindows
+        stashedBackgroundWindows = []
+        let prevApp = previousFrontmostApp
+        previousFrontmostApp = nil
+        let suppress = suppressPreviousAppRestore
+        suppressPreviousAppRestore = false
+        for win in windows { win.orderBack(nil) }
+        if !suppress {
+            prevApp?.activate()
         }
     }
 }

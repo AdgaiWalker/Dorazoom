@@ -101,7 +101,12 @@ def main() -> int:
         "--locale",
         action="append",
         dest="locales",
-        help="Required translated locale. Repeat for each locale.",
+        help="Target locale to emit into Localizable.xcstrings. Repeat for each locale.",
+    )
+    parser.add_argument(
+        "--strict-all-locales",
+        action="store_true",
+        help="Require every locale to translate 100%% of keys (used for App Store milestones). By default only en + zh-Hans are strictly required and other locales gracefully fall back to English for new keys.",
     )
     args = parser.parse_args()
     protected_tokens = load_keep_english(args.glossary)
@@ -123,6 +128,7 @@ def main() -> int:
             owners.setdefault(key, path)
 
     locales = args.locales or []
+    strict_locales = set(locales) if args.strict_all_locales else {"zh-Hans"}
     translated: dict[str, dict[str, str]] = {}
     expected = set(english)
     for locale in locales:
@@ -132,23 +138,30 @@ def main() -> int:
         values = load_object(path)
         missing = sorted(expected - set(values))
         extra = sorted(set(values) - expected)
-        if missing or extra:
+        if locale in strict_locales and (missing or extra):
             raise ValueError(
                 f"{locale} key mismatch: missing {len(missing)} {missing[:5]}, "
                 f"extra {len(extra)} {extra[:5]}"
             )
+        if missing:
+            print(
+                f"Note: {locale} falling back to English for {len(missing)} new key(s) "
+                "(pass --strict-all-locales before App Store release)."
+            )
+        resolved: dict[str, str] = {}
         for key, source in english.items():
-            if not values[key].strip():
+            raw_value = values.get(key, source)
+            if not raw_value.strip():
                 raise ValueError(f"{locale} has an empty translation for {key!r}")
-            if placeholders(source) != placeholders(values[key]):
+            if placeholders(source) != placeholders(raw_value):
                 raise ValueError(
                     f"{locale} placeholder mismatch for {key!r}: "
-                    f"{placeholders(source)} != {placeholders(values[key])}"
+                    f"{placeholders(source)} != {placeholders(raw_value)}"
                 )
-            if source.count("\n") != values[key].count("\n"):
+            if source.count("\n") != raw_value.count("\n"):
                 raise ValueError(
                     f"{locale} changed line-break structure for {key!r}: "
-                    f"{source.count(chr(10))} != {values[key].count(chr(10))}"
+                    f"{source.count(chr(10))} != {raw_value.count(chr(10))}"
                 )
             required_tokens = [
                 token
@@ -158,13 +171,14 @@ def main() -> int:
             required_tokens.extend(DEMOTYPE_TOKEN.findall(source))
             missing_tokens = [
                 token for token in required_tokens
-                if not contains_token(values[key], token)
+                if not contains_token(raw_value, token)
             ]
             if missing_tokens:
                 raise ValueError(
                     f"{locale} changed protected tokens for {key!r}: {missing_tokens}"
                 )
-        translated[locale] = values
+            resolved[key] = raw_value
+        translated[locale] = resolved
 
     strings: dict[str, object] = {}
     for key in sorted(english):
