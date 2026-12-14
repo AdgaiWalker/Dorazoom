@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dorazoom-share",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "r2_buckets": [
+    {
+      "binding": "SHARES_BUCKET",
+      "bucket_name": "dorazoom-shares"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "s.dorazoom.iwalk.pro",
+      "custom_domain": true
+    }
+  ]
+}
