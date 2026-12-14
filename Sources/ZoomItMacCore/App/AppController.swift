@@ -9,6 +9,7 @@ final class AppController: NSObject {
     private let modeCoordinator: ModeCoordinator
     private let permissionCenterCoordinator: PermissionCenterCoordinator
     private let permissionArbiter: PermissionFlowArbiter
+    private let permissionRelaunchCoordinator: PermissionRelaunchCoordinator?
     private let permissionPlanProvider: () -> PermissionCenterPlan
     private let onMenuNeedsUpdate: () -> Void
 
@@ -62,6 +63,7 @@ final class AppController: NSObject {
         modeCoordinator: ModeCoordinator,
         permissionCenterCoordinator: PermissionCenterCoordinator,
         permissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter(),
+        permissionRelaunchCoordinator: PermissionRelaunchCoordinator? = nil,
         permissionPlanProvider: @escaping () -> PermissionCenterPlan = { .init(rows: [], platformBoundary: .simulatedOnly) },
         onMenuNeedsUpdate: @escaping () -> Void
     ) {
@@ -72,6 +74,7 @@ final class AppController: NSObject {
         self.modeCoordinator = modeCoordinator
         self.permissionCenterCoordinator = permissionCenterCoordinator
         self.permissionArbiter = permissionArbiter
+        self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
         self.permissionPlanProvider = permissionPlanProvider
         self.onMenuNeedsUpdate = onMenuNeedsUpdate
         super.init()
@@ -217,6 +220,7 @@ final class AppController: NSObject {
     }
 
     @objc func quit() {
+        permissionRelaunchCoordinator?.noteExplicitQuit()
         hotkeyService.stop()
         NSApplication.shared.terminate(nil)
     }

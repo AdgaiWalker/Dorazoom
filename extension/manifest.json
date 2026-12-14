@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "DoraZoom — Visual AI Inspector",
   "short_name": "DoraZoom",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Annotate webpage UI, auto-redact secrets, and copy cropped screenshots with structured DOM & CSS context for AI assistants.",
   "permissions": [
     "activeTab",

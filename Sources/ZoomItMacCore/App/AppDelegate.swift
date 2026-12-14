@@ -8,6 +8,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controlVPasteHotkeyService: ControlVPasteHotkeyService?
     private var recordingRecoveryCoordinator: RecordingRecoveryCoordinator?
     private let permissionCenterRestartIntent = PermissionCenterRestartIntent()
+    private let permissionRelaunchCoordinator = PermissionRelaunchCoordinator()
     private var permissionDragGuideController: PermissionDragGuidePanelController?
     private var permissionPlanProvider: (() -> PermissionCenterPlan)?
     private var settingsProvider: (() -> AppSettings)?
@@ -55,6 +56,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             overlayController: OverlayWindowController(), annotationController: AnnotationController(),
             viewportController: ZoomViewportController(), feedbackAdapter: feedbackAdapter,
             recordingRecoveryStore: recoveryStore,
+            permissionRelaunchCoordinator: permissionRelaunchCoordinator,
             screenRecordingPermissionArbiter: sharedPermissionArbiter,
             pasteCompatibilityCoordinator: pasteCoordinator
         )
@@ -70,7 +72,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         modeCoordinator.onTextEditingStateChanged = { [weak ctrlV] in ctrlV?.setTextEditingActive($0) }
         self.controlVPasteHotkeyService = ctrlV
 
-        let hotkeyService = HotkeyService(settingsStore: settingsStore) { cmd in Task { @MainActor in modeCoordinator.handle(cmd) } }
+        let hotkeyService = HotkeyService(
+            settingsStore: settingsStore,
+            permissionRelaunchCoordinator: permissionRelaunchCoordinator
+        ) { cmd in Task { @MainActor in modeCoordinator.handle(cmd) } }
         modeCoordinator.onBeginLiveZoomNavigation = { [weak hotkeyService] in hotkeyService?.beginLiveZoomNavigation() }
         modeCoordinator.onEndLiveZoomNavigation = { [weak hotkeyService] in hotkeyService?.endLiveZoomNavigation() }
 
@@ -127,6 +132,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             hotkeyService: hotkeyService, modeCoordinator: modeCoordinator,
             permissionCenterCoordinator: permissionCenterCoordinator,
             permissionArbiter: sharedPermissionArbiter,
+            permissionRelaunchCoordinator: permissionRelaunchCoordinator,
             permissionPlanProvider: { permissionAdapter.plan() },
             onMenuNeedsUpdate: { [weak self] in self?.rebuildStatusMenu() }
         )
@@ -156,7 +162,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
-        let shouldRelaunch = permissionCenterRestartIntent.consume()
+        let shouldRelaunch = permissionCenterRestartIntent.consume() || permissionRelaunchCoordinator.consumeRelaunchRequest()
         controlVPasteHotkeyService?.stop(); pasteCompatibilityEventTap?.stop()
         DistributedNotificationCenter.default().removeObserver(self)
         SingleInstance.release()

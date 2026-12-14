@@ -62,8 +62,11 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 check('manifest_version is 3', () => {
   assert.equal(manifest.manifest_version, 3);
 });
-check('manifest version is 1.1.0', () => {
-  assert.equal(manifest.version, '1.1.0');
+check('manifest version matches latest CHANGELOG version', () => {
+  const changelog = fs.readFileSync(path.join(path.dirname(EXT_DIR), 'CHANGELOG.md'), 'utf8');
+  const m = changelog.match(/^## v(\d+\.\d+\.\d+)\b/m);
+  assert.ok(m, 'CHANGELOG.md must declare a top semver heading');
+  assert.equal(manifest.version, m[1]);
 });
 check('manifest name matches DoraZoom — Visual AI Inspector', () => {
   assert.equal(manifest.name, 'DoraZoom — Visual AI Inspector');

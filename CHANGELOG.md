@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.1 — 2026-12-14
+
+- **正式 Apple Developer ID 签名与公证**：官方 Universal macOS `.dmg` 与 `.zip` 安装包现已启用 `Developer ID Application` 正式签名并经 Apple Notarization 公证盖章，彻底消除 Gatekeeper 拦截，后续更新保持屏幕录制权限稳定。
+- **权限悬浮引导卡全链路打通**：通过全局快捷键触发屏幕录制权限时，系统设置切换前台后自动吸附显示悬浮拖拽引导卡；权限等待期间重复按键不再静默无响应，而是直接重新拉起系统设置与引导卡。
+- **「开关已开但失效」一键修复指引（10 语言）**：弹窗与悬浮卡新增明确操作说明（选中旧项点左下角「−」移除再拖入），并提供一键「重启 DoraZoom」按钮。
+- **权限后自动重启闭环修复**：将 `PermissionRelaunchCoordinator` 正式接入 `AppDelegate` / `AppController` 退出生命周期，授权后系统要求退出时精准自动重启当前 `.app`（主动点击退出不重启）。
+- **Mac App Store 沙盒权限与符号完善**：补充 `com.apple.security.network.client` 权限（支持 `⌘⇧L` 分享链接）并开启 Release `dSYM` 生成。
+
 ## v1.1.0 — 2026-12-14
 
 - **一步完成 AI 视觉协作（`⏎` / `⌘⇧C`）**：在画布中按 `⏎` 自动按标注区域智能扩边裁切并写入剪贴板，同时原子写入本地 MCP 交接目录（`~/.dorazoom/handoff/`），让 Cursor、Claude Code、Codex 与 Antigravity 直接读取最新标注图。
