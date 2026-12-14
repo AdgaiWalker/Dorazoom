@@ -260,17 +260,31 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         let iconImage = DoraZoomAppIcon.loadColorIcon() ?? NSApp.applicationIconImage ?? NSImage(size: NSSize(width: 24, height: 24))
         let view = PermissionDragGuideCardView(
             prompt: Self.promptText(for: kind, state: state, appName: appName),
+            staleToggleHint: Self.staleToggleHintText(for: state, appName: appName),
             state: state, appURL: bundleURL, appName: appName, appIcon: iconImage,
             onRestart: { [weak self] in self?.onRestartApp() },
             onClose: { [weak self] in self?.close() }
         )
         let host = NSHostingView(rootView: view)
-        host.frame = NSRect(x: 0, y: 0, width: 344, height: 130)
+        host.frame = NSRect(x: 0, y: 0, width: 344, height: 180)
         panel.contentView = host
         let fitting = host.fittingSize
         var frame = panel.frame
         frame.size = NSSize(width: 344, height: max(116, fitting.height))
         isProgrammaticallyPositioning = true; panel.setFrame(frame, display: true); isProgrammaticallyPositioning = false
+    }
+
+    private static func staleToggleHintText(for state: PermissionCenterRowState, appName: String) -> String? {
+        switch state {
+        case .ready, .restartRequired:
+            return nil
+        case .notRequested, .optionalNotRequested, .needsSettings:
+            return AppLocalization.format(
+                "permission_drag_guide.stale_toggle_hint",
+                defaultValue: "Already turned on? Select “%@”, click “−” at the bottom-left to remove the old entry, then drag the app above back in and restart.",
+                appName
+            )
+        }
     }
 
     private static func promptText(for kind: PermissionCenterKind, state: PermissionCenterRowState, appName: String) -> String {
@@ -294,6 +308,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
 
 private struct PermissionDragGuideCardView: View {
     let prompt: String
+    let staleToggleHint: String?
     let state: PermissionCenterRowState
     let appURL: URL
     let appName: String
@@ -310,7 +325,7 @@ private struct PermissionDragGuideCardView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: iconSpec.name)
                     .font(.system(size: 16, weight: .semibold))
@@ -345,6 +360,18 @@ private struct PermissionDragGuideCardView: View {
                 .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 0.5))
                 .onDrag { NSItemProvider(object: appURL as NSURL) }
+
+                if let staleToggleHint {
+                    Text(staleToggleHint)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if state == .needsSettings {
+                    Button(AppLocalization.string("permission_center.action.restart_app", defaultValue: "Restart DoraZoom"), action: onRestart)
+                        .controlSize(.small)
+                }
             }
         }
         .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 14))

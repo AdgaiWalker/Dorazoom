@@ -99,6 +99,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         self.permissionDragGuideController = dragGuide
+        sharedPermissionArbiter.onArmScreenRecordingGuide = { [weak dragGuide] in
+            dragGuide?.armForPendingRequest(kind: .screenCapture)
+        }
+        sharedPermissionArbiter.onWaitingForScreenRecordingSettings = { [weak dragGuide, weak permissionService] in
+            permissionService?.openSystemSettings()
+            dragGuide?.show(for: .screenCapture)
+        }
         let permWindow = PermissionCenterWindowController { permissionCenterCoordinator?.performAction(for: $0) }
         permissionCenterCoordinator = PermissionCenterCoordinator(
             planProvider: { permissionAdapter.plan() }, presenter: permWindow,

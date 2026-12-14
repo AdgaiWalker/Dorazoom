@@ -67,7 +67,7 @@ final class SystemScreenRecordingPermissionPrompter: ScreenRecordingPermissionPr
     func promptForScreenRecordingAccess() -> ScreenRecordingPermissionPromptChoice {
         let alert = NSAlert()
         alert.messageText = AppLocalization.string("screen_recording_permission.title", defaultValue: "DoraZoom Needs Screen Recording Access")
-        alert.informativeText = AppLocalization.string("screen_recording_permission.message", defaultValue: "Zoom, drawing, screenshots, screen recording, and panorama capture require macOS to let DoraZoom read screen content.\n\nAfter you grant access, macOS may ask DoraZoom to quit. DoraZoom will reopen automatically. Then try Control+1, Control+2, or Control+6 again.")
+        alert.informativeText = AppLocalization.string("screen_recording_permission.message", defaultValue: "Zoom, drawing, screenshots, screen recording, and panorama capture require macOS to let DoraZoom read screen content.\n\nIf DoraZoom is already turned on in System Settings after an update, select it, click “−” at the bottom-left to remove the old entry, then add or drag DoraZoom back in.\n\nAfter you grant access, macOS may ask DoraZoom to quit. DoraZoom will reopen automatically. Then try Control+1, Control+2, or Control+6 again.")
         alert.addButton(withTitle: AppLocalization.string("permission_prompt.continue", defaultValue: "Continue"))
         alert.addButton(withTitle: AppLocalization.string("permission_prompt.not_now", defaultValue: "Not Now"))
         return alert.runModal() == .alertFirstButtonReturn ? .continueToSystemPrompt : .cancel
@@ -97,13 +97,20 @@ enum ScreenRecordingPrompt {
             permissionArbiter.clearRestartPending(.screenCapture)
             return true
         }
-        guard state.canRequestAuthorization, permissionArbiter.beginFlow(.screenCapture) else { return false }
+        guard state.canRequestAuthorization else {
+            if state == .waitingForSettings || state == .requiresRestart {
+                permissionArbiter.onWaitingForScreenRecordingSettings?()
+            }
+            return false
+        }
+        guard permissionArbiter.beginFlow(.screenCapture) else { return false }
         guard prompter.promptForScreenRecordingAccess() == .continueToSystemPrompt else {
             permissionArbiter.endFlow(); return false
         }
         permissionRelaunchCoordinator?.notePermissionFlowMayRequireRelaunch(now: now)
         permissionArbiter.markRestartPending(.screenCapture)
         permissionArbiter.waitForSettings(.screenCapture)
+        permissionArbiter.onArmScreenRecordingGuide?()
         _ = service.requestScreenCaptureAccess()
         return false
     }

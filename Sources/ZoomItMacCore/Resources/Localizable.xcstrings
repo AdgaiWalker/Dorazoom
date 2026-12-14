@@ -9166,6 +9166,71 @@
         }
       }
     },
+    "permission_drag_guide.stale_toggle_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already turned on? Select “%@”, click “−” at the bottom-left to remove the old entry, then drag the app above back in and restart."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果开关已打开但仍提示无权限：先选中“%@”点左下角「−」移除旧项，再将上方图标拖入列表并重启。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果開關已開啟但仍提示無權限：請先選取「%@」並按左下角「−」移除舊項目，再將上方圖示拖入列表並重新啟動。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでにオンになっている場合：「%@」を選択して左下の「−」で古い項目を削除し、上のアプリをリストにドラッグして再起動してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 켜져 있나요? ‘%@’을(를) 선택하고 왼쪽 하단의 ‘−’를 눌러 이전 항목을 제거한 뒤, 위 앱을 목록으로 드래그하고 다시 시작하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereits aktiviert? Wähle „%@“, klicke unten links auf „−“, um den alten Eintrag zu entfernen, ziehe die App oben erneut in die Liste und starte neu."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà activé ? Sélectionnez « %@ », cliquez sur « − » en bas à gauche pour supprimer l’ancienne entrée, puis faites glisser l’app ci-dessus dans la liste et redémarrez."
+          }
+        },
+        "es-ES": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Ya está activado? Selecciona «%@», haz clic en «−» abajo a la izquierda para eliminar la entrada anterior, vuelve a arrastrar la app de arriba a la lista y reinicia."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Ya está activado? Selecciona “%@”, haz clic en “−” abajo a la izquierda para quitar la entrada anterior, vuelve a arrastrar la app de arriba a la lista y reinicia."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já está ativado? Selecione “%@”, clique em “−” no canto inferior esquerdo para remover a entrada antiga, arraste o app acima de volta para a lista e reinicie."
+          }
+        }
+      }
+    },
     "permission_prompt.continue": {
       "extractionState": "manual",
       "localizations": {
@@ -14827,61 +14892,61 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zoom, drawing, screenshots, screen recording, and panorama capture require macOS to let DoraZoom read screen content.\n\nAfter you grant access, macOS may ask DoraZoom to quit. DoraZoom will reopen automatically. Then try Control+1, Control+2, or Control+6 again."
+            "value": "Zoom, drawing, screenshots, screen recording, and panorama capture require macOS to let DoraZoom read screen content.\n\nIf DoraZoom is already turned on in System Settings after an update, select it, click “−” at the bottom-left to remove the old entry, then add or drag DoraZoom back in.\n\nAfter you grant access, macOS may ask DoraZoom to quit. DoraZoom will reopen automatically. Then try Control+1, Control+2, or Control+6 again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缩放、绘图、截图、屏幕录制和全景捕捉需要 macOS 允许 DoraZoom 读取屏幕内容。\n\n授予访问权限后，macOS 可能会要求 DoraZoom 退出。DoraZoom 将自动重新打开。然后请再次尝试 Control+1、Control+2 或 Control+6。"
+            "value": "缩放、绘图、截图、屏幕录制和全景捕捉需要 macOS 允许 DoraZoom 读取屏幕内容。\n\n如果更新后系统设置里 DoraZoom 开关已是开启状态，请先选中它并点左下角「−」移除旧记录，再重新添加或拖入列表中。\n\n授予访问权限后，macOS 可能会要求 DoraZoom 退出。DoraZoom 将自动重新打开。然后请再次尝试 Control+1、Control+2 或 Control+6。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "縮放、繪圖、螢幕截圖、螢幕錄製和全景擷取需要 macOS 允許 DoraZoom 讀取螢幕內容。\n\n授予存取權限後，macOS 可能會要求 DoraZoom 結束。DoraZoom 將自動重新開啟。然後請再次嘗試 Control+1、Control+2 或 Control+6。"
+            "value": "縮放、繪圖、截圖、螢幕錄製和全景擷取需要 macOS 允許 DoraZoom 讀取螢幕內容。\n\n如果更新後系統設定中的 DoraZoom 開關已為開啟狀態，請先選取它並按左下角「−」移除舊紀錄，再重新加入或拖入列表中。\n\n授予存取權限後，macOS 可能會要求 DoraZoom 結束。DoraZoom 將自動重新開啟。然後請再次嘗試 Control+1、Control+2 或 Control+6。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ズーム、描画、スクリーンショット、画面収録、パノラマ取り込みを使うには、DoraZoom に画面の内容を読み取ることを macOS で許可する必要があります。\n\nアクセスを許可すると、macOS が DoraZoom の終了を求める場合があります。DoraZoom は自動的に再度開きます。その後、Control+1、Control+2、または Control+6 をもう一度試してください。"
+            "value": "ズーム、描画、スクリーンショット、画面収録、パノラマ撮影を行うには、macOS で DoraZoom に画面コンテンツの読み取りを許可する必要があります。\n\nアップデート後にシステム設定で DoraZoom がすでにオンになっている場合は、項目を選択して左下の「−」で削除し、もう一度追加またはドラッグして入れ直してください。\n\nアクセスを許可すると、macOS から DoraZoom の終了を求められる場合があります。DoraZoom は自動的に再起動します。その後、Control+1、Control+2、または Control+6 をもう一度お試しください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "확대, 그리기, 스크린샷, 화면 녹화, 파노라마 캡처를 사용하려면 macOS에서 DoraZoom이 화면 콘텐츠를 읽도록 허용해야 합니다.\n\n접근을 허용하면 macOS가 DoraZoom을 종료하라고 요청할 수 있습니다. DoraZoom은 자동으로 다시 열립니다. 그런 다음 Control+1, Control+2 또는 Control+6을 다시 사용해 보세요."
+            "value": "확대/축소, 그리기, 스크린샷, 화면 녹화 및 파노라마 캡처를 사용하려면 macOS에서 DoraZoom이 화면 콘텐츠를 읽도록 허용해야 합니다.\n\n업데이트 후 시스템 설정에서 DoraZoom 스위치가 이미 켜져 있다면 해당 항목을 선택한 뒤 왼쪽 하단의 ‘−’를 눌러 제거하고 다시 추가하거나 드래그해 넣으세요.\n\n접근 권한을 부여하면 macOS가 DoraZoom 종료를 요청할 수 있습니다. DoraZoom은 자동으로 다시 열립니다. 그런 다음 Control+1, Control+2 또는 Control+6을 다시 시도하세요."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zoom, Zeichnen, Bildschirmfotos, Bildschirmaufnahme und Panorama erfordern, dass macOS DoraZoom das Lesen von Bildschirminhalten erlaubt.\n\nNach der Freigabe fordert macOS DoraZoom möglicherweise zum Beenden auf. DoraZoom wird automatisch wieder geöffnet. Probiere danach Control+1, Control+2 oder Control+6 erneut."
+            "value": "Für Zoom, Zeichnen, Bildschirmfotos, Bildschirmaufnahmen und Panoramaaufnahmen muss macOS DoraZoom das Lesen von Bildschirminhalten erlauben.\n\nFalls DoraZoom nach einem Update in den Systemeinstellungen bereits aktiviert ist, wähle den Eintrag aus, entferne ihn unten links mit „−“ und füge DoraZoom erneut hinzu oder ziehe es wieder hinein.\n\nNachdem du den Zugriff erlaubt hast, fordert macOS möglicherweise zum Beenden von DoraZoom auf. DoraZoom öffnet sich automatisch erneut. Versuche danach erneut Control+1, Control+2 oder Control+6."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le zoom, le dessin, les captures, l’enregistrement de l’écran et les panoramas nécessitent que macOS autorise DoraZoom à lire le contenu de l’écran.\n\nAprès votre autorisation, macOS peut demander à DoraZoom de quitter. DoraZoom se rouvrira automatiquement. Réessayez ensuite Control+1, Control+2 ou Control+6."
+            "value": "Le zoom, le dessin, les captures d’écran, l’enregistrement d’écran et la capture panoramique nécessitent que macOS autorise DoraZoom à lire le contenu de l’écran.\n\nSi DoraZoom est déjà activé dans Réglages Système après une mise à jour, sélectionnez-le, cliquez sur « − » en bas à gauche pour supprimer l’ancienne entrée, puis ajoutez ou faites glisser DoraZoom à nouveau.\n\nUne fois l’accès accordé, macOS peut demander à DoraZoom de quitter. DoraZoom se rouvrira automatiquement. Essayez ensuite à nouveau Control+1, Control+2 ou Control+6."
           }
         },
         "es-ES": {
           "stringUnit": {
             "state": "translated",
-            "value": "El zoom, el dibujo, las capturas, la grabación de pantalla y las panorámicas requieren que macOS permita a DoraZoom leer el contenido de la pantalla.\n\nDespués de conceder acceso, macOS puede pedir que DoraZoom se cierre. DoraZoom volverá a abrirse automáticamente. Después prueba de nuevo Control+1, Control+2 o Control+6."
+            "value": "Para usar el zoom, el dibujo, las capturas de pantalla, la grabación de pantalla y la captura panorámica, macOS debe permitir que DoraZoom lea el contenido de la pantalla.\n\nSi DoraZoom ya aparece activado en Ajustes del Sistema tras una actualización, selecciónalo, haz clic en «−» abajo a la izquierda para eliminar la entrada anterior y vuelve a añadir o arrastrar DoraZoom.\n\nDespués de conceder el acceso, macOS puede pedir que cierres DoraZoom. DoraZoom se volverá a abrir automáticamente. Luego prueba de nuevo Control+1, Control+2 o Control+6."
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "El zoom, el dibujo, las capturas, la grabación de pantalla y las panorámicas requieren que macOS permita a DoraZoom leer el contenido de la pantalla.\n\nDespués de conceder el acceso, macOS puede pedir que DoraZoom se cierre. DoraZoom volverá a abrirse automáticamente. Después, prueba de nuevo Control+1, Control+2 o Control+6."
+            "value": "Para usar el zoom, el dibujo, las capturas de pantalla, la grabación de pantalla y la captura panorámica, macOS debe permitir que DoraZoom lea el contenido de la pantalla.\n\nSi DoraZoom ya aparece activado en Configuración del Sistema tras una actualización, selecciónalo, haz clic en “−” abajo a la izquierda para quitar la entrada anterior y vuelve a agregar o arrastrar DoraZoom.\n\nDespués de otorgar el acceso, macOS puede pedir que salgas de DoraZoom. DoraZoom se volverá a abrir automáticamente. Luego vuelve a intentar Control+1, Control+2 o Control+6."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O zoom, o desenho, as capturas, a gravação de tela e os panoramas exigem que o macOS permita que o DoraZoom leia o conteúdo da tela.\n\nDepois que você conceder o acesso, o macOS poderá pedir para encerrar o DoraZoom. O DoraZoom será aberto novamente de forma automática. Depois, tente Control+1, Control+2 ou Control+6 novamente."
+            "value": "Zoom, desenho, capturas de tela, gravação de tela e captura panorâmica exigem que o macOS permita que o DoraZoom leia o conteúdo da tela.\n\nSe o DoraZoom já estiver ativado nos Ajustes do Sistema após uma atualização, selecione-o, clique em “−” no canto inferior esquerdo para remover a entrada antiga e adicione ou arraste o DoraZoom novamente.\n\nDepois de conceder acesso, o macOS pode solicitar que o DoraZoom seja encerrado. O DoraZoom será reaberto automaticamente. Em seguida, tente Control+1, Control+2 ou Control+6 novamente."
           }
         }
       }

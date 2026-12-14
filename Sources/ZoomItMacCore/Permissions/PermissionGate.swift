@@ -52,6 +52,8 @@ final class PermissionFlowArbiter {
     private(set) var inFlight: PermissionKind?
     private var prompted: Set<PermissionKind> = []
     private var restartPending: Set<PermissionKind> = []
+    var onArmScreenRecordingGuide: (@MainActor () -> Void)?
+    var onWaitingForScreenRecordingSettings: (@MainActor () -> Void)?
 
     @discardableResult
     func beginFlow(_ kind: PermissionKind) -> Bool {

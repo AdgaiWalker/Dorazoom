@@ -76,6 +76,36 @@ final class Phase7PermissionRelaunchSimulationTests: XCTestCase {
             prompter: prompter
         ))
     }
+
+    @MainActor
+    func testScreenRecordingPromptArmsGuideAndSurfacesSettingsGuideOnRepeatAttempts() {
+        let arbiter = PermissionFlowArbiter()
+        var armCount = 0
+        var waitingGuideCount = 0
+        arbiter.onArmScreenRecordingGuide = { armCount += 1 }
+        arbiter.onWaitingForScreenRecordingSettings = { waitingGuideCount += 1 }
+
+        let permissionService = RelaunchScreenRecordingPermissionService(isGranted: false)
+        let prompter = RelaunchScreenRecordingPrompter(choice: .continueToSystemPrompt)
+
+        XCTAssertFalse(ScreenRecordingPrompt.ensureGranted(
+            permissionService,
+            permissionArbiter: arbiter,
+            prompter: prompter
+        ))
+        XCTAssertEqual(armCount, 1)
+        XCTAssertEqual(waitingGuideCount, 0)
+
+        XCTAssertFalse(ScreenRecordingPrompt.ensureGranted(
+            permissionService,
+            permissionArbiter: arbiter,
+            prompter: prompter
+        ))
+        XCTAssertEqual(prompter.promptCount, 1)
+        XCTAssertEqual(permissionService.requestCount, 1)
+        XCTAssertEqual(armCount, 1)
+        XCTAssertEqual(waitingGuideCount, 1)
+    }
 }
 
 private final class RelaunchScreenRecordingPermissionService: PermissionService {
