@@ -144,6 +144,10 @@ final class OverlayWindowController {
         canvasView?.captureImageForSecretScan()
     }
 
+    func captureImageForShare() -> CGImage? {
+        canvasView?.captureShareImage()
+    }
+
     func requestRedraw() {
         canvasView?.needsDisplay = true
     }

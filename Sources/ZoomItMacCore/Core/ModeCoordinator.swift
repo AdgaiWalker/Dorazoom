@@ -53,7 +53,10 @@ final class ModeCoordinator {
     private var isActivatingOverlay = false
     private var isExiting = false
     private var isAutoRedacting = false
+    private var isSharingLink = false
     private var isSnipping = false
+    private let shareLinkUploader: ShareLinkUploader
+    private let copyStringToPasteboard: @MainActor (String) -> Int
     private var isRecordingActive = false
     private var isRecordingPaused = false
     private var liveCaptureSession: LiveCaptureSession?
@@ -80,7 +83,9 @@ final class ModeCoordinator {
         screenRecordingPermissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter(),
         pasteCompatibilityCoordinator: PasteCompatibilityCoordinator = PasteCompatibilityCoordinator(
             permissionRequester: SystemInputCompatibilityPermissionRequester()
-        )
+        ),
+        shareLinkUploader: ShareLinkUploader = ShareLinkUploader(),
+        copyStringToPasteboard: @escaping @MainActor (String) -> Int = { ImageExporter.copyStringToPasteboard($0) }
     ) {
         self.settingsStore = settingsStore; self.fileAccess = fileAccess; self.permissionService = permissionService
         self.displayManager = displayManager; self.captureService = captureService
@@ -90,6 +95,8 @@ final class ModeCoordinator {
         self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
         self.screenRecordingPermissionArbiter = screenRecordingPermissionArbiter
         self.pasteCompatibilityCoordinator = pasteCompatibilityCoordinator
+        self.shareLinkUploader = shareLinkUploader
+        self.copyStringToPasteboard = copyStringToPasteboard
     }
 
     func handle(_ command: AppCommand) {
@@ -138,6 +145,7 @@ final class ModeCoordinator {
         case .undo: annotationController.undo(); overlayController.requestRedraw()
         case .clear: annotationController.clear(); overlayController.requestRedraw()
         case .autoRedactSecrets: performAutoRedactSecrets()
+        case .shareLink: performShareLink()
         case .setTool(let tool):
             annotationController.currentTool = tool
             if tool == .redact { annotationController.currentStyle.color = .black; annotationController.currentStyle.alpha = 1 }
@@ -193,6 +201,42 @@ final class ModeCoordinator {
                 self.feedbackAdapter.present(.warning(AppLocalization.string(
                     "feedback.warning.no_secrets_found",
                     defaultValue: "No sensitive text detected"
+                )))
+            }
+        }
+    }
+
+    private func performShareLink() {
+        guard mode == .staticZoom || mode == .drawOnly || mode == .liveZoom, !isExiting, !isSharingLink else { return }
+        guard let image = overlayController.captureImageForShare(),
+              let pngData = MCPHandoffSpool.encodePNG(image)
+        else {
+            feedbackAdapter.present(.error(AppLocalization.string(
+                "feedback.share.failed",
+                defaultValue: "Could not create share link"
+            )))
+            return
+        }
+
+        isSharingLink = true
+        feedbackAdapter.present(.warning(AppLocalization.string(
+            "feedback.share.uploading",
+            defaultValue: "Creating share link…"
+        )))
+
+        let uploader = shareLinkUploader
+        let lang = Locale.preferredLanguages.first
+        Task { @MainActor [weak self] in
+            defer { self?.isSharingLink = false }
+            do {
+                let result = try await uploader.upload(pngData: pngData, source: "macos", lang: lang)
+                guard let self else { return }
+                _ = self.copyStringToPasteboard(result.url.absoluteString)
+                self.feedbackAdapter.present(.completed(.shareLinkCopied))
+            } catch {
+                self?.feedbackAdapter.present(.error(AppLocalization.string(
+                    "feedback.share.failed",
+                    defaultValue: "Could not create share link"
                 )))
             }
         }

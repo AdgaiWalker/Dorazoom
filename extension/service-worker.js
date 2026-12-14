@@ -3,6 +3,10 @@
  * Ephemeral, stateless, pure async/await.
  */
 
+const SHARE_API_ENDPOINT = 'https://s.dorazoom.iwalk.pro/api/shares';
+const MCP_HANDOFF_ENDPOINT = 'http://127.0.0.1:47831/handoff';
+const MCP_HANDOFF_TIMEOUT_MS = 150;
+
 const RESTRICTED_PREFIXES = [
   'chrome://',
   'chrome-extension://',
@@ -132,6 +136,72 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           ok: false,
           error: err instanceof Error ? err.message : String(err)
         });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'DORAZOOM_UPLOAD_SHARE') {
+    (async () => {
+      try {
+        const resp = await fetch(SHARE_API_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-DoraZoom-Source': 'extension',
+            'X-DoraZoom-Lang': typeof message.lang === 'string' ? message.lang : 'en'
+          },
+          body: JSON.stringify({
+            imageBase64: message.imageBase64,
+            mimeType: 'image/png',
+            title: typeof message.title === 'string' ? message.title.slice(0, 140) : '',
+            lang: typeof message.lang === 'string' ? message.lang : 'en'
+          })
+        });
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data || !data.ok || typeof data.url !== 'string') {
+          sendResponse({
+            ok: false,
+            error: (data && data.error) || `HTTP ${resp.status}`
+          });
+          return;
+        }
+        sendResponse({
+          ok: true,
+          id: data.id,
+          url: data.url,
+          imageUrl: data.imageUrl,
+          expiresAt: data.expiresAt
+        });
+      } catch (err) {
+        sendResponse({
+          ok: false,
+          error: err instanceof Error ? err.message : String(err)
+        });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === 'DORAZOOM_MCP_HANDOFF') {
+    (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), MCP_HANDOFF_TIMEOUT_MS);
+      try {
+        const resp = await fetch(MCP_HANDOFF_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(message.payload || {}),
+          signal: controller.signal
+        });
+        sendResponse({ ok: resp.ok });
+      } catch {
+        // Silent no-op when dorazoom-mcp is not running locally.
+        sendResponse({ ok: false, skipped: true });
+      } finally {
+        clearTimeout(timer);
       }
     })();
     return true;

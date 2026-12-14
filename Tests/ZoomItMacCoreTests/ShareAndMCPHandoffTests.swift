@@ -1,0 +1,309 @@
+import AppKit
+import CoreGraphics
+import ImageIO
+import XCTest
+@testable import ZoomItMacCore
+
+final class ShareAndMCPHandoffTests: XCTestCase {
+    private func makeDisplayP3Image(width: Int = 120, height: Int = 80) throws -> CGImage {
+        let colorSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+        let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
+        let ctx = try XCTUnwrap(CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo
+        ))
+        ctx.setFillColor(red: 0.92, green: 0.25, blue: 0.18, alpha: 1.0)
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return try XCTUnwrap(ctx.makeImage())
+    }
+
+    private func makeTempDirectory() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dorazoom-handoff-test-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: dir)
+        }
+        return dir
+    }
+
+    // MARK: - MCPHandoffSpool
+
+    func testMCPHandoffSpoolWritesAtomicP3PNGAndMetadataWith0700Permissions() throws {
+        let dir = try makeTempDirectory()
+        let image = try makeDisplayP3Image(width: 160, height: 100)
+        let fixedDate = Date(timeIntervalSince1970: 1_765_724_660.123)
+
+        let result = try XCTUnwrap(MCPHandoffSpool.write(
+            image: image,
+            calloutCount: 3,
+            privacyCount: 2,
+            directoryURL: dir,
+            now: fixedDate,
+            id: "abc123def456"
+        ))
+
+        let attrs = try FileManager.default.attributesOfItem(atPath: dir.path)
+        let perms = (attrs[.posixPermissions] as? NSNumber)?.intValue
+        XCTAssertEqual(perms, 0o700, "Handoff directory must enforce 0o700 permissions")
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: result.imageURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: result.metadataURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: result.latestURL.path))
+        XCTAssertEqual(result.latestURL.lastPathComponent, "latest.json")
+        XCTAssertTrue(result.imageURL.lastPathComponent.hasSuffix("-abc123def456.png"))
+        XCTAssertTrue(result.metadataURL.lastPathComponent.hasSuffix("-abc123def456.json"))
+
+        // Verify JSON metadata fields in both per-capture metadata and latest.json.
+        let metaData = try Data(contentsOf: result.metadataURL)
+        let latestData = try Data(contentsOf: result.latestURL)
+        XCTAssertEqual(metaData, latestData)
+
+        let decoded = try JSONDecoder().decode(MCPHandoffMetadata.self, from: latestData)
+        XCTAssertEqual(decoded.id, "abc123def456")
+        XCTAssertEqual(decoded.source, "macos")
+        XCTAssertEqual(decoded.width, 160)
+        XCTAssertEqual(decoded.height, 100)
+        XCTAssertEqual(decoded.calloutCount, 3)
+        XCTAssertEqual(decoded.privacyCount, 2)
+        XCTAssertEqual(decoded.imageFile, result.imageURL.lastPathComponent)
+        XCTAssertEqual(decoded.metaFile, result.metadataURL.lastPathComponent)
+        XCTAssertTrue(decoded.createdAt.contains("T"))
+
+        // Verify Display P3 PNG round-trip preservation.
+        let pngData = try Data(contentsOf: result.imageURL)
+        XCTAssertGreaterThan(pngData.count, 32)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(pngData as CFData, nil))
+        let roundTrip = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        XCTAssertEqual(roundTrip.width, 160)
+        XCTAssertEqual(roundTrip.height, 100)
+        let colorSpaceName = roundTrip.colorSpace?.name as String?
+        XCTAssertEqual(colorSpaceName, CGColorSpace.displayP3 as String)
+    }
+
+    func testMCPHandoffSpoolPrunesRingBufferToLatest20Captures() throws {
+        let dir = try makeTempDirectory()
+        let fakePNG = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00])
+        let baseEpoch: TimeInterval = 1_765_720_000
+
+        var results: [MCPHandoffWriteResult] = []
+        for idx in 1...25 {
+            let res = try XCTUnwrap(MCPHandoffSpool.write(
+                pngData: fakePNG,
+                width: 640,
+                height: 480,
+                calloutCount: idx,
+                privacyCount: idx % 3,
+                directoryURL: dir,
+                now: Date(timeIntervalSince1970: baseEpoch + Double(idx)),
+                id: String(format: "cap%02d", idx)
+            ))
+            results.append(res)
+        }
+
+        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        let metaFiles = files.filter { $0.hasSuffix(".json") && $0 != "latest.json" }
+        let pngFiles = files.filter { $0.hasSuffix(".png") }
+
+        XCTAssertEqual(metaFiles.count, 20, "Ring buffer must prune to latest 20 metadata files")
+        XCTAssertEqual(pngFiles.count, 20, "Ring buffer must prune to latest 20 PNG files")
+        XCTAssertTrue(files.contains("latest.json"))
+
+        // Oldest 5 (cap01..cap05) must be evicted; newest 20 (cap06..cap25) must remain.
+        for evicted in results.prefix(5) {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: evicted.imageURL.path))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: evicted.metadataURL.path))
+        }
+        for retained in results.suffix(20) {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: retained.imageURL.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: retained.metadataURL.path))
+        }
+
+        let latest = try JSONDecoder().decode(
+            MCPHandoffMetadata.self,
+            from: Data(contentsOf: dir.appendingPathComponent("latest.json"))
+        )
+        XCTAssertEqual(latest.id, "cap25")
+        XCTAssertEqual(latest.calloutCount, 25)
+    }
+
+    // MARK: - ShareLinkUploader (Mock Transport Only)
+
+    func testShareLinkUploaderSuccessParsesResponseAndSendsExpectedHeaders() async throws {
+        let expectedURL = "https://s.dorazoom.iwalk.pro/s/AbCdEfGhIjKlMnOpQrStUv"
+        let expectedImageURL = "https://s.dorazoom.iwalk.pro/i/AbCdEfGhIjKlMnOpQrStUv"
+
+        final class RequestBox: @unchecked Sendable {
+            var captured: URLRequest?
+        }
+        let box = RequestBox()
+
+        let uploader = ShareLinkUploader { request in
+            box.captured = request
+            let json = """
+            {
+              "ok": true,
+              "id": "AbCdEfGhIjKlMnOpQrStUv",
+              "url": "\(expectedURL)",
+              "imageUrl": "\(expectedImageURL)",
+              "expiresAt": "2026-12-21T15:00:00.000Z",
+              "deleteToken": "tok_secret_delete_1234567890"
+            }
+            """
+            let resp = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 201,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Type": "application/json"]
+            )!
+            return (Data(json.utf8), resp)
+        }
+
+        let image = try makeDisplayP3Image(width: 64, height: 64)
+        let result = try await uploader.upload(image: image, title: "Bug #42", lang: "en")
+
+        XCTAssertEqual(result.id, "AbCdEfGhIjKlMnOpQrStUv")
+        XCTAssertEqual(result.url.absoluteString, expectedURL)
+        XCTAssertEqual(result.imageURL?.absoluteString, expectedImageURL)
+        XCTAssertEqual(result.expiresAt, "2026-12-21T15:00:00.000Z")
+        XCTAssertEqual(result.deleteToken, "tok_secret_delete_1234567890")
+
+        let req = try XCTUnwrap(box.captured)
+        XCTAssertEqual(req.httpMethod, "POST")
+        XCTAssertEqual(req.url?.absoluteString, "https://s.dorazoom.iwalk.pro/api/shares")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "Content-Type"), "image/png")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "X-DoraZoom-Source"), "macos")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "X-DoraZoom-Title"), "Bug #42")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "X-DoraZoom-Lang"), "en")
+        XCTAssertGreaterThan(req.httpBody?.count ?? 0, 24)
+    }
+
+    func testShareLinkUploaderHandlesHTTPErrorInvalidResponseAndTransportFailure() async throws {
+        let samplePNG = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+
+        // 1. Empty payload rejected before transport is invoked.
+        let emptyUploader = ShareLinkUploader { _ in
+            XCTFail("Transport should not be called for empty payload")
+            throw URLError(.badURL)
+        }
+        do {
+            _ = try await emptyUploader.upload(pngData: Data())
+            XCTFail("Expected emptyPayload error")
+        } catch let error as ShareUploadError {
+            XCTAssertEqual(error, .emptyPayload)
+        }
+
+        // 2. HTTP 413 error parsed cleanly.
+        let httpErrorUploader = ShareLinkUploader { request in
+            let resp = HTTPURLResponse(url: request.url!, statusCode: 413, httpVersion: nil, headerFields: nil)!
+            return (Data(#"{"ok":false,"error":"Payload too large"}"#.utf8), resp)
+        }
+        do {
+            _ = try await httpErrorUploader.upload(pngData: samplePNG)
+            XCTFail("Expected httpError")
+        } catch let error as ShareUploadError {
+            XCTAssertEqual(error, .httpError(statusCode: 413, message: "Payload too large"))
+        }
+
+        // 3. Invalid JSON on 200 -> invalidResponse.
+        let badJSONUploader = ShareLinkUploader { request in
+            let resp = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data("not-json".utf8), resp)
+        }
+        do {
+            _ = try await badJSONUploader.upload(pngData: samplePNG)
+            XCTFail("Expected invalidResponse")
+        } catch let error as ShareUploadError {
+            XCTAssertEqual(error, .invalidResponse)
+        }
+
+        // 4. Transport error wrapped as transportFailed.
+        let offlineUploader = ShareLinkUploader { _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        do {
+            _ = try await offlineUploader.upload(pngData: samplePNG)
+            XCTFail("Expected transportFailed")
+        } catch let error as ShareUploadError {
+            if case .transportFailed = error {
+                // Expected
+            } else {
+                XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
+    // MARK: - Cmd+Shift+L Routing & Transient HUD Feedback
+
+    @MainActor
+    func testCmdShiftLRoutesToShareLinkOnlyWhenNotTypingAndRequiresShift() throws {
+        let size = CGSize(width: 240, height: 160)
+        let image = try makeDisplayP3Image(width: Int(size.width), height: Int(size.height))
+        let display = DisplayDescriptor(id: 1, frame: CGRect(origin: .zero, size: size), scaleFactor: 1)
+        let capturedFrame = CapturedFrame(image: image, display: display, pixelSize: size, timestamp: Date())
+        let viewport = ZoomViewportController()
+        viewport.configure(for: capturedFrame, initialZoom: 1)
+        let annotations = AnnotationController()
+
+        var receivedCommands: [AppCommand] = []
+        let canvas = ZoomCanvasView(
+            frame: CGRect(origin: .zero, size: size),
+            capturedFrame: capturedFrame,
+            viewportController: viewport,
+            annotationController: annotations,
+            smoothImage: false,
+            commandSink: { receivedCommands.append($0) }
+        )
+
+        // 1. Cmd+Shift+L (keyCode 37) while zoomed/drawing routes to .shareLink.
+        let cmdShiftL = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [.command, .shift],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "L",
+            charactersIgnoringModifiers: "l",
+            isARepeat: false,
+            keyCode: 37
+        ))
+        canvas.keyDown(with: cmdShiftL)
+        XCTAssertEqual(receivedCommands, [.shareLink])
+
+        // 2. Cmd+L without Shift must NOT trigger .shareLink.
+        let cmdLOnly = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [.command],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "l",
+            charactersIgnoringModifiers: "l",
+            isARepeat: false,
+            keyCode: 37
+        ))
+        canvas.keyDown(with: cmdLOnly)
+        XCTAssertEqual(receivedCommands, [.shareLink])
+
+        // 3. While typing, Cmd+Shift+L must NOT trigger .shareLink.
+        canvas.interactionMode = .typing
+        canvas.keyDown(with: cmdShiftL)
+        XCTAssertEqual(receivedCommands, [.shareLink])
+    }
+
+    func testShareLinkCopiedFeedbackProducesNonModalTransientPlan() {
+        let plan = FeedbackPresentationAdapter.plan(
+            for: .completed(.shareLinkCopied),
+            environment: .default
+        )
+        XCTAssertEqual(plan.kind, .completion)
+        XCTAssertEqual(plan.capturePolicy, .excluded)
+        XCTAssertFalse(plan.text.isEmpty)
+    }
+}

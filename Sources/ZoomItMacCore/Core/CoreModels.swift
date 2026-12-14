@@ -41,6 +41,7 @@ enum AppCommand: Equatable {
     case undo
     case clear
     case autoRedactSecrets
+    case shareLink
     case snipRegion(save: Bool)
     case snipPreviousRegion
     case snipWindowAtPointer

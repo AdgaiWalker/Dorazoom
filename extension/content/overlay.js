@@ -25,6 +25,7 @@
       autoRedact: 'Auto-Redact',
       undo: 'Undo',
       clear: 'Clear',
+      shareLink: 'Share Link',
       copyAi: 'Copy for AI',
       close: 'Esc',
       notePlaceholder: 'Optional note for AI (e.g. "Align button with header")…',
@@ -34,6 +35,9 @@
       toastCopiedBoth: 'Copied PNG + AI DOM context to clipboard',
       toastCopiedFallback: 'Copied AI DOM context & downloaded PNG',
       toastCaptureFailed: 'Capture failed — check tab permissions',
+      toastSharing: 'Creating share link…',
+      toastShared: 'Share link copied · Expires in 7 days',
+      toastShareFailed: 'Could not create share link',
       langLabel: '中文'
     },
     zh: {
@@ -46,6 +50,7 @@
       autoRedact: '自动脱敏',
       undo: '撤销',
       clear: '清空',
+      shareLink: '生成链接',
       copyAi: '复制给 AI',
       close: 'Esc',
       notePlaceholder: '可选：补充给 AI 的一句话说明（如“让按钮与标题对齐”）…',
@@ -55,6 +60,9 @@
       toastCopiedBoth: '已复制标注截图与 AI DOM 上下文到剪贴板',
       toastCopiedFallback: '已复制 AI 上下文并下载标注 PNG',
       toastCaptureFailed: '截屏失败，请检查当前标签页权限',
+      toastSharing: '正在生成分享链接…',
+      toastShared: '已复制分享链接 · 7 天后自动销毁',
+      toastShareFailed: '无法创建分享链接',
       langLabel: 'EN'
     }
   };
@@ -580,6 +588,12 @@
       row2.appendChild(this.noteInput);
 
       row2.appendChild(
+        makeBtn('shareLink', 'S', t.shareLink, () => {
+          this._shareLink();
+        }, 'dz-share-btn')
+      );
+
+      row2.appendChild(
         makeBtn('copyAi', '↵', t.copyAi, () => {
           this._exportForAi();
         }, 'dz-primary')
@@ -612,6 +626,7 @@
         autoRedact: t.autoRedact,
         undo: t.undo,
         clear: t.clear,
+        shareLink: t.shareLink,
         copyAi: t.copyAi,
         lang: t.langLabel
       };
@@ -890,6 +905,9 @@
       } else if (k === 'e') {
         e.preventDefault();
         this._clear();
+      } else if (k === 's') {
+        e.preventDefault();
+        this._shareLink();
       } else if (e.key === 'Enter') {
         e.preventDefault();
         this._exportForAi();
@@ -1034,94 +1052,139 @@
       }
     }
 
+    async _captureCompositedExport() {
+      const annotations = this.undoStack.getState();
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      const dpr = window.devicePixelRatio || 1;
+      const note = this.noteInput ? this.noteInput.value.trim() : '';
+
+      // 1. Hide overlay to capture clean underlying pixels
+      if (this.host) this.host.style.display = 'none';
+      await nextFrame();
+      await nextFrame();
+
+      const captureResp = await chrome.runtime.sendMessage({
+        type: 'CAPTURE_VISIBLE_TAB'
+      });
+
+      if (this.host) this.host.style.display = 'block';
+
+      if (!captureResp || !captureResp.ok || !captureResp.dataUrl) {
+        return null;
+      }
+
+      const img = await loadImageFromDataUrl(captureResp.dataUrl);
+      const crop = coreModules.cropPlanner.planSmartCrop(annotations, viewport);
+
+      // Scale factor from CSS viewport to captured bitmap pixels
+      const scaleX = img.naturalWidth / Math.max(1, viewport.width);
+      const scaleY = img.naturalHeight / Math.max(1, viewport.height);
+      const effDpr = (scaleX + scaleY) / 2 || dpr;
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = Math.max(1, Math.round(crop.width * effDpr));
+      outCanvas.height = Math.max(1, Math.round(crop.height * effDpr));
+      const octx = outCanvas.getContext('2d');
+      if (!octx) {
+        return null;
+      }
+
+      // Draw cropped page pixels
+      octx.drawImage(
+        img,
+        Math.round(crop.x * scaleX),
+        Math.round(crop.y * scaleY),
+        Math.round(crop.width * scaleX),
+        Math.round(crop.height * scaleY),
+        0,
+        0,
+        outCanvas.width,
+        outCanvas.height
+      );
+
+      // Apply fail-closed privacy redactions BEFORE any vector overlay or export
+      for (const ann of annotations) {
+        if (ann.type === 'redact' && ann.rect) {
+          applyFailClosedRedactionToExport(octx, img, ann.rect, crop, effDpr, ann.mode);
+        }
+      }
+
+      // Render vector annotations in crop-relative coordinates
+      octx.save();
+      octx.scale(effDpr, effDpr);
+      octx.translate(-crop.x, -crop.y);
+      const formatBadge = coreModules.domInspector.formatCalloutBadge;
+      for (const ann of annotations) {
+        if (ann.type === 'ellipse' && ann.rect) {
+          drawHandDrawnEllipse(octx, ann.rect);
+        } else if (ann.type === 'pen') {
+          drawFreehand(octx, ann.points);
+        } else if (ann.type === 'arrow' && ann.from && ann.to) {
+          drawArrow(octx, ann.from, ann.to);
+        } else if (ann.type === 'callout') {
+          drawCallout(octx, ann, formatBadge);
+        }
+      }
+      octx.restore();
+
+      const pngBlob = await canvasToPngBlob(outCanvas);
+      const dataUrl = outCanvas.toDataURL('image/png');
+      const imageBase64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+      const elements = annotations.map((a) => a.element).filter(Boolean);
+
+      return { pngBlob, imageBase64, annotations, viewport, elements, note };
+    }
+
+    async _shareLink() {
+      if (this.isExporting || !coreModules || !this.undoStack) return;
+      this.isExporting = true;
+
+      try {
+        this._showToast(this._t().toastSharing);
+        const captured = await this._captureCompositedExport();
+        if (!captured) {
+          this._showToast(this._t().toastCaptureFailed);
+          return;
+        }
+
+        const resp = await chrome.runtime.sendMessage({
+          type: 'DORAZOOM_UPLOAD_SHARE',
+          imageBase64: captured.imageBase64,
+          title: captured.note || document.title || '',
+          lang: this.locale
+        });
+
+        if (!resp || !resp.ok || typeof resp.url !== 'string') {
+          this._showToast(this._t().toastShareFailed);
+          return;
+        }
+
+        try {
+          await navigator.clipboard.writeText(resp.url);
+        } catch {
+          // Clipboard writeText unavailable in restricted contexts
+        }
+        this._showToast(this._t().toastShared);
+      } catch (err) {
+        console.error('[DoraZoom] Share link failed:', err);
+        this._showToast(this._t().toastShareFailed);
+      } finally {
+        this.isExporting = false;
+      }
+    }
+
     async _exportForAi() {
       if (this.isExporting || !coreModules || !this.undoStack) return;
       this.isExporting = true;
 
       try {
-        const annotations = this.undoStack.getState();
-        const viewport = { width: window.innerWidth, height: window.innerHeight };
-        const dpr = window.devicePixelRatio || 1;
-        const note = this.noteInput ? this.noteInput.value.trim() : '';
-
-        // 1. Hide overlay to capture clean underlying pixels
-        if (this.host) this.host.style.display = 'none';
-        await nextFrame();
-        await nextFrame();
-
-        const captureResp = await chrome.runtime.sendMessage({
-          type: 'CAPTURE_VISIBLE_TAB'
-        });
-
-        if (this.host) this.host.style.display = 'block';
-
-        if (!captureResp || !captureResp.ok || !captureResp.dataUrl) {
+        const captured = await this._captureCompositedExport();
+        if (!captured) {
           this._showToast(this._t().toastCaptureFailed);
           return;
         }
 
-        const img = await loadImageFromDataUrl(captureResp.dataUrl);
-        const crop = coreModules.cropPlanner.planSmartCrop(annotations, viewport);
-
-        // Scale factor from CSS viewport to captured bitmap pixels
-        const scaleX = img.naturalWidth / Math.max(1, viewport.width);
-        const scaleY = img.naturalHeight / Math.max(1, viewport.height);
-        const effDpr = (scaleX + scaleY) / 2 || dpr;
-
-        const outCanvas = document.createElement('canvas');
-        outCanvas.width = Math.max(1, Math.round(crop.width * effDpr));
-        outCanvas.height = Math.max(1, Math.round(crop.height * effDpr));
-        const octx = outCanvas.getContext('2d');
-        if (!octx) {
-          this._showToast(this._t().toastCaptureFailed);
-          return;
-        }
-
-        // Draw cropped page pixels
-        octx.drawImage(
-          img,
-          Math.round(crop.x * scaleX),
-          Math.round(crop.y * scaleY),
-          Math.round(crop.width * scaleX),
-          Math.round(crop.height * scaleY),
-          0,
-          0,
-          outCanvas.width,
-          outCanvas.height
-        );
-
-        // Apply fail-closed privacy redactions BEFORE any vector overlay or export
-        for (const ann of annotations) {
-          if (ann.type === 'redact' && ann.rect) {
-            applyFailClosedRedactionToExport(octx, img, ann.rect, crop, effDpr, ann.mode);
-          }
-        }
-
-        // Render vector annotations in crop-relative coordinates
-        octx.save();
-        octx.scale(effDpr, effDpr);
-        octx.translate(-crop.x, -crop.y);
-        const formatBadge = coreModules.domInspector.formatCalloutBadge;
-        for (const ann of annotations) {
-          if (ann.type === 'ellipse' && ann.rect) {
-            drawHandDrawnEllipse(octx, ann.rect);
-          } else if (ann.type === 'pen') {
-            drawFreehand(octx, ann.points);
-          } else if (ann.type === 'arrow' && ann.from && ann.to) {
-            drawArrow(octx, ann.from, ann.to);
-          } else if (ann.type === 'callout') {
-            drawCallout(octx, ann, formatBadge);
-          }
-        }
-        octx.restore();
-
-        const pngBlob = await canvasToPngBlob(outCanvas);
-
-        // Gather sampled DOM elements from annotations
-        const elements = annotations
-          .map((a) => a.element)
-          .filter(Boolean);
-
+        const { pngBlob, imageBase64, annotations, viewport, elements, note } = captured;
         const markdown = coreModules.domInspector.formatAiContextPrompt({
           url: window.location.href,
           title: document.title,
@@ -1130,6 +1193,34 @@
           elements,
           note
         });
+
+        // Best-effort push to local dorazoom-mcp server (150ms timeout, silent no-op if absent).
+        const callouts = annotations
+          .filter((a) => a.type === 'callout')
+          .map((a) => ({
+            stepNumber: a.stepNumber,
+            x: Math.round(a.x),
+            y: Math.round(a.y),
+            selector: a.element ? coreModules.domInspector.buildCssSelector(a.element) : ''
+          }));
+        try {
+          chrome.runtime.sendMessage({
+            type: 'DORAZOOM_MCP_HANDOFF',
+            payload: {
+              imageBase64,
+              source: 'extension',
+              note,
+              url: window.location.href,
+              title: document.title,
+              viewport,
+              elements,
+              callouts,
+              promptMarkdown: markdown
+            }
+          }).catch(() => {});
+        } catch {
+          // Ignore when background messaging is unavailable
+        }
 
         let copiedImage = false;
         try {
