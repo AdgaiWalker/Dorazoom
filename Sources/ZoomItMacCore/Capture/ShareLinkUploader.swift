@@ -27,6 +27,36 @@ private struct ShareAPIResponsePayload: Decodable {
     let expiresAt: String?
     let deleteToken: String?
     let error: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case ok, id, url, imageUrl, expiresAt, deleteToken, error
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        ok = try container.decodeIfPresent(Bool.self, forKey: .ok)
+        id = try container.decodeIfPresent(String.self, forKey: .id)
+        url = try container.decodeIfPresent(String.self, forKey: .url)
+        imageUrl = try container.decodeIfPresent(String.self, forKey: .imageUrl)
+        deleteToken = try container.decodeIfPresent(String.self, forKey: .deleteToken)
+        error = try container.decodeIfPresent(String.self, forKey: .error)
+
+        if let str = try? container.decodeIfPresent(String.self, forKey: .expiresAt) {
+            expiresAt = str
+        } else if let ms = try? container.decodeIfPresent(Int64.self, forKey: .expiresAt) {
+            expiresAt = Self.formatEpochMilliseconds(Double(ms))
+        } else if let ms = try? container.decodeIfPresent(Double.self, forKey: .expiresAt) {
+            expiresAt = Self.formatEpochMilliseconds(ms)
+        } else {
+            expiresAt = nil
+        }
+    }
+
+    private static func formatEpochMilliseconds(_ ms: Double) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.string(from: Date(timeIntervalSince1970: ms / 1000.0))
+    }
 }
 
 struct ShareLinkUploader: Sendable {

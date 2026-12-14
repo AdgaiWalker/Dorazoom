@@ -182,6 +182,38 @@ final class ShareAndMCPHandoffTests: XCTestCase {
         XCTAssertGreaterThan(req.httpBody?.count ?? 0, 24)
     }
 
+    func testShareLinkUploaderDecodesNumericEpochMillisecondsExpiresAt() async throws {
+        let expectedURL = "https://s.dorazoom.iwalk.pro/s/NumericExpiry12345678"
+        let samplePNG = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+
+        let uploader = ShareLinkUploader { request in
+            let json = """
+            {
+              "ok": true,
+              "id": "NumericExpiry12345678",
+              "url": "\(expectedURL)",
+              "imageUrl": "https://s.dorazoom.iwalk.pro/i/NumericExpiry12345678",
+              "expiresAt": 1797836800000,
+              "deleteToken": "tok_num_12345"
+            }
+            """
+            let resp = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 201,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Type": "application/json"]
+            )!
+            return (Data(json.utf8), resp)
+        }
+
+        let result = try await uploader.upload(pngData: samplePNG)
+        XCTAssertEqual(result.id, "NumericExpiry12345678")
+        XCTAssertEqual(result.url.absoluteString, expectedURL)
+        XCTAssertNotNil(result.expiresAt)
+        XCTAssertTrue(result.expiresAt?.contains("T") == true)
+        XCTAssertTrue(result.expiresAt?.hasSuffix("Z") == true)
+    }
+
     func testShareLinkUploaderHandlesHTTPErrorInvalidResponseAndTransportFailure() async throws {
         let samplePNG = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
