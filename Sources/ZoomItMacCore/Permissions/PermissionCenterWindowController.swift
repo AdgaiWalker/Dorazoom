@@ -87,6 +87,7 @@ struct PermissionCenterContentView: View {
                         onSelectRowAction(row.kind)
                     }
                     .controlSize(.regular)
+                    .accessibilityIdentifier("permissions.action.\(row.kind)")
                 }
             }
             if let guidance = row.guidance, !guidance.isEmpty {
@@ -112,6 +113,8 @@ struct PermissionCenterContentView: View {
             RoundedRectangle(cornerRadius: 9)
                 .stroke(Color(nsColor: .separatorColor), lineWidth: 0.5)
         )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("permissions.row.\(row.kind)")
     }
 
     private static func meta(for kind: PermissionCenterKind) -> (title: String, symbol: String) {

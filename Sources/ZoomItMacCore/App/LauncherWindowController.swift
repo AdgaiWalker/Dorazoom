@@ -36,6 +36,7 @@ private struct LauncherPanelView: View {
                 Text(plan.statusBadge)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(plan.recordingBanner == nil ? Color.secondary : Color.red)
+                    .accessibilityIdentifier("launcher.statusBadge")
             }
 
             if let prompt = plan.screenRecordingPrompt, let actionTitle = plan.screenRecordingActionTitle {
@@ -115,6 +116,7 @@ private struct LauncherPanelView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!card.isEnabled)
+                    .accessibilityIdentifier("launcher.card.\(card.id)")
                 }
             }
 
@@ -130,6 +132,7 @@ private struct LauncherPanelView: View {
                     .toggleStyle(.checkbox)
                     .controlSize(.small)
                     .font(.system(size: 11.5))
+                    .accessibilityIdentifier("launcher.launchAtLogin")
                 } else {
                     Text(plan.footerHint)
                         .font(.system(size: 11))
@@ -139,6 +142,7 @@ private struct LauncherPanelView: View {
                 Spacer()
                 Button(plan.settingsButtonTitle) { onPerformAction(.openSettings) }
                     .controlSize(.small)
+                    .accessibilityIdentifier("launcher.openSettings")
             }
         }
         .padding(.top, 34)

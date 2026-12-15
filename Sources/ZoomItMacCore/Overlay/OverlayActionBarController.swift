@@ -196,31 +196,36 @@ private struct OverlayActionBarView: View {
             toolButton(
                 symbol: "pencil.tip",
                 label: AppLocalization.string("overlay_bar.tool_pen", defaultValue: "Pen"),
-                isSelected: !model.isTyping && model.activeTool == .pen
+                isSelected: !model.isTyping && model.activeTool == .pen,
+                id: "overlay.tool.pen"
             ) { onAction(.selectTool(.pen)) }
 
             toolButton(
                 symbol: "arrow.up.right",
                 label: AppLocalization.string("overlay_bar.tool_arrow", defaultValue: "Arrow"),
-                isSelected: !model.isTyping && model.activeTool == .arrow
+                isSelected: !model.isTyping && model.activeTool == .arrow,
+                id: "overlay.tool.arrow"
             ) { onAction(.selectTool(.arrow)) }
 
             toolButton(
                 symbol: "rectangle",
                 label: AppLocalization.string("overlay_bar.tool_rectangle", defaultValue: "Rectangle"),
-                isSelected: !model.isTyping && model.activeTool == .rectangle
+                isSelected: !model.isTyping && model.activeTool == .rectangle,
+                id: "overlay.tool.rectangle"
             ) { onAction(.selectTool(.rectangle)) }
 
             toolButton(
                 symbol: "1.circle",
                 label: AppLocalization.string("overlay_bar.tool_callout", defaultValue: "Step Number"),
-                isSelected: !model.isTyping && model.activeTool == .numberedCallout
+                isSelected: !model.isTyping && model.activeTool == .numberedCallout,
+                id: "overlay.tool.callout"
             ) { onAction(.selectTool(.numberedCallout)) }
 
             toolButton(
                 symbol: "textformat",
                 label: AppLocalization.string("overlay_bar.tool_text", defaultValue: "Text"),
-                isSelected: model.isTyping
+                isSelected: model.isTyping,
+                id: "overlay.tool.text"
             ) { onAction(.toggleText) }
 
             divider
@@ -239,29 +244,34 @@ private struct OverlayActionBarView: View {
             actionButton(
                 title: AppLocalization.string("overlay_bar.copy_ai", defaultValue: "Copy to AI"),
                 shortcut: "⏎",
-                isPrimary: true
+                isPrimary: true,
+                id: "overlay.action.copyToAI"
             ) { onAction(.copyToAI) }
 
             actionButton(
                 title: AppLocalization.string("overlay_bar.share_link", defaultValue: "Share Link"),
-                shortcut: "⌘⇧L"
+                shortcut: "⌘⇧L",
+                id: "overlay.action.shareLink"
             ) { onAction(.shareLink) }
 
             actionButton(
                 title: AppLocalization.string("overlay_bar.auto_redact", defaultValue: "Redact"),
-                shortcut: "D"
+                shortcut: "D",
+                id: "overlay.action.autoRedact"
             ) { onAction(.autoRedactSecrets) }
 
             actionButton(
                 title: AppLocalization.string("overlay_bar.undo", defaultValue: "Undo"),
-                shortcut: "⌘Z"
+                shortcut: "⌘Z",
+                id: "overlay.action.undo"
             ) { onAction(.undo) }
 
             divider
 
             actionButton(
                 title: AppLocalization.string("overlay_bar.exit", defaultValue: "Done"),
-                shortcut: "Esc"
+                shortcut: "Esc",
+                id: "overlay.action.exit"
             ) { onAction(.exit) }
         }
         .padding(.horizontal, 8)
@@ -285,6 +295,7 @@ private struct OverlayActionBarView: View {
         symbol: String,
         label: String,
         isSelected: Bool,
+        id: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -301,6 +312,7 @@ private struct OverlayActionBarView: View {
         .buttonStyle(.plain)
         .help(label)
         .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
     }
 
     private func colorDot(_ color: AnnotationColor, isSelected: Bool) -> some View {
@@ -319,12 +331,14 @@ private struct OverlayActionBarView: View {
         .buttonStyle(.plain)
         .help(color.displayName)
         .accessibilityLabel(color.displayName)
+        .accessibilityIdentifier("overlay.color.\(color)")
     }
 
     private func actionButton(
         title: String,
         shortcut: String,
         isPrimary: Bool = false,
+        id: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -345,5 +359,6 @@ private struct OverlayActionBarView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 }

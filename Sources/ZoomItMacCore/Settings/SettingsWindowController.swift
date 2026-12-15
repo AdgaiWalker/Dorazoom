@@ -299,7 +299,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
             ])
         }
         cell.textField?.stringValue = section.title
+        cell.textField?.setAccessibilityIdentifier("settings.nav.\(section.id)")
         cell.imageView?.image = NSImage(systemSymbolName: section.symbolName, accessibilityDescription: section.title)
+        cell.setAccessibilityIdentifier("settings.nav.\(section.id)")
         return cell
     }
 
@@ -386,6 +388,7 @@ private struct SettingsSectionBodyView: View {
         SettingsCard(title: L("settings.general.group.startup", "Startup")) {
             Toggle(L("settings.general.launch_at_login", "Launch DoraZoom when I log in"), isOn: Binding(get: { state.settings.launchAtLogin }, set: { controller.setLaunchAtLogin($0) }))
                 .toggleStyle(.checkbox).disabled(!LaunchAtLogin.isAvailable).help(LaunchAtLogin.isAvailable ? "" : LaunchAtLogin.unavailableMessage)
+                .accessibilityIdentifier("settings.general.launchAtLogin")
             secondaryText(L("settings.general.launch_at_login_subtitle", "Stays ready in the menu bar so your shortcuts work right after sign-in."))
         }
         SettingsCard(title: L("settings.shortcuts.group.core", "Core Shortcuts")) {
@@ -394,15 +397,19 @@ private struct SettingsSectionBodyView: View {
                 GridRow { shortcutPair(.record, 110); shortcutPair(.snip, 110) }
             }
             Button(L("settings.general.view_all_shortcuts", "View All Shortcuts…")) { controller.selectSection(.shortcuts) }.buttonStyle(.link).font(.system(size: 12))
+                .accessibilityIdentifier("settings.general.viewAllShortcuts")
         }
         SettingsCard(title: L("settings.zoom.group.title", "Zoom")) {
             HStack {
                 Text(L("settings.zoom.initial_magnification", "Initial magnification:"))
                 tagPicker(binding(\.defaultZoomFactor), options: AppSettings.zoomLevels.map { (String(format: "%gx", $0), $0) }, width: 90)
+                    .accessibilityIdentifier("settings.zoom.defaultFactor")
             }
             VStack(alignment: .leading, spacing: 6) {
                 checkbox("settings.zoom.animate", "Animate zooming", \.animateZoom)
+                    .accessibilityIdentifier("settings.zoom.animate")
                 checkbox("settings.zoom.smooth_image", "Smooth the zoomed image", \.smoothImage)
+                    .accessibilityIdentifier("settings.zoom.smoothImage")
             }
             guideDisclosure("settings.zoom.controls_guide", "Zoom Controls Guide") {
                 secondaryText(L("settings.zoom.description", "After activating DoraZoom, zoom with the mouse wheel or Control+Up and Control+Down, then pan by moving the mouse. Exit zoom mode with Escape or the right mouse button."))
@@ -412,10 +419,11 @@ private struct SettingsSectionBodyView: View {
 
     @ViewBuilder private var shortcutsSection: some View {
         Text(L("settings.shortcuts.description", "Click a shortcut, then enter a new key combination. Global shortcuts pause only while recording; press Escape to cancel."))
-            .font(.system(size: 13)).foregroundStyle(.secondary)
+            .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         SettingsCard(title: L("settings.shortcuts.group.core", "Core Shortcuts")) { shortcutListGrid(AppSettings.HotKeySlot.coreSettingsSlots) }
         SettingsCard(title: L("settings.shortcuts.group.more", "More Features")) { shortcutListGrid(AppSettings.HotKeySlot.moreSettingsSlots) }
         Button(L("settings.shortcuts.restore_defaults", "Restore Default Shortcuts")) { controller.restoreDefaultShortcuts() }
+            .accessibilityIdentifier("settings.shortcuts.restoreDefaults")
     }
 
     @ViewBuilder private var captureAndDrawSection: some View {
@@ -430,12 +438,15 @@ private struct SettingsSectionBodyView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 checkbox("settings.snip.copy_when_saving", "Also copy to the clipboard when saving a file", \.copySnipToClipboardOnSave)
+                    .accessibilityIdentifier("settings.snip.copyOnSave")
                 checkbox("settings.snip.save_to_folder", "Save to a folder instead of asking each time", \.saveSnipToDirectory)
+                    .accessibilityIdentifier("settings.snip.saveToFolder")
             }
             HStack(spacing: 8) {
                 Text(L("settings.snip.folder", "Folder:"))
                 Text(displayDir).lineLimit(1).truncationMode(.middle).frame(maxWidth: 320, alignment: .leading)
                 Button(L("common.browse", "Browse…")) { controller.chooseSnipDirectory() }
+                    .accessibilityIdentifier("settings.snip.browseFolder")
             }.padding(.leading, 16).disabled(!state.settings.saveSnipToDirectory)
             guideDisclosure("settings.snip.guide_title", "Screenshot & OCR Guide") {
                 secondaryText(L("settings.snip.description", "While zoomed, press Command+S to save the entire viewport to a file or Command+C to copy it to the clipboard.\n\nTo capture part of the screen at any time, press the snip shortcut and drag a rectangle. Releasing the drag copies the selected region to the clipboard. Hold Shift with the shortcut to save the region to a file instead. Press Escape to cancel.\n\nThe OCR shortcut works the same way, but recognizes the text in the selected region and copies that text to the clipboard.\n\nSaved images are PNG files named with the current date and time."))
@@ -456,7 +467,11 @@ private struct SettingsSectionBodyView: View {
             }
         }
         SettingsCard(title: L("settings.type.group.title", "Text Annotation")) {
-            HStack { Text(L("settings.type.font", "Typing font:")); Button(L("settings.type.select_font", "Select Font…")) { controller.presentFontPanel() } }
+            HStack {
+                Text(L("settings.type.font", "Typing font:"))
+                Button(L("settings.type.select_font", "Select Font…")) { controller.presentFontPanel() }
+                    .accessibilityIdentifier("settings.type.selectFont")
+            }
             let preview = SettingsWindowController.fontSamplePreviewFont(name: state.settings.typingFontName, size: state.settings.typingFontSize)
             Text(AppLocalization.format("settings.type.sample", defaultValue: "Sample — %@ %d pt", preview.displayName ?? preview.fontName, Int(state.settings.typingFontSize))).font(Font(preview))
             secondaryText(DrawingShortcutGuide.text + " " + L("settings.type.color_note", "Text uses the current pen color."))
@@ -471,9 +486,13 @@ private struct SettingsSectionBodyView: View {
             HStack { Text(L("settings.shortcuts.record_window", "Record Window Under Pointer:")); shortcutButton(.recordWindow, 140) }
             VStack(alignment: .leading, spacing: 6) {
                 checkbox("settings.record.system_audio", "Capture system audio", \.recordSystemAudio)
+                    .accessibilityIdentifier("settings.record.systemAudio")
                 Toggle(L("settings.record.microphone", "Capture microphone audio"), isOn: Binding(get: { state.settings.recordMicrophone }, set: { controller.setRecordMicrophone($0) })).toggleStyle(.checkbox)
+                    .accessibilityIdentifier("settings.record.microphone")
                 Toggle(L("settings.record.mouse_clicks", "Show mouse clicks"), isOn: Binding(get: { state.settings.recordMouseClicks }, set: { controller.setRecordOverlayToggle(\.recordMouseClicks, $0) })).toggleStyle(.checkbox)
+                    .accessibilityIdentifier("settings.record.mouseClicks")
                 Toggle(L("settings.record.shortcut_keys", "Show shortcuts (never ordinary typing)"), isOn: Binding(get: { state.settings.recordShortcutKeys }, set: { controller.setRecordOverlayToggle(\.recordShortcutKeys, $0) })).toggleStyle(.checkbox)
+                    .accessibilityIdentifier("settings.record.shortcutKeys")
             }
             VStack(alignment: .leading, spacing: 8) {
                 Toggle(windOK ? L("settings.record.noise_cancellation", "Noise cancellation") : L("settings.record.noise_cancellation.unsupported", "Noise cancellation (not supported by this microphone)"),
@@ -492,12 +511,14 @@ private struct SettingsSectionBodyView: View {
     }
 
     @ViewBuilder private var permissionsSection: some View {
-        Text(L("settings.permissions.description", "Review Screen Recording, Accessibility, Input Monitoring, microphone, and camera permissions.")).font(.system(size: 13))
+        Text(L("settings.permissions.description", "Review Screen Recording, Accessibility, Input Monitoring, microphone, and camera permissions."))
+            .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
         if let plan = state.permissionPlan {
             secondaryText(L("permission_center.explanation", "DoraZoom requests access only when you use the related feature. This page refreshes automatically when you return to DoraZoom."))
             PermissionCenterContentView(plan: plan, embedded: true) { controller.performPermissionAction($0) }
         } else {
             Button(L("settings.permissions.open_center", "Open Permission Center…")) { controller.openPermissionCenter() }
+                .accessibilityIdentifier("settings.permissions.openCenter")
         }
     }
 
@@ -510,10 +531,12 @@ private struct SettingsSectionBodyView: View {
             Text(L("settings.advanced_capture.title", "Advanced Capture")).font(.system(size: 13, weight: .semibold))
             secondaryText(L("settings.advanced_capture.description", "Capture Window Under Pointer copies the frontmost standard window beneath the pointer without creating a local file."))
             checkbox("settings.advanced_capture.include_shadow", "Include window shadow", \.includeWindowShadow)
+                .accessibilityIdentifier("settings.advanced.includeShadow")
         }
 #if !DORAZOOM_APP_STORE
         VStack(alignment: .leading, spacing: 8) {
-            Text(L("settings.demo_type.description", "DemoType types text from an input file when you activate its shortcut. Separate snippets with [end], or insert clipboard text after a [start] prefix.")).font(.system(size: 12))
+            Text(L("settings.demo_type.description", "DemoType types text from an input file when you activate its shortcut. Separate snippets with [end], or insert clipboard text after a [start] prefix."))
+                .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             secondaryText(L("settings.demo_type.commands_help", "- Insert pauses with the [pause:n] keyword where 'n' is seconds.\n- Send text via the clipboard with [paste] and [/paste].\n- Send keystrokes with [enter], [up], [down], [left], and [right].\n\nYou can have DoraZoom send text automatically, or select the option to drive input with typing. When driving input, your key releases advance the script. Press Escape to stop.\n\nWhen you reach the end of the file, DoraZoom reloads the file and starts at the beginning. Enter the hotkey with Shift toggled to step back to the last [end]."))
             HStack { Text(L("settings.demo_type.shortcut", "DemoType shortcut:")); shortcutButton(.demoType, 140) }
             fileBrowseRow("settings.demo_type.input_file", "Input file:", path: state.settings.demoTypeFile, pickerTitleKey: "settings.demo_type.file_picker.title", pickerTitleDef: "DoraZoom: Choose DemoType File", types: []) { u in controller.mutate { $0.demoTypeFile = u.path } }
@@ -571,7 +594,9 @@ private struct SettingsSectionBodyView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 checkbox("settings.break_timer.show_elapsed", "Show elapsed time after expiration", \.breakShowExpiredTime)
+                    .accessibilityIdentifier("settings.break.showElapsed")
                 checkbox("settings.break_timer.play_sound", "Play a sound on expiration", \.breakPlaySound)
+                    .accessibilityIdentifier("settings.break.playSound")
             }
         }
     }
@@ -584,6 +609,7 @@ private struct SettingsSectionBodyView: View {
             HStack {
                 Text(L("settings.webcam.title", "Camera overlay")).font(.system(size: 13, weight: .semibold))
                 Toggle("", isOn: Binding(get: { camOn }, set: { controller.setWebcamEnabled($0) })).toggleStyle(.checkbox).labelsHidden()
+                    .accessibilityIdentifier("settings.webcam.enabled")
             }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
@@ -597,7 +623,11 @@ private struct SettingsSectionBodyView: View {
                     Text(L("settings.webcam.shape", "Shape:")); indexedPicker(\.webcamShape, keys: Self.webcamShapes, width: 165).disabled(!camOn || state.settings.webcamSize == 4)
                 }
             }
-            HStack { Text(L("settings.advanced_recording.edit_video", "Edit an existing video:")); Button(L("settings.advanced_recording.open_editor", "Open Advanced Editor…")) { controller.openTrimEditor() } }
+            HStack {
+                Text(L("settings.advanced_recording.edit_video", "Edit an existing video:"))
+                Button(L("settings.advanced_recording.open_editor", "Open Advanced Editor…")) { controller.openTrimEditor() }
+                    .accessibilityIdentifier("settings.advanced.openEditor")
+            }
         }
     }
 
@@ -642,8 +672,11 @@ private struct SettingsSectionBodyView: View {
     }
     private func shortcutButton(_ slot: AppSettings.HotKeySlot, _ minWidth: CGFloat) -> some View {
         Button { controller.toggleRecording(slot: slot) } label: { Text(controller.hotKeyLabel(for: slot)).frame(minWidth: minWidth) }
+            .accessibilityIdentifier("settings.shortcut.\(slot)")
     }
-    private func secondaryText(_ text: String) -> some View { Text(text).font(.system(size: 12)).foregroundStyle(.secondary) }
+    private func secondaryText(_ text: String) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
     private func footerLink(_ title: String, _ urlString: String) -> some View {
         Button(title) { if let u = URL(string: urlString) { NSWorkspace.shared.open(u) } }.buttonStyle(.link).font(.system(size: 11))
     }
