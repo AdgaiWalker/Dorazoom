@@ -32,6 +32,13 @@ struct SecretRedactionMatch: Equatable, Sendable {
     var rect: CGRect
 }
 
+struct DeicticTokenBox: Equatable, Sendable {
+    var text: String
+    var boundingBox: CGRect
+    var lineIndex: Int
+    var lineHeight: CGFloat
+}
+
 enum SecretRedactionScanner {
     private struct PatternRule: Sendable {
         let category: SecretRedactionCategory
@@ -195,6 +202,115 @@ enum SecretRedactionScanner {
             }
         }
         return matches
+    }
+
+    /// Pure deterministic fail-closed text redactor reusing the exact same
+    /// rule set and overlapping-span merger as visual secret detection.
+    static func redactText(_ text: String) -> (redacted: String, count: Int) {
+        guard !text.isEmpty else { return (text, 0) }
+        let spans = detectSpans(in: text)
+        guard !spans.isEmpty else { return (text, 0) }
+        let mutable = NSMutableString(string: text)
+        for span in spans.reversed() {
+            let safeLoc = max(0, min(span.utf16Range.location, mutable.length))
+            let safeLen = max(0, min(span.utf16Range.length, mutable.length - safeLoc))
+            guard safeLen > 0 else { continue }
+            mutable.replaceCharacters(
+                in: NSRange(location: safeLoc, length: safeLen),
+                with: "[REDACTED:\(span.category.rawValue)]"
+            )
+        }
+        return (mutable as String, spans.count)
+    }
+
+    /// Runs Vision `VNRecognizeTextRequest` off the main actor and returns
+    /// sub-line token/word bounding boxes in top-left `contentSize` coordinates.
+    static func recognizeWordBoxes(in image: CGImage, contentSize: CGSize) async -> [DeicticTokenBox] {
+        guard contentSize.width > 0, contentSize.height > 0 else { return [] }
+        return await withCheckedContinuation { (continuation: CheckedContinuation<[DeicticTokenBox], Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.usesLanguageCorrection = true
+                if #available(macOS 13.0, *) {
+                    request.automaticallyDetectsLanguage = true
+                }
+
+                let handler = VNImageRequestHandler(cgImage: image, options: [:])
+                do {
+                    try handler.perform([request])
+                } catch {
+                    continuation.resume(returning: [])
+                    return
+                }
+
+                let observations = request.results ?? []
+                var tokens: [DeicticTokenBox] = []
+                tokens.reserveCapacity(observations.count * 4)
+
+                for (lineIdx, obs) in observations.enumerated() {
+                    guard let candidate = obs.topCandidates(1).first else { continue }
+                    let text = candidate.string
+                    guard !text.isEmpty else { continue }
+                    let lineRect = contentRect(fromVisionNormalizedBox: obs.boundingBox, contentSize: contentSize)
+                    guard lineRect.width > 0, lineRect.height > 0 else { continue }
+
+                    let tokenRanges = whitespaceTokenRanges(in: text)
+                    let nsText = text as NSString
+                    let totalUTF16 = max(1, nsText.length)
+
+                    for swiftRange in tokenRanges {
+                        let tokenText = String(text[swiftRange])
+                        guard !tokenText.isEmpty else { continue }
+                        let box: CGRect
+                        if let visionSub = try? candidate.boundingBox(for: swiftRange)?.boundingBox {
+                            let converted = contentRect(fromVisionNormalizedBox: visionSub, contentSize: contentSize)
+                            box = (converted.width > 0 && converted.height > 0) ? converted : lineRect
+                        } else {
+                            let nsRange = NSRange(swiftRange, in: text)
+                            let startFrac = CGFloat(nsRange.location) / CGFloat(totalUTF16)
+                            let widthFrac = CGFloat(nsRange.length) / CGFloat(totalUTF16)
+                            box = CGRect(
+                                x: lineRect.minX + lineRect.width * startFrac,
+                                y: lineRect.minY,
+                                width: max(1, lineRect.width * widthFrac),
+                                height: lineRect.height
+                            )
+                        }
+                        tokens.append(DeicticTokenBox(
+                            text: tokenText,
+                            boundingBox: box,
+                            lineIndex: lineIdx,
+                            lineHeight: lineRect.height
+                        ))
+                    }
+                }
+
+                continuation.resume(returning: tokens)
+            }
+        }
+    }
+
+    private static func whitespaceTokenRanges(in text: String) -> [Range<String.Index>] {
+        var ranges: [Range<String.Index>] = []
+        var tokenStart: String.Index?
+        var idx = text.startIndex
+        while idx < text.endIndex {
+            let isSpace = text[idx].isWhitespace
+            if isSpace {
+                if let start = tokenStart {
+                    ranges.append(start..<idx)
+                    tokenStart = nil
+                }
+            } else if tokenStart == nil {
+                tokenStart = idx
+            }
+            idx = text.index(after: idx)
+        }
+        if let start = tokenStart {
+            ranges.append(start..<text.endIndex)
+        }
+        return ranges
     }
 
     /// Runs Vision `VNRecognizeTextRequest` off the main actor and returns

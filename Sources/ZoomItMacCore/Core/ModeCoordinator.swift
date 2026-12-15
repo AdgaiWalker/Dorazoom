@@ -62,6 +62,10 @@ final class ModeCoordinator {
     private var isRecordingActive = false
     private var isRecordingPaused = false
     private var liveCaptureSession: LiveCaptureSession?
+    private var activeContextScene: PersonalContextScene?
+    private var sessionStartDate: Date?
+    private var sessionInitialPreset: HabitProjection.Preset?
+    private var userOverrodePreset = false
 
     var currentLauncherRecordingStatus: LauncherRecordingStatus {
         guard isRecordingActive else { return .idle }
@@ -150,11 +154,13 @@ final class ModeCoordinator {
         case .shareLink: performShareLink()
         case .setTool(let tool):
             annotationController.currentTool = tool
+            if let initial = sessionInitialPreset, initial.tool != tool { userOverrodePreset = true }
             if tool == .redact { annotationController.currentStyle.color = .black; annotationController.currentStyle.alpha = 1 }
             else if tool == .blur { annotationController.currentStyle.alpha = 1 }
             presentToolFeedback(tool: tool)
         case .setColor(let color):
             annotationController.currentStyle.color = color; annotationController.currentStyle.alpha = 1
+            if let initial = sessionInitialPreset, initial.color != color { userOverrodePreset = true }
             presentToolFeedback(tool: annotationController.currentTool)
         case .setHighlightColor(let color):
             annotationController.currentStyle.color = color; annotationController.currentStyle.alpha = AnnotationStyle.highlightAlpha
@@ -221,6 +227,7 @@ final class ModeCoordinator {
             return
         }
 
+        let cleanContext = overlayController.captureCleanImageForContext()
         isSharingLink = true
         feedbackAdapter.present(.warning(AppLocalization.string(
             "feedback.share.uploading",
@@ -236,6 +243,15 @@ final class ModeCoordinator {
                 let result = try await uploader.upload(pngData: pngData, source: "macos", lang: lang)
                 guard let self else { return }
                 _ = self.copyStringToPasteboard(result.url.absoluteString)
+                if let cleanContext {
+                    self.recordPersonalContext(
+                        cleanImage: cleanContext.image,
+                        annotations: cleanContext.annotations,
+                        viewportSize: cleanContext.viewportSize,
+                        intent: "annotate.share_link",
+                        artifactRef: result.url.absoluteString
+                    )
+                }
                 if self.overlaySessionID == expectedSession,
                    self.mode == .staticZoom || self.mode == .drawOnly || self.mode == .liveZoom, !self.isExiting {
                     self.animateExit()
@@ -257,6 +273,7 @@ final class ModeCoordinator {
                                                   permissionArbiter: screenRecordingPermissionArbiter) else { return }
         guard let display = displayManager.activeDisplay() else { NSSound.beep(); return }
 
+        captureActiveForegroundScene()
         isActivatingOverlay = true
         switch target {
         case .staticZoom: feedbackAdapter.present(.modeEntered(.staticZoom))
@@ -278,6 +295,7 @@ final class ModeCoordinator {
                 annotationController.currentStyle.rootWidth = s.rootPenWidth
                 annotationController.typingFontName = s.typingFontName
                 annotationController.typingFontSize = s.typingFontSize
+                applyHabitPresetIfEnabled(settings: s)
                 if !isDrawOnly && s.animateZoom {
                     viewportController.beginZoomInAnimation(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
                 }
@@ -286,7 +304,16 @@ final class ModeCoordinator {
                     smoothImage: s.smoothImage, settingsStore: settingsStore, fileAccess: fileAccess,
                     excludeFromScreenCapture: target == .liveZoom,
                     commandSink: { [weak self] in self?.handle($0) },
-                    onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) }
+                    onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) },
+                    onContextArtifactCaptured: { [weak self] cleanImage, annotations, viewportSize, artifactRef in
+                        self?.recordPersonalContext(
+                            cleanImage: cleanImage,
+                            annotations: annotations,
+                            viewportSize: viewportSize,
+                            intent: "annotate.copy_to_ai",
+                            artifactRef: artifactRef
+                        )
+                    }
                 )
                 mode = target
                 if target == .liveZoom || target == .drawOnly { overlayController.updateInteractionMode(target) }
@@ -459,5 +486,82 @@ final class ModeCoordinator {
         onEndLiveZoomNavigation?()
         guard let session = liveCaptureSession else { return }
         liveCaptureSession = nil; Task { await session.stop() }
+    }
+
+    // MARK: - Personal Context Kernel v1
+
+    private func captureActiveForegroundScene() {
+        sessionStartDate = Date()
+        userOverrodePreset = false
+        sessionInitialPreset = nil
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              let bundleID = front.bundleIdentifier,
+              !bundleID.isEmpty,
+              bundleID != Bundle.main.bundleIdentifier,
+              bundleID != "com.duola.dorazoom" else {
+            return
+        }
+        activeContextScene = PersonalContextScene(
+            appID: bundleID,
+            appName: front.localizedName ?? bundleID
+        )
+    }
+
+    private func applyHabitPresetIfEnabled(settings: AppSettings) {
+        guard settings.rememberAppHabits, let scene = activeContextScene else { return }
+        let recent = PersonalContextStore.loadRecentEvents(limit: 40)
+        if let preset = HabitProjection.recommendedPreset(forAppID: scene.appID, events: recent) {
+            annotationController.currentTool = preset.tool
+            annotationController.currentStyle.color = preset.color
+            annotationController.currentStyle.alpha = (preset.tool == .highlighter) ? AnnotationStyle.highlightAlpha : 1
+            sessionInitialPreset = preset
+        } else {
+            sessionInitialPreset = HabitProjection.Preset(
+                tool: annotationController.currentTool,
+                color: annotationController.currentStyle.color
+            )
+        }
+    }
+
+    private func recordPersonalContext(
+        cleanImage: CGImage,
+        annotations: [Annotation],
+        viewportSize: CGSize,
+        intent: String,
+        artifactRef: String?
+    ) {
+        guard settingsStore.load().rememberAppHabits else { return }
+        let scene = activeContextScene ?? PersonalContextScene(appID: "unknown", appName: "Unknown")
+        guard !PersonalContextStore.isBlacklisted(bundleID: scene.appID) else { return }
+
+        let tStart = sessionStartDate ?? Date()
+        let tEnd = Date()
+        let currentTool = annotationController.currentTool
+        let currentColor = annotationController.currentStyle.color
+        let overrode = userOverrodePreset || (sessionInitialPreset.map { $0.tool != currentTool || $0.color != currentColor } ?? false)
+        let habit = PersonalContextHabit(
+            tool: HabitProjection.toolName(currentTool),
+            color: currentColor.rawValue,
+            overrodePreset: overrode
+        )
+        let privacyCount = annotations.filter { $0.tool == .blur || $0.tool == .redact }.count
+
+        Task.detached(priority: .userInitiated) {
+            let focus = await DeicticFocusExtractor.extract(
+                cleanImage: cleanImage,
+                annotations: annotations,
+                contentSize: viewportSize
+            )
+            PersonalContextStore.append(
+                tStart: tStart,
+                tEnd: tEnd,
+                scene: scene,
+                intent: intent,
+                focus: focus,
+                habit: habit,
+                visualPrivacyCount: privacyCount,
+                artifactRef: artifactRef
+            )
+        }
     }
 }

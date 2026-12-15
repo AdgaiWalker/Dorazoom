@@ -14,10 +14,11 @@ private final class SettingsUIState: ObservableObject {
     @Published var settings: AppSettings
     @Published var recordingSlot: AppSettings.HotKeySlot?
     @Published var permissionPlan: PermissionCenterPlan?
+    @Published var contextStats: PersonalContextStats
     weak var controller: SettingsWindowController?
 
-    init(settings: AppSettings, permissionPlan: PermissionCenterPlan?) {
-        self.settings = settings; self.permissionPlan = permissionPlan
+    init(settings: AppSettings, permissionPlan: PermissionCenterPlan?, contextStats: PersonalContextStats = PersonalContextStore.stats()) {
+        self.settings = settings; self.permissionPlan = permissionPlan; self.contextStats = contextStats
     }
 }
 
@@ -88,7 +89,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     }
 
     func show(section: SettingsNavigationSectionID? = nil) {
-        settings = settingsStore.load(); permissionPlan = permissionPlanProvider?()
+        settings = settingsStore.load(); permissionPlan = permissionPlanProvider?(); uiState.contextStats = PersonalContextStore.stats()
         if window == nil { window = makeWindow() }
         guard let window else { return }
         Self.ensureUsableFrame(window, defaultContentSize: NSSize(width: 860, height: 640), minimumContentSize: NSSize(width: 760, height: 520))
@@ -109,6 +110,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     func openTrimEditor() { onOpenTrimEditor() }
     func openPermissionCenter() { onOpenPermissionCenter() }
     func performPermissionAction(_ kind: PermissionCenterKind) { onPerformPermissionAction?(kind) }
+    func clearPersonalContext() { PersonalContextStore.clear(); uiState.contextStats = PersonalContextStore.stats() }
 
     func mutate(_ update: (inout AppSettings) -> Void) { update(&settings); settingsStore.save(settings); onSettingsChange() }
 
@@ -532,6 +534,24 @@ private struct SettingsSectionBodyView: View {
             secondaryText(L("settings.advanced_capture.description", "Capture Window Under Pointer copies the frontmost standard window beneath the pointer without creating a local file."))
             checkbox("settings.advanced_capture.include_shadow", "Include window shadow", \.includeWindowShadow)
                 .accessibilityIdentifier("settings.advanced.includeShadow")
+        }
+        SettingsCard(title: L("settings.context.title", "Personal Context & Habits")) {
+            checkbox("settings.context.remember_habits", "Remember per-app drawing habits & local timeline", \.rememberAppHabits)
+                .accessibilityIdentifier("settings.context.rememberHabits")
+            HStack(spacing: 12) {
+                secondaryText(AppLocalization.format(
+                    "settings.context.summary",
+                    defaultValue: "Recorded %d events · Redacted %d items · Agent reads %d",
+                    state.contextStats.eventCount,
+                    state.contextStats.redactedCount,
+                    state.contextStats.agentReadCount
+                ))
+                .accessibilityIdentifier("settings.context.summary")
+                Spacer()
+                Button(L("settings.context.clear", "Clear Local History")) { controller.clearPersonalContext() }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("settings.context.clear")
+            }
         }
 #if !DORAZOOM_APP_STORE
         VStack(alignment: .leading, spacing: 8) {

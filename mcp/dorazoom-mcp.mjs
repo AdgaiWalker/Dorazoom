@@ -24,6 +24,136 @@ function getSpoolDir() {
   );
 }
 
+function getContextDir() {
+  return (
+    process.env.PERSONAL_CONTEXT_DIR ||
+    path.join(os.homedir(), ".personal-context")
+  );
+}
+
+const DEFENSIVE_REDACT_PATTERNS = [
+  { re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/g, tag: "privateKey" },
+  { re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, tag: "jwt" },
+  { re: /\bsk-ant-[A-Za-z0-9_-]{16,}\b/g, tag: "apiKey" },
+  { re: /\bsk-(?:proj-|live-|test-|svcacct-)?[A-Za-z0-9_-]{20,}\b/g, tag: "apiKey" },
+  { re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, tag: "apiKey" },
+  { re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, tag: "apiKey" },
+  { re: /\bAIza[0-9A-Za-z_-]{30,40}\b/g, tag: "apiKey" },
+  { re: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/g, tag: "apiKey" },
+  { re: /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/g, tag: "credentialAssignment" },
+];
+
+function redactTimelineText(raw) {
+  if (typeof raw !== "string" || raw.length === 0) return "";
+  let out = raw;
+  for (const { re, tag } of DEFENSIVE_REDACT_PATTERNS) {
+    out = out.replace(re, `[REDACTED:${tag}]`);
+  }
+  return out;
+}
+
+function appendTimelineAudit(contextDir, entry) {
+  try {
+    ensureSpoolDir(contextDir);
+    const auditPath = path.join(contextDir, "audit.jsonl");
+    const line = `${JSON.stringify(entry)}\n`;
+    const fd = fs.openSync(auditPath, "a", 0o600);
+    try {
+      fs.writeSync(fd, line, undefined, "utf8");
+      try { fs.fchmodSync(fd, 0o600); } catch {}
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    // Non-fatal audit write failure should never crash MCP transport.
+  }
+}
+
+function readPersonalTimeline(contextDir, { sinceHours, query, limit }) {
+  const eventsPath = path.join(contextDir, "events.jsonl");
+  if (!fs.existsSync(eventsPath)) {
+    return [];
+  }
+  let raw;
+  try {
+    raw = fs.readFileSync(eventsPath, "utf8");
+  } catch {
+    return [];
+  }
+  const cutoffMs = Date.now() - sinceHours * 3600 * 1000;
+  const q = typeof query === "string" ? query.trim().toLowerCase() : "";
+  const parsed = [];
+  for (const line of raw.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    let evt;
+    try {
+      evt = JSON.parse(trimmed);
+    } catch {
+      continue;
+    }
+    if (!evt || typeof evt !== "object") continue;
+    const tMs = Date.parse(evt.t_end || evt.t_start || "");
+    if (Number.isFinite(tMs) && tMs < cutoffMs) continue;
+    if (q) {
+      const haystack = JSON.stringify({
+        scene: evt.scene,
+        intent: evt.intent,
+        focus: evt.focus,
+        modality: evt.modality,
+      }).toLowerCase();
+      if (!haystack.includes(q)) continue;
+    }
+    parsed.push(evt);
+  }
+  return parsed.slice(-limit);
+}
+
+function formatTimelineMarkdown(events, contextDir, { sinceHours, query }) {
+  if (events.length === 0) {
+    return `No personal context timeline events found in ${contextDir} (window: last ${sinceHours}h${query ? `, query: "${query}"` : ""}).`;
+  }
+  const lines = [
+    `# Personal Interaction Timeline (${events.length} event${events.length === 1 ? "" : "s"}, last ${sinceHours}h${query ? `, query: "${query}"` : ""})`,
+    "",
+  ];
+  for (const evt of events) {
+    const tStart = redactTimelineText(evt.t_start || "");
+    const tEnd = redactTimelineText(evt.t_end || "");
+    const appName = redactTimelineText(evt.scene?.app_name || evt.scene?.app_id || "Unknown");
+    const appID = redactTimelineText(evt.scene?.app_id || "");
+    const modality = redactTimelineText(evt.modality || "visual_focus");
+    const intent = redactTimelineText(evt.intent || "");
+    lines.push(`## [${tStart} -> ${tEnd}] ${appName}${appID ? ` (${appID})` : ""} · ${modality} · ${intent}`);
+    const emphasized = Array.isArray(evt.focus?.emphasized_text)
+      ? evt.focus.emphasized_text.map(redactTimelineText).filter(Boolean)
+      : [];
+    const notes = Array.isArray(evt.focus?.typed_notes)
+      ? evt.focus.typed_notes.map(redactTimelineText).filter(Boolean)
+      : [];
+    const callouts = Array.isArray(evt.focus?.callouts) ? evt.focus.callouts : [];
+    const surrounding = redactTimelineText(evt.focus?.surrounding_text || "");
+    if (emphasized.length > 0) {
+      lines.push(`- **Emphasized Focus**: ${emphasized.join(" | ")}`);
+    }
+    if (notes.length > 0) {
+      lines.push(`- **Typed Notes**: ${notes.join(" | ")}`);
+    }
+    if (callouts.length > 0) {
+      const steps = callouts.map((c) => `#${c.step} ${redactTimelineText(c.target_text || "")}`).join(" -> ");
+      lines.push(`- **Callout Steps**: ${steps}`);
+    }
+    if (surrounding) {
+      lines.push(`- **Context**: ${surrounding}`);
+    }
+    if (evt.artifact_ref) {
+      lines.push(`- **Artifact**: \`${redactTimelineText(String(evt.artifact_ref))}\``);
+    }
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+
 function ensureSpoolDir(spoolDir) {
   fs.mkdirSync(spoolDir, { recursive: true, mode: 0o700 });
   try {
@@ -599,9 +729,38 @@ const MCP_TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "dorazoom_get_timeline",
+    description:
+      "Retrieve the user's chronological, redacted local personal interaction timeline (scenes, emphasized focus text inside red circles/arrows/underlines/callouts, typed notes, and surrounding context) from ~/.personal-context/events.jsonl. Logs every read to audit.jsonl.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        since_hours: {
+          type: "number",
+          description: "Lookback window in hours (1-720, default 24).",
+          minimum: 1,
+          maximum: 720,
+          default: 24,
+        },
+        query: {
+          type: "string",
+          description: "Optional case-insensitive filter across app name, emphasized focus text, notes, and context.",
+        },
+        limit: {
+          type: "integer",
+          description: "Maximum number of recent timeline events to return (1-50, default 20).",
+          minimum: 1,
+          maximum: 50,
+          default: 20,
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
-function handleToolCall(spoolDir, name, args) {
+function handleToolCall(spoolDir, name, args, clientName = "unknown") {
   const safeArgs = args && typeof args === "object" ? args : {};
 
   switch (name) {
@@ -688,6 +847,36 @@ function handleToolCall(spoolDir, name, args) {
               null,
               2
             ),
+          },
+        ],
+      };
+    }
+
+    case "dorazoom_get_timeline": {
+      const sinceHours =
+        typeof safeArgs.since_hours === "number" && Number.isFinite(safeArgs.since_hours)
+          ? Math.max(1, Math.min(720, safeArgs.since_hours))
+          : 24;
+      const limit =
+        typeof safeArgs.limit === "number" && Number.isFinite(safeArgs.limit)
+          ? Math.max(1, Math.min(50, Math.trunc(safeArgs.limit)))
+          : 20;
+      const query = typeof safeArgs.query === "string" ? safeArgs.query.trim() : "";
+      const contextDir = getContextDir();
+      const events = readPersonalTimeline(contextDir, { sinceHours, query, limit });
+      appendTimelineAudit(contextDir, {
+        ts: new Date().toISOString(),
+        client: clientName,
+        tool: "dorazoom_get_timeline",
+        since_hours: sinceHours,
+        query: query || null,
+        returned_count: events.length,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: formatTimelineMarkdown(events, contextDir, { sinceHours, query }),
           },
         ],
       };
@@ -987,6 +1176,8 @@ function startStdioServer(spoolDir, httpServer) {
     }
   }
 
+  let connectedClientName = "unknown";
+
   function handleJsonRpcObject(req) {
     if (!req || typeof req !== "object" || Array.isArray(req)) {
       sendMessage({
@@ -1020,6 +1211,9 @@ function startStdioServer(spoolDir, httpServer) {
 
     switch (method) {
       case "initialize": {
+        if (params && params.clientInfo && typeof params.clientInfo.name === "string" && params.clientInfo.name.trim()) {
+          connectedClientName = params.clientInfo.name.trim();
+        }
         const protocolVersion =
           params && typeof params.protocolVersion === "string"
             ? params.protocolVersion
@@ -1065,7 +1259,7 @@ function startStdioServer(spoolDir, httpServer) {
         const toolName = params && typeof params.name === "string" ? params.name : "";
         const toolArgs = params && typeof params.arguments === "object" ? params.arguments : {};
         try {
-          const result = handleToolCall(spoolDir, toolName, toolArgs);
+          const result = handleToolCall(spoolDir, toolName, toolArgs, connectedClientName);
           sendMessage({
             jsonrpc: "2.0",
             id,

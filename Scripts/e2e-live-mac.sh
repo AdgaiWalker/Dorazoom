@@ -22,12 +22,28 @@ HAS_BACKUP=0
 if defaults export com.duola.dorazoom "$BACKUP_PLIST" 2>/dev/null; then
     HAS_BACKUP=1
 fi
+CONTEXT_DIR="${PERSONAL_CONTEXT_DIR:-$HOME/.personal-context}"
+CONTEXT_BACKUP_DIR="$(mktemp -d /tmp/dorazoom-context-backup.XXXXXX)"
+HAS_CONTEXT_BACKUP=0
+if [[ -d "$CONTEXT_DIR" ]]; then
+    cp -R "$CONTEXT_DIR/." "$CONTEXT_BACKUP_DIR/" 2>/dev/null || true
+    HAS_CONTEXT_BACKUP=1
+fi
 
 restore_defaults() {
     if [[ "$HAS_BACKUP" -eq 1 && -f "$BACKUP_PLIST" ]]; then
         defaults import com.duola.dorazoom "$BACKUP_PLIST" 2>/dev/null || true
     fi
     rm -f "$BACKUP_PLIST"
+    if [[ "$HAS_CONTEXT_BACKUP" -eq 1 ]]; then
+        rm -rf "$CONTEXT_DIR"
+        mkdir -p "$CONTEXT_DIR"
+        chmod 700 "$CONTEXT_DIR"
+        cp -R "$CONTEXT_BACKUP_DIR/." "$CONTEXT_DIR/" 2>/dev/null || true
+    else
+        rm -rf "$CONTEXT_DIR"
+    fi
+    rm -rf "$CONTEXT_BACKUP_DIR"
 }
 trap restore_defaults EXIT INT TERM
 

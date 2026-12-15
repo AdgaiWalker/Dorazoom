@@ -188,12 +188,13 @@ class McpStdioClient {
   }
 }
 
-function spawnMcpServer(spoolDir, port, extraArgs = []) {
+function spawnMcpServer(spoolDir, port, extraArgs = [], contextDir = null) {
   const child = spawn(process.execPath, [MCP_SCRIPT, ...extraArgs], {
     env: {
       ...process.env,
       DORAZOOM_HANDOFF_DIR: spoolDir,
       DORAZOOM_MCP_PORT: String(port),
+      ...(contextDir ? { PERSONAL_CONTEXT_DIR: contextDir } : {}),
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -224,6 +225,7 @@ async function main() {
 
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dorazoom-mcp-verify-"));
   const spoolDir = path.join(tempRoot, "handoff");
+  const contextDir = path.join(tempRoot, "personal-context");
   const port = await getFreePort();
 
   let primaryClient = null;
@@ -231,7 +233,7 @@ async function main() {
 
   try {
     // 2. Spawn primary MCP server (NDJSON framing) with isolated spool & ephemeral port.
-    const primaryChild = spawnMcpServer(spoolDir, port);
+    const primaryChild = spawnMcpServer(spoolDir, port, [], contextDir);
     primaryClient = new McpStdioClient(primaryChild, "ndjson");
 
     // 3. Test initialize, notifications/initialized, ping, and tools/list.
@@ -255,6 +257,7 @@ async function main() {
       "dorazoom_list_captures",
       "dorazoom_get_capture",
       "dorazoom_clear_captures",
+      "dorazoom_get_timeline",
     ]);
     pass("MCP initialize, notifications/initialized, ping, and tools/list");
 
@@ -515,6 +518,81 @@ async function main() {
     const postClearData = JSON.parse(postClearList.result?.content?.[0]?.text || "{}");
     assert.equal(postClearData.count, 0);
     pass("dorazoom_clear_captures empties spool and reports removed count");
+
+    // 13. dorazoom_get_timeline: empty state, populated query + defensive redaction, and audit.jsonl 0600 logging.
+    const emptyTimeline = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_timeline",
+      arguments: { since_hours: 24 },
+    });
+    assert.ok(!emptyTimeline.result?.isError);
+    assert.ok((emptyTimeline.result?.content?.[0]?.text || "").includes("No personal context timeline events"));
+
+    const nowIso = new Date().toISOString();
+    fs.mkdirSync(contextDir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(
+      path.join(contextDir, "events.jsonl"),
+      [
+        JSON.stringify({
+          schema: "personal-context/v1",
+          id: "evt_001",
+          t_start: nowIso,
+          t_end: nowIso,
+          modality: "visual_focus",
+          producer: "dorazoom.macos",
+          scene: { app_id: "com.todesktop.cursor", app_name: "Cursor" },
+          intent: "annotate.copy_to_ai",
+          focus: {
+            emphasized_text: ["ORD-4807: Failed(502)"],
+            typed_notes: ["Retry webhook timeout"],
+            callouts: [{ step: 1, target_text: "Retry Webhook" }],
+            gesture_kinds: ["arrow"],
+            surrounding_text: "Webhook status 502 token sk-live-1234567890abcdefghij1234",
+          },
+          redacted_count: 1,
+          artifact_ref: "test.png",
+        }),
+        JSON.stringify({
+          schema: "personal-context/v1",
+          id: "evt_002",
+          t_start: nowIso,
+          t_end: nowIso,
+          modality: "speech",
+          producer: "voice.local",
+          scene: { app_id: "com.apple.Safari", app_name: "Safari" },
+          intent: "speech.utterance",
+          focus: {
+            emphasized_text: ["Check DNS propagation"],
+            typed_notes: [],
+            callouts: [],
+            gesture_kinds: [],
+            surrounding_text: "Cloudflare DNS tab",
+          },
+          redacted_count: 0,
+          artifact_ref: null,
+        }),
+      ].join("\n") + "\n",
+      { mode: 0o600 }
+    );
+
+    const timelineRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_timeline",
+      arguments: { since_hours: 24, query: "502", limit: 10 },
+    });
+    const timelineText = timelineRes.result?.content?.[0]?.text || "";
+    assert.ok(timelineText.includes("ORD-4807: Failed(502)"), "Timeline missing emphasized focus text");
+    assert.ok(timelineText.includes("Retry webhook timeout"), "Timeline missing typed note");
+    assert.ok(!timelineText.includes("sk-live-1234567890abcdefghij1234"), "Timeline leaked raw API key!");
+    assert.ok(timelineText.includes("[REDACTED:apiKey]"), "Timeline missing defensive redaction tag");
+    assert.ok(!timelineText.includes("Cloudflare DNS"), "Timeline query filter failed");
+
+    const auditPath = path.join(contextDir, "audit.jsonl");
+    assert.ok(fs.existsSync(auditPath), "audit.jsonl was not created");
+    assert.equal(fs.statSync(auditPath).mode & 0o777, 0o600, "audit.jsonl must have 0o600 permissions");
+    const auditLines = fs.readFileSync(auditPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(auditLines.length, 2, "Expected 2 audit log entries");
+    assert.equal(auditLines[1].client, "verify-mcp");
+    assert.equal(auditLines[1].returned_count, 1);
+    pass("dorazoom_get_timeline reads filtered timeline, redacts secrets defensively, and writes 0600 audit.jsonl");
 
     console.log(`\nAll ${checks.length} MCP verification checks passed!`);
   } finally {

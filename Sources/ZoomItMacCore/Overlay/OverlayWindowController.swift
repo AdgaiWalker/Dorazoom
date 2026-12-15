@@ -24,7 +24,8 @@ final class OverlayWindowController {
         fileAccess: FileAccessService = FileAccessService(),
         excludeFromScreenCapture: Bool = false,
         commandSink: @escaping (AppCommand) -> Void,
-        onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil
+        onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil,
+        onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ artifactRef: String?) -> Void)? = nil
     ) {
         close()
 
@@ -78,6 +79,7 @@ final class OverlayWindowController {
         canvasView.onStrokeActivityChanged = { [weak self] active in
             self?.actionBarController.setTemporarilyHidden(active)
         }
+        canvasView.onContextArtifactCaptured = onContextArtifactCaptured
         actionBarController.show(
             on: capturedFrame.display.frame,
             initialTool: annotationController.currentTool,
@@ -192,6 +194,10 @@ final class OverlayWindowController {
 
     func captureImageForShare() -> CGImage? {
         canvasView?.captureShareImage()
+    }
+
+    func captureCleanImageForContext() -> (image: CGImage, annotations: [Annotation], viewportSize: CGSize)? {
+        canvasView?.captureCleanViewportImageForContext()
     }
 
     func requestRedraw() {

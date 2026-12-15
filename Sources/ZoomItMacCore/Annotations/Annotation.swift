@@ -50,7 +50,7 @@ enum AnnotationColor: String, CaseIterable, Equatable, Sendable {
     }
 }
 
-struct AnnotationStyle: Equatable {
+struct AnnotationStyle: Equatable, Sendable {
     var color: AnnotationColor
     var rootWidth: CGFloat
     var alpha: CGFloat
@@ -62,7 +62,7 @@ struct AnnotationStyle: Equatable {
     static let `default` = AnnotationStyle(color: .red, rootWidth: 5, alpha: 1)
 }
 
-struct Annotation: Equatable {
+struct Annotation: Equatable, Sendable {
     var tool: AnnotationTool
     var points: [CGPoint]
     var style: AnnotationStyle

@@ -1,0 +1,316 @@
+import Darwin
+import Foundation
+
+struct PersonalContextScene: Codable, Equatable, Sendable {
+    var appID: String
+    var appName: String
+
+    enum CodingKeys: String, CodingKey {
+        case appID = "app_id"
+        case appName = "app_name"
+    }
+}
+
+struct PersonalContextHabit: Codable, Equatable, Sendable {
+    var tool: String
+    var color: String
+    var overrodePreset: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case tool
+        case color
+        case overrodePreset = "overrode_preset"
+    }
+}
+
+struct PersonalContextEvent: Codable, Equatable, Sendable {
+    var schema: String
+    var id: String
+    var tStart: String
+    var tEnd: String
+    var modality: String
+    var producer: String
+    var scene: PersonalContextScene
+    var intent: String
+    var focus: DeicticFocusResult
+    var habit: PersonalContextHabit?
+    var redactedCount: Int
+    var artifactRef: String?
+
+    enum CodingKeys: String, CodingKey {
+        case schema
+        case id
+        case tStart = "t_start"
+        case tEnd = "t_end"
+        case modality
+        case producer
+        case scene
+        case intent
+        case focus
+        case habit
+        case redactedCount = "redacted_count"
+        case artifactRef = "artifact_ref"
+    }
+}
+
+struct PersonalContextStats: Equatable, Sendable {
+    var eventCount: Int
+    var redactedCount: Int
+    var agentReadCount: Int
+
+    static let empty = PersonalContextStats(eventCount: 0, redactedCount: 0, agentReadCount: 0)
+}
+
+/// Lock-free POSIX `O_APPEND` local-first personal interaction timeline store.
+///
+/// Guarantees:
+/// - Directory mode `0700`, file mode `0600` (`events.jsonl`, `audit.jsonl`).
+/// - Single-line UTF-8 payload strictly `< 3800` bytes (`< PIPE_BUF` 4096B) written
+///   in one `Darwin.write` syscall so concurrent writers never tear JSON lines.
+/// - Fail-closed pre-write secret redaction and password-manager blacklist drop.
+enum PersonalContextStore {
+    static let schemaVersion = "personal-context/v1"
+    static let maxLineBytes = 3800
+
+    private static let blacklistedBundlePrefixes: [String] = [
+        "com.agilebits.onepassword",
+        "com.apple.keychainaccess",
+        "com.apple.passwords",
+        "com.bitwarden.desktop",
+        "com.lastpass.lastpass",
+        "com.dashlane.",
+        "com.keepassxc.",
+        "org.keepassx."
+    ]
+
+    static var defaultDirectoryURL: URL {
+        if let override = ProcessInfo.processInfo.environment["PERSONAL_CONTEXT_DIR"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !override.isEmpty {
+            return URL(fileURLWithPath: override, isDirectory: true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".personal-context", isDirectory: true)
+    }
+
+    static func eventsFileURL(in directoryURL: URL? = nil) -> URL {
+        (directoryURL ?? defaultDirectoryURL).appendingPathComponent("events.jsonl")
+    }
+
+    static func auditFileURL(in directoryURL: URL? = nil) -> URL {
+        (directoryURL ?? defaultDirectoryURL).appendingPathComponent("audit.jsonl")
+    }
+
+    static func isBlacklisted(bundleID: String) -> Bool {
+        let lower = bundleID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !lower.isEmpty else { return false }
+        return blacklistedBundlePrefixes.contains { lower == $0 || lower.hasPrefix($0) }
+    }
+
+    /// Sanitizes and atomically appends a `personal-context/v1` event.
+    /// Returns `nil` if the foreground app is blacklisted or blocked by App Store sandbox default.
+    @discardableResult
+    static func append(
+        tStart: Date,
+        tEnd: Date = Date(),
+        modality: String = "visual_focus",
+        producer: String = "dorazoom.macos",
+        scene: PersonalContextScene,
+        intent: String,
+        focus: DeicticFocusResult,
+        habit: PersonalContextHabit? = nil,
+        visualPrivacyCount: Int = 0,
+        artifactRef: String? = nil,
+        directoryURL: URL? = nil,
+        id: String? = nil
+    ) -> PersonalContextEvent? {
+#if DORAZOOM_APP_STORE
+        if directoryURL == nil {
+            return nil
+        }
+#endif
+        guard !isBlacklisted(bundleID: scene.appID) else {
+            return nil
+        }
+
+        let (sanitizedScene, sceneRedactions) = redactScene(scene)
+        let (sanitizedFocus, focusRedactions) = redactFocus(focus)
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let clampedEnd = tEnd >= tStart ? tEnd : tStart
+
+        let eventID = id ?? "evt_\(String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(12)))"
+        var event = PersonalContextEvent(
+            schema: schemaVersion,
+            id: eventID,
+            tStart: formatter.string(from: tStart),
+            tEnd: formatter.string(from: clampedEnd),
+            modality: modality,
+            producer: producer,
+            scene: sanitizedScene,
+            intent: intent,
+            focus: sanitizedFocus,
+            habit: habit,
+            redactedCount: max(0, visualPrivacyCount) + sceneRedactions + focusRedactions,
+            artifactRef: artifactRef
+        )
+
+        guard let lineData = encodeBoundedLine(&event) else {
+            return nil
+        }
+
+        let dir = directoryURL ?? defaultDirectoryURL
+        let fileURL = eventsFileURL(in: dir)
+        guard appendAtomicPOSIX(lineData, to: fileURL, in: dir) else {
+            return nil
+        }
+        return event
+    }
+
+    static func loadRecentEvents(limit: Int = 200, directoryURL: URL? = nil) -> [PersonalContextEvent] {
+#if DORAZOOM_APP_STORE
+        if directoryURL == nil { return [] }
+#endif
+        let fileURL = eventsFileURL(in: directoryURL)
+        guard let data = try? Data(contentsOf: fileURL), !data.isEmpty,
+              let content = String(data: data, encoding: .utf8) else {
+            return []
+        }
+        let lines = content.split(separator: "\n", omittingEmptySubsequences: true)
+        let slice = limit > 0 ? lines.suffix(limit) : lines[...]
+        let decoder = JSONDecoder()
+        var events: [PersonalContextEvent] = []
+        events.reserveCapacity(slice.count)
+        for line in slice {
+            guard let raw = line.data(using: .utf8),
+                  let event = try? decoder.decode(PersonalContextEvent.self, from: raw) else {
+                continue
+            }
+            events.append(event)
+        }
+        return events
+    }
+
+    static func stats(directoryURL: URL? = nil) -> PersonalContextStats {
+#if DORAZOOM_APP_STORE
+        if directoryURL == nil { return .empty }
+#endif
+        let events = loadRecentEvents(limit: 0, directoryURL: directoryURL)
+        let totalRedacted = events.reduce(0) { $0 + $1.redactedCount }
+        var auditCount = 0
+        let auditURL = auditFileURL(in: directoryURL)
+        if let raw = try? String(contentsOf: auditURL, encoding: .utf8) {
+            auditCount = raw.split(separator: "\n", omittingEmptySubsequences: true).count
+        }
+        return PersonalContextStats(
+            eventCount: events.count,
+            redactedCount: totalRedacted,
+            agentReadCount: auditCount
+        )
+    }
+
+    static func clear(directoryURL: URL? = nil) {
+#if DORAZOOM_APP_STORE
+        if directoryURL == nil { return }
+#endif
+        let fm = FileManager.default
+        try? fm.removeItem(at: eventsFileURL(in: directoryURL))
+        try? fm.removeItem(at: auditFileURL(in: directoryURL))
+    }
+
+    // MARK: - Private Redaction & POSIX O_APPEND
+
+    private static func redactScene(_ scene: PersonalContextScene) -> (PersonalContextScene, Int) {
+        let name = SecretRedactionScanner.redactText(scene.appName)
+        return (PersonalContextScene(appID: scene.appID, appName: name.redacted), name.count)
+    }
+
+    private static func redactFocus(_ focus: DeicticFocusResult) -> (DeicticFocusResult, Int) {
+        var total = 0
+        let emphasized = focus.emphasizedText.map { item -> String in
+            let r = SecretRedactionScanner.redactText(item)
+            total += r.count
+            return r.redacted
+        }
+        let notes = focus.typedNotes.map { item -> String in
+            let r = SecretRedactionScanner.redactText(item)
+            total += r.count
+            return r.redacted
+        }
+        let callouts = focus.callouts.map { item -> DeicticCalloutFocus in
+            let r = SecretRedactionScanner.redactText(item.targetText)
+            total += r.count
+            return DeicticCalloutFocus(step: item.step, targetText: r.redacted)
+        }
+        let surrounding = SecretRedactionScanner.redactText(focus.surroundingText)
+        total += surrounding.count
+        return (
+            DeicticFocusResult(
+                emphasizedText: emphasized,
+                typedNotes: notes,
+                callouts: callouts,
+                gestureKinds: focus.gestureKinds,
+                surroundingText: surrounding.redacted
+            ),
+            total
+        )
+    }
+
+    private static func encodeBoundedLine(_ event: inout PersonalContextEvent) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+
+        func encodeWithNewline(_ value: PersonalContextEvent) -> Data? {
+            guard var d = try? encoder.encode(value) else { return nil }
+            d.append(0x0A) // '\n'
+            return d
+        }
+
+        if let data = encodeWithNewline(event), data.count <= maxLineBytes {
+            return data
+        }
+        // Deterministically shrink surroundingText first, then emphasizedText, so the line stays < PIPE_BUF.
+        event.focus.surroundingText = String(event.focus.surroundingText.prefix(120))
+        if let data = encodeWithNewline(event), data.count <= maxLineBytes {
+            return data
+        }
+        event.focus.surroundingText = ""
+        event.focus.emphasizedText = Array(event.focus.emphasizedText.prefix(8).map { String($0.prefix(120)) })
+        event.focus.typedNotes = Array(event.focus.typedNotes.prefix(4).map { String($0.prefix(120)) })
+        guard let finalData = encodeWithNewline(event), finalData.count <= maxLineBytes else {
+            return nil
+        }
+        return finalData
+    }
+
+    private static func appendAtomicPOSIX(_ lineData: Data, to fileURL: URL, in dir: URL) -> Bool {
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(
+                at: dir,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: NSNumber(value: Int16(0o700))]
+            )
+            try? fm.setAttributes(
+                [.posixPermissions: NSNumber(value: Int16(0o700))],
+                ofItemAtPath: dir.path
+            )
+        } catch {
+            return false
+        }
+
+        let fd = fileURL.path.withCString { cPath in
+            Darwin.open(cPath, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, mode_t(0o600))
+        }
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+        _ = Darwin.fchmod(fd, mode_t(0o600))
+
+        return lineData.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress else { return false }
+            let written = Darwin.write(fd, base, lineData.count)
+            return written == lineData.count
+        }
+    }
+}

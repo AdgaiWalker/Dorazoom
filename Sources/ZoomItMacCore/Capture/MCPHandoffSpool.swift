@@ -141,6 +141,10 @@ enum MCPHandoffSpool {
         try pngData.write(to: imageURL, options: .atomic)
         try metaData.write(to: metadataURL, options: .atomic)
         try metaData.write(to: latestURL, options: .atomic)
+        let privateFileMode: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o600))]
+        try? fm.setAttributes(privateFileMode, ofItemAtPath: imageURL.path)
+        try? fm.setAttributes(privateFileMode, ofItemAtPath: metadataURL.path)
+        try? fm.setAttributes(privateFileMode, ofItemAtPath: latestURL.path)
 
         prune(directoryURL: targetDir, maxEntries: max(1, maxEntries))
 

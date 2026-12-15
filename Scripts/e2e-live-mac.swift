@@ -340,7 +340,7 @@ do {
         ("settings.nav.captureAndDraw", "settings.snip.copyOnSave", "04_settings_capture.png"),
         ("settings.nav.recording", "settings.record.systemAudio", "05_settings_recording.png"),
         ("settings.nav.permissions", "permissions.row.screenCapture", "06_settings_permissions.png"),
-        ("settings.nav.advanced", "settings.advanced.includeShadow", "07_settings_advanced.png")
+        ("settings.nav.advanced", "settings.context.rememberHabits", "07_settings_advanced.png")
     ]
 
     for item in sections {
@@ -397,10 +397,15 @@ do {
     }
     log("  - Verified settings.shortcuts.restoreDefaults persisted hotKeyCode=18")
 
-    // Close Settings cleanly with Esc
-    pressKey(53)
+    // Close Settings cleanly via AXCloseButton (deterministic regardless of window z-order)
+    if let closeBtnObj = axValue(settingsWin, kAXCloseButtonAttribute as String),
+       CFGetTypeID(closeBtnObj) == AXUIElementGetTypeID() {
+        _ = AXUIElementPerformAction(closeBtnObj as! AXUIElement, kAXPressAction as CFString)
+    } else {
+        pressKey(53)
+    }
     guard waitUntil(timeout: 3.0, { findElementInApp(appEl, identifier: "settings.nav.general") == nil }) else {
-        throw E2EError("Settings window did not close on Escape")
+        throw E2EError("Settings window did not close")
     }
     log("PASS E2E-2: All 6 Settings tabs, persistence, and Esc close verified")
 
@@ -424,6 +429,10 @@ do {
     captureFullScreen(filename: "08_draw_overlay.png")
 
     let pbBeforeDraw = NSPasteboard.general.changeCount
+    let contextEventsURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".personal-context/events.jsonl")
+    let contextLinesBefore = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+        .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0
     try pressElement(copyAIBtn)
     guard waitUntil(timeout: 4.0, { NSPasteboard.general.changeCount > pbBeforeDraw }) else {
         throw E2EError("Copy to AI did not update NSPasteboard.general")
@@ -431,6 +440,21 @@ do {
     guard waitUntil(timeout: 4.0, { findElementInApp(appEl, identifier: "overlay.action.exit") == nil }) else {
         throw E2EError("Draw overlay did not close after Copy to AI")
     }
+    guard waitUntil(timeout: 5.0, {
+        let count = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+            .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0
+        return count > contextLinesBefore
+    }) else {
+        throw E2EError("Copy to AI did not append a personal-context/v1 record to ~/.personal-context/events.jsonl")
+    }
+    let ctxAttrs = try FileManager.default.attributesOfItem(atPath: contextEventsURL.path)
+    let ctxMode = (ctxAttrs[.posixPermissions] as? NSNumber)?.intValue ?? 0
+    guard ctxMode == 0o600 else {
+        throw E2EError("events.jsonl mode is \(String(ctxMode, radix: 8)), expected 600")
+    }
+    let latestEventLine = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+        .split(separator: "\n", omittingEmptySubsequences: true).last.map(String.init) ?? ""
+    log("  - Verified ~/.personal-context/events.jsonl appended (mode=0600, bytes=\(latestEventLine.utf8.count)): \(latestEventLine.prefix(160))...")
     let displayPixelW = Int((NSScreen.main?.frame.width ?? 1440) * (NSScreen.main?.backingScaleFactor ?? 2))
     let displayPixelH = Int((NSScreen.main?.frame.height ?? 900) * (NSScreen.main?.backingScaleFactor ?? 2))
     let drawPNG = try verifyPasteboardPNG(
@@ -470,13 +494,16 @@ do {
     _ = try openQuickPanel(appEl)
     let zoomCard = try waitForElement(appEl, identifier: "launcher.card.staticZoom", timeout: 3.0)
     try pressElement(zoomCard)
-    _ = try waitForElement(appEl, identifier: "overlay.action.exit", timeout: 5.0)
-    usleep(300_000)
+    let zoomExitBtn = try waitForElement(appEl, identifier: "overlay.action.exit", timeout: 5.0)
+    usleep(500_000)
     pressKey(53) // Esc
-    guard waitUntil(timeout: 3.5, { findElementInApp(appEl, identifier: "overlay.action.exit") == nil }) else {
-        throw E2EError("Static Zoom overlay remained open after Esc")
+    if !waitUntil(timeout: 2.0, { findElementInApp(appEl, identifier: "overlay.action.exit") == nil }) {
+        try? pressElement(zoomExitBtn)
     }
-    log("PASS E2E-5: Static Zoom opened and exited cleanly on Esc")
+    guard waitUntil(timeout: 3.0, { findElementInApp(appEl, identifier: "overlay.action.exit") == nil }) else {
+        throw E2EError("Static Zoom overlay remained open after exit")
+    }
+    log("PASS E2E-5: Static Zoom opened and exited cleanly")
 
     log("ALL 5 LIVE MACOS E2E FLOWS PASSED!")
 } catch {

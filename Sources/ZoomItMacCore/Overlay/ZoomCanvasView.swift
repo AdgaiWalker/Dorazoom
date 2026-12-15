@@ -78,6 +78,7 @@ final class ZoomCanvasView: NSView {
 
     var onPasteboardOutput: ((SnipPasteboardOutput) -> Void)?
     var onStrokeActivityChanged: ((Bool) -> Void)?
+    var onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ artifactRef: String?) -> Void)?
     var isDrawingMode = false
     private var isExternalHUDHovered = false
     private let smoothImage: Bool
@@ -863,25 +864,95 @@ final class ZoomCanvasView: NSView {
             : captureSmartCroppedViewportImage()
     }
 
+    /// Renders the clean unannotated viewport backdrop (without annotation ink)
+    /// into a P3-preserving `CGImage` for pre-ink deictic focus OCR.
+    func captureCleanViewportImageForContext() -> (image: CGImage, annotations: [Annotation], viewportSize: CGSize)? {
+        let scale = window?.backingScaleFactor ?? capturedFrame.display.scaleFactor
+        let pixelW = max(1, Int(round(bounds.width * scale)))
+        let pixelH = max(1, Int(round(bounds.height * scale)))
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+
+        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
+        let backingImage = liveVideoFrame?.makeCGImage() ?? capturedFrame.image
+        let colorSpace = SharedGPUContext.preferredColorSpace(for: backingImage)
+        guard let ctx = CGContext(
+            data: nil,
+            width: pixelW,
+            height: pixelH,
+            bitsPerComponent: 8,
+            bytesPerRow: pixelW * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+
+        ctx.interpolationQuality = smoothImage ? .high : .none
+        let pixelBounds = CGRect(x: 0, y: 0, width: pixelW, height: pixelH)
+        switch annotationController.canvasBackground.renderFill {
+        case .white:
+            ctx.setFillColor(NSColor.white.cgColor); ctx.fill(pixelBounds)
+        case .black:
+            ctx.setFillColor(NSColor.black.cgColor); ctx.fill(pixelBounds)
+        case .none:
+            ctx.setFillColor(NSColor.black.cgColor); ctx.fill(pixelBounds)
+            let sx = CGFloat(backingImage.width) / max(1, capturedFrame.display.frame.width)
+            let sy = CGFloat(backingImage.height) / max(1, capturedFrame.display.frame.height)
+            let scaledSource = CGRect(x: source.minX * sx, y: source.minY * sy, width: source.width * sx, height: source.height * sy)
+            ctx.draw(backingImage.cropping(to: scaledSource) ?? backingImage, in: pixelBounds)
+        }
+        guard let cleanFull = ctx.makeImage() else { return nil }
+        let c2v = viewportController.contentToDestinationTransform(source: source, destinationBounds: bounds)
+        let zoomScale = source.width > 0 ? bounds.width / source.width : 1
+        let viewportAnnotations = annotationController.annotationSnapshot.map { ann -> Annotation in
+            var mapped = ann
+            mapped.points = ann.points.map { $0.applying(c2v) }
+            mapped.style.rootWidth = ann.style.rootWidth * zoomScale
+            mapped.fontSize = ann.fontSize * zoomScale
+            return mapped
+        }
+        guard !viewportAnnotations.isEmpty else {
+            return (cleanFull, viewportAnnotations, bounds.size)
+        }
+        let cropRect = AnnotationContextCropPlanner.cropRect(for: viewportAnnotations, in: bounds)
+        guard let croppedClean = AnnotationContextCropPlanner.cropImage(cleanFull, cropRect: cropRect, viewportBounds: bounds) else {
+            return (cleanFull, viewportAnnotations, bounds.size)
+        }
+        let croppedAnnotations = viewportAnnotations.map { ann -> Annotation in
+            var shifted = ann
+            shifted.points = ann.points.map { CGPoint(x: $0.x - cropRect.minX, y: $0.y - cropRect.minY) }
+            return shifted
+        }
+        return (croppedClean, croppedAnnotations, cropRect.size)
+    }
+
     private func copySmartCroppedContextToPasteboard() {
         guard let img = captureSmartCroppedViewportImage() else { return }
         let annotations = annotationController.annotationSnapshot
         let calloutCount = annotations.filter { $0.tool == .numberedCallout }.count
         let privacyCount = annotations.filter { $0.tool == .blur || $0.tool == .redact }.count
+        let cleanContext = captureCleanViewportImageForContext()
+        let onContextCapture = onContextArtifactCaptured
         // Encode PNG once and share between pasteboard + background MCP handoff spool.
         let png = ImageExporter.pngData(for: img)
         onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img, preencodedPNG: png)))
         if let png {
             let w = img.width, h = img.height
             Task.detached(priority: .utility) {
-                _ = try? MCPHandoffSpool.write(
+                let written = try? MCPHandoffSpool.write(
                     pngData: png,
                     width: w,
                     height: h,
                     calloutCount: calloutCount,
                     privacyCount: privacyCount
                 )
+                if let cleanContext, let onContextCapture {
+                    let ref = written?.metadata.imageFile
+                    await MainActor.run {
+                        onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, ref)
+                    }
+                }
             }
+        } else if let cleanContext, let onContextCapture {
+            onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, nil)
         }
     }
 
