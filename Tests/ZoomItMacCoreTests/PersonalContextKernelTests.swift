@@ -682,8 +682,9 @@ final class PersonalContextKernelTests: XCTestCase {
             return [bbox(leftPts), bbox(rightPts)].compactMap { $0 }
         }
 
-        let userLoopPath = "/Users/happy/.gemini/antigravity/brain/11d01516-2e29-45cb-976a-34fca6f83d49/.user_uploaded/media_1797255596744_3ce89361.jpg"
-        if let img = loadImage(userLoopPath) {
+        let env = ProcessInfo.processInfo.environment
+        if let userLoopPath = env["DORAZOOM_REPLAY_LOOP_IMAGE"], !userLoopPath.isEmpty,
+           let img = loadImage(userLoopPath) {
             let size = CGSize(width: img.width, height: img.height)
             let boxes = detectRedBoxes(in: img, splitX: size.width * 0.5)
             let loopAnnotations = boxes.map { makeFreehandLoop(around: $0) }
@@ -694,20 +695,18 @@ final class PersonalContextKernelTests: XCTestCase {
                 intent: "annotate.copy_to_ai",
                 focus: focus,
                 habit: PersonalContextHabit(tool: "pen", color: "red", overrodePreset: false),
-                artifactRef: "media_1797255596744_3ce89361.jpg",
+                artifactRef: URL(fileURLWithPath: userLoopPath).lastPathComponent,
                 directoryURL: tempDir
             )
             XCTAssertNotNil(evt)
             XCTAssertFalse(focus.emphasizedText.isEmpty, "Real hand-drawn red loops must extract emphasized text")
-            print("[HISTORICAL_REPLAY_1_USER_LOOPS] boxes=\(boxes) emphasized=\(focus.emphasizedText)")
         }
 
-        let handoffArrowPath = (NSHomeDirectory() as NSString).appendingPathComponent(".dorazoom/handoff/1797307890549-24e27a0263ad.png")
-        if let img = loadImage(handoffArrowPath) {
+        if let handoffArrowPath = env["DORAZOOM_REPLAY_ARROW_IMAGE"], !handoffArrowPath.isEmpty,
+           let img = loadImage(handoffArrowPath) {
             let size = CGSize(width: img.width, height: img.height)
             let boxes = detectRedBoxes(in: img, splitX: nil)
             if let arrowBox = boxes.first {
-                // Arrow in this capture points bottom-right -> top-left toward "Unfinished Work Retrieval"
                 let arrowAnn = makeArrow(from: CGPoint(x: arrowBox.maxX, y: arrowBox.maxY), to: CGPoint(x: arrowBox.minX, y: arrowBox.minY))
                 let focus = await DeicticFocusExtractor.extract(cleanImage: img, annotations: [arrowAnn], contentSize: size)
                 let evt = PersonalContextStore.append(
@@ -716,18 +715,311 @@ final class PersonalContextKernelTests: XCTestCase {
                     intent: "annotate.copy_to_ai",
                     focus: focus,
                     habit: PersonalContextHabit(tool: "arrow", color: "red", overrodePreset: true),
-                    artifactRef: "1797307890549-24e27a0263ad.png",
+                    artifactRef: URL(fileURLWithPath: handoffArrowPath).lastPathComponent,
                     directoryURL: tempDir
                 )
                 XCTAssertNotNil(evt)
                 XCTAssertFalse(focus.emphasizedText.isEmpty, "Real desktop arrow capture must extract target phrase")
-                print("[HISTORICAL_REPLAY_2_HANDOFF_ARROW] arrowBox=\(arrowBox) emphasized=\(focus.emphasizedText)")
             }
         }
+    }
 
-        if let raw = try? String(contentsOf: PersonalContextStore.eventsFileURL(in: tempDir), encoding: .utf8) {
-            print("[HISTORICAL_REPLAY_JSONL]\n\(raw)")
+    // MARK: - Hardened Gate 2B: 12 Adversarial Dark-Mode 13pt CJK + Jittered Strokes + Same-Line Half-Redaction
+
+    func testAdversarialDarkModeSmallCJKAndJitteredStrokes() async throws {
+        let size = CGSize(width: 1440, height: 900)
+        struct HardScene {
+            let id: Int
+            let kind: String
+            let appID: String
+            let appName: String
+            let rows: [(y: CGFloat, left: String, mid: String, right: String)]
+            let annotations: [Annotation]
+            let expected: [String]
+            let forbidden: [String]
         }
+
+        func jitteredLoop(around r: CGRect, seed: Int) -> Annotation {
+            var pts: [CGPoint] = []
+            // Imperfect hand-drawn loop that stops slightly short (gap ~18pt) with organic wobble
+            let steps = 16
+            for i in 0..<steps {
+                let t = CGFloat(i) / CGFloat(steps)
+                let angle = t * .pi * 1.90
+                let wobbleX = sin(CGFloat(i * 3 + seed)) * 5.0
+                let wobbleY = cos(CGFloat(i * 2 + seed)) * 3.5
+                pts.append(CGPoint(
+                    x: r.midX + cos(angle) * (r.width / 2) + wobbleX,
+                    y: r.midY + sin(angle) * (r.height / 2) + wobbleY
+                ))
+            }
+            return Annotation(tool: .pen, points: pts, style: .default)
+        }
+
+        let scenes: [HardScene] = [
+            // 1-4: Jittered imperfect loops on 13pt Dark-Mode CJK + English mixed UI
+            HardScene(
+                id: 1, kind: "dark_jitter_loop", appID: "com.apple.systempreferences", appName: "System Settings",
+                rows: [
+                    (160, "隐私安全", "屏幕录制", "已授权"),
+                    (205, "系统控制", "辅助功能", "打开设置"),
+                    (250, "输入监控", "备用热键", "未启用")
+                ],
+                annotations: [jitteredLoop(around: CGRect(x: 525, y: 196, width: 92, height: 30), seed: 1)],
+                expected: ["辅助功能"], forbidden: []
+            ),
+            HardScene(
+                id: 2, kind: "dark_jitter_loop", appID: "com.google.Chrome", appName: "Chrome",
+                rows: [
+                    (160, "订单列表", "ORD-4807", "支付成功"),
+                    (205, "回调队列", "超时502", "重试回调"),
+                    (250, "日志审计", "正常归档", "查看详情")
+                ],
+                annotations: [jitteredLoop(around: CGRect(x: 525, y: 196, width: 92, height: 30), seed: 2)],
+                expected: ["超时502"], forbidden: []
+            ),
+            HardScene(
+                id: 3, kind: "dark_jitter_loop", appID: "com.todesktop.cursor", appName: "Cursor",
+                rows: [
+                    (160, "编译器", "BuildPass", "耗时3秒"),
+                    (205, "测试集", "空指针异常", "立即排查"),
+                    (250, "发布流", "签名公证", "等待上传")
+                ],
+                annotations: [jitteredLoop(around: CGRect(x: 525, y: 196, width: 105, height: 30), seed: 3)],
+                expected: ["空指针异常"], forbidden: []
+            ),
+            HardScene(
+                id: 4, kind: "dark_jitter_loop", appID: "com.apple.Terminal", appName: "Terminal",
+                rows: [
+                    (160, "本地服务", "端口监听", "正常"),
+                    (205, "网关代理", "证书过期", "续签SSL"),
+                    (250, "数据同步", "增量备份", "完成")
+                ],
+                annotations: [jitteredLoop(around: CGRect(x: 525, y: 196, width: 92, height: 30), seed: 4)],
+                expected: ["证书过期"], forbidden: []
+            ),
+
+            // 5-8: Arrows whose tips slightly overlap or stop right next to 13pt Dark-Mode CJK targets
+            HardScene(
+                id: 5, kind: "dark_overlap_arrow", appID: "com.google.Chrome", appName: "Chrome",
+                rows: [
+                    (160, "导航菜单", "干扰列甲", "仪表盘"),
+                    (205, "部署面板", "干扰列乙", "立即发布"),
+                    (250, "回滚记录", "干扰列丙", "版本历史")
+                ],
+                annotations: [makeArrow(from: CGPoint(x: 240, y: 140), to: CGPoint(x: 944, y: 213))],
+                expected: ["立即发布"], forbidden: []
+            ),
+            HardScene(
+                id: 6, kind: "dark_overlap_arrow", appID: "com.apple.Safari", appName: "Safari",
+                rows: [
+                    (160, "域名解析", "缓存节点", "刷新缓存"),
+                    (205, "边缘路由", "安全规则", "验证DNS"),
+                    (250, "访问统计", "流量趋势", "导出报表")
+                ],
+                annotations: [makeArrow(from: CGPoint(x: 260, y: 270), to: CGPoint(x: 938, y: 213))],
+                expected: ["验证DNS"], forbidden: []
+            ),
+            HardScene(
+                id: 7, kind: "dark_overlap_arrow", appID: "com.todesktop.cursor", appName: "Cursor",
+                rows: [
+                    (160, "分支管理", "代码审查", "合并主干"),
+                    (205, "自动化测", "真机回归", "启动验收"),
+                    (250, "归档产物", "校验哈希", "推送标签")
+                ],
+                annotations: [makeArrow(from: CGPoint(x: 250, y: 150), to: CGPoint(x: 942, y: 213))],
+                expected: ["启动验收"], forbidden: []
+            ),
+            HardScene(
+                id: 8, kind: "dark_overlap_arrow", appID: "com.duola.dorazoom", appName: "DoraZoom",
+                rows: [
+                    (160, "画布设置", "默认画笔", "红色箭头"),
+                    (205, "本地隐私", "时间线库", "清空记录"),
+                    (250, "快捷键组", "全局热键", "恢复默认")
+                ],
+                annotations: [makeArrow(from: CGPoint(x: 240, y: 275), to: CGPoint(x: 942, y: 213))],
+                expected: ["清空记录"], forbidden: []
+            ),
+
+            // 9-12: Adversarial 13pt Dark-Mode SAME-LINE half-redacted Chinese + real secret rows
+            HardScene(
+                id: 9, kind: "dark_same_line_redact", appID: "com.apple.Terminal", appName: "Terminal",
+                rows: [
+                    (160, "节点状态", "主库在线", "延迟8ms"),
+                    (205, "告警503", "连接池满", "sk-live-9f8a7b6c5d4e3f2a1b0c9d"),
+                    (250, "恢复策略", "自动降级", "已开启")
+                ],
+                annotations: [
+                    jitteredLoop(around: CGRect(x: 525, y: 196, width: 92, height: 30), seed: 9),
+                    makeRedactBox(CGRect(x: 925, y: 196, width: 380, height: 30))
+                ],
+                expected: ["连接池满"], forbidden: ["9f8a7b6c5d4e3f2a1b0c9d", "sk-live"]
+            ),
+            HardScene(
+                id: 10, kind: "dark_same_line_redact", appID: "com.google.Chrome", appName: "Chrome",
+                rows: [
+                    (160, "接口网关", "健康检查", "状态200"),
+                    (205, "鉴权失败", "令牌过期", "ghp_AbCdEfGhIjKlMnOpQrStUvWxYz1234"),
+                    (250, "限流配置", "滑动窗口", "正常")
+                ],
+                annotations: [
+                    jitteredLoop(around: CGRect(x: 525, y: 196, width: 92, height: 30), seed: 10),
+                    makeRedactBox(CGRect(x: 925, y: 196, width: 390, height: 30))
+                ],
+                expected: ["令牌过期"], forbidden: ["AbCdEfGhIjKlMnOpQrStUvWxYz1234", "ghp_"]
+            ),
+            HardScene(
+                id: 11, kind: "dark_same_line_redact", appID: "com.todesktop.cursor", appName: "Cursor",
+                rows: [
+                    (160, "对象存储", "桶同步中", "空闲"),
+                    (205, "权限拒绝", "密钥无效", "AKIAIOSFODNN7EXAMPLE"),
+                    (250, "加密策略", "严格模式", "已启用")
+                ],
+                annotations: [
+                    jitteredLoop(around: CGRect(x: 525, y: 196, width: 92, height: 30), seed: 11),
+                    makeRedactBox(CGRect(x: 925, y: 196, width: 340, height: 30))
+                ],
+                expected: ["密钥无效"], forbidden: ["AKIAIOSFODNN7EXAMPLE", "AKIA"]
+            ),
+            HardScene(
+                id: 12, kind: "dark_same_line_redact", appID: "com.apple.Terminal", appName: "Terminal",
+                rows: [
+                    (160, "消息推送", "通道已连", "正常"),
+                    (205, "限流429", "请求过频", "xoxb-123456789012-abcdefghijkl"),
+                    (250, "退避重试", "指数抖动", "200ms")
+                ],
+                annotations: [
+                    jitteredLoop(around: CGRect(x: 525, y: 196, width: 92, height: 30), seed: 12),
+                    makeRedactBox(CGRect(x: 925, y: 196, width: 380, height: 30))
+                ],
+                expected: ["请求过频"], forbidden: ["123456789012", "xoxb-"]
+            )
+        ]
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dorazoom-hard-ocr-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        var tp = 0, fp = 0, fn = 0, leaks = 0
+        for sc in scenes {
+            let img = renderDarkDesktopScene(size: size, fontSize: 13, rows: sc.rows)
+            let focus = await DeicticFocusExtractor.extract(cleanImage: img, annotations: sc.annotations, contentSize: size)
+            let pred = splitMetricTokens(focus.emphasizedText)
+            let m = scoreTokens(predicted: pred, expected: sc.expected)
+            if m.fp > 0 || m.fn > 0 {
+                print("  [HARD_MISMATCH #\(sc.id) \(sc.kind)] pred=\(pred) exp=\(sc.expected)")
+            }
+            tp += m.tp; fp += m.fp; fn += m.fn
+            let allText = (focus.emphasizedText + [focus.surroundingText]).joined(separator: " ")
+            if sc.forbidden.contains(where: { allText.contains($0) }) { leaks += 1 }
+            PersonalContextStore.append(
+                tStart: Date(),
+                scene: PersonalContextScene(appID: sc.appID, appName: sc.appName),
+                intent: "annotate.copy_to_ai",
+                focus: focus,
+                directoryURL: tempDir
+            )
+        }
+
+        let p = tp + fp > 0 ? Double(tp) / Double(tp + fp) : 0
+        let r = tp + fn > 0 ? Double(tp) / Double(tp + fn) : 0
+        let f1 = (p + r) > 0 ? (2 * p * r) / (p + r) : 0
+        print("[ADVERSARIAL_DARK_13PT_CJK_12] Precision=\(String(format: "%.3f", p)) Recall=\(String(format: "%.3f", r)) F1=\(String(format: "%.3f", f1)) Leaks=\(leaks)/4")
+
+        if ProcessInfo.processInfo.environment["DORAZOOM_DUMP_HARD_TIMELINE"] == "1",
+           let raw = try? String(contentsOf: PersonalContextStore.eventsFileURL(in: tempDir), encoding: .utf8) {
+            print("[REAL_OCR_TIMELINE_JSONL_START]\n\(raw)[REAL_OCR_TIMELINE_JSONL_END]")
+        }
+
+        XCTAssertEqual(leaks, 0, "Dark-mode 13pt same-line half-redaction must have 0% leakage")
+        XCTAssertGreaterThanOrEqual(f1, 0.70, "Dark-mode 13pt 1x CJK + jittered strokes F1 must be >= 0.70 (got \(f1))")
+
+        // Also measure Retina 2x (2880x1800) rendering of the exact same 12 dark-mode 13pt CJK scenes
+        var tp2 = 0, fp2 = 0, fn2 = 0, leaks2 = 0
+        for sc in scenes {
+            let img2x = renderDarkDesktopScene(size: size, fontSize: 13, rows: sc.rows, scale: 2.0)
+            let focus2x = await DeicticFocusExtractor.extract(cleanImage: img2x, annotations: sc.annotations, contentSize: size)
+            let pred2x = splitMetricTokens(focus2x.emphasizedText)
+            let m2 = scoreTokens(predicted: pred2x, expected: sc.expected)
+            tp2 += m2.tp; fp2 += m2.fp; fn2 += m2.fn
+            let all2 = (focus2x.emphasizedText + [focus2x.surroundingText]).joined(separator: " ")
+            if sc.forbidden.contains(where: { all2.contains($0) }) { leaks2 += 1 }
+        }
+        let p2 = tp2 + fp2 > 0 ? Double(tp2) / Double(tp2 + fp2) : 0
+        let r2 = tp2 + fn2 > 0 ? Double(tp2) / Double(tp2 + fn2) : 0
+        let f1_2x = (p2 + r2) > 0 ? (2 * p2 * r2) / (p2 + r2) : 0
+        print("[ADVERSARIAL_DARK_13PT_CJK_12_RETINA2X] Precision=\(String(format: "%.3f", p2)) Recall=\(String(format: "%.3f", r2)) F1=\(String(format: "%.3f", f1_2x)) Leaks=\(leaks2)/4")
+        XCTAssertEqual(leaks2, 0, "Retina 2x dark-mode 13pt same-line half-redaction must have 0% leakage")
+        XCTAssertGreaterThanOrEqual(f1_2x, 0.68, "Retina 2x dark-mode 13pt CJK + jittered strokes F1 must be >= 0.68 (got \(f1_2x))")
+    }
+
+    // MARK: - Tail-64KB O(1) Reader Proof (>120KB events.jsonl)
+
+    func testTail64KBReaderHandlesLargeLogWithoutPartialLineCorruption() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dorazoom-tail64k-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let filler = String(repeating: "ContextWord ", count: 25)
+        for i in 0..<260 {
+            PersonalContextStore.append(
+                tStart: Date(),
+                scene: PersonalContextScene(appID: "com.todesktop.cursor", appName: "Cursor"),
+                intent: "annotate.copy_to_ai",
+                focus: DeicticFocusResult(
+                    emphasizedText: ["Item_\(i)"],
+                    typedNotes: [],
+                    callouts: [],
+                    gestureKinds: ["arrow"],
+                    surroundingText: filler
+                ),
+                directoryURL: tempDir,
+                id: "evt_\(String(format: "%04d", i))"
+            )
+        }
+        let fileURL = PersonalContextStore.eventsFileURL(in: tempDir)
+        let attrs = try FileManager.default.attributesOfItem(atPath: fileURL.path)
+        let byteSize = (attrs[.size] as? NSNumber)?.intValue ?? 0
+        XCTAssertGreaterThan(byteSize, 100_000, "Test log must exceed 64KB tail window (got \(byteSize) bytes)")
+
+        let recent = PersonalContextStore.loadRecentEvents(limit: 20, directoryURL: tempDir)
+        XCTAssertEqual(recent.count, 20)
+        XCTAssertEqual(recent.first?.id, "evt_0240")
+        XCTAssertEqual(recent.last?.id, "evt_0259")
+    }
+
+    private func renderDarkDesktopScene(
+        size: CGSize,
+        fontSize: CGFloat,
+        rows: [(y: CGFloat, left: String, mid: String, right: String)],
+        scale: CGFloat = 1.0
+    ) -> CGImage {
+        let w = Int(size.width * scale), h = Int(size.height * scale)
+        let cs = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+        let ctx = CGContext(
+            data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        ctx.setFillColor(CGColor(red: 0.094, green: 0.102, blue: 0.122, alpha: 1)) // #181A1F dark mode
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: scale, y: -scale)
+        let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: true)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = nsCtx
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: fontSize, weight: .regular),
+            .foregroundColor: NSColor(calibratedRed: 0.847, green: 0.863, blue: 0.890, alpha: 1) // #D8DCE3
+        ]
+        for row in rows {
+            (row.left as NSString).draw(at: NSPoint(x: 120, y: row.y), withAttributes: attrs)
+            (row.mid as NSString).draw(at: NSPoint(x: 540, y: row.y), withAttributes: attrs)
+            (row.right as NSString).draw(at: NSPoint(x: 940, y: row.y), withAttributes: attrs)
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        ctx.restoreGState()
+        return ctx.makeImage()!
     }
 
     // MARK: - Helpers

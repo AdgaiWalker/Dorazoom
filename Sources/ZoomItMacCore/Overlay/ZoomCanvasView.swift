@@ -78,7 +78,7 @@ final class ZoomCanvasView: NSView {
 
     var onPasteboardOutput: ((SnipPasteboardOutput) -> Void)?
     var onStrokeActivityChanged: ((Bool) -> Void)?
-    var onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ artifactRef: String?) -> Void)?
+    var onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ tool: AnnotationTool, _ color: AnnotationColor, _ artifactRef: String?) -> Void)?
     var isDrawingMode = false
     private var isExternalHUDHovered = false
     private let smoothImage: Bool
@@ -930,6 +930,8 @@ final class ZoomCanvasView: NSView {
         let calloutCount = annotations.filter { $0.tool == .numberedCallout }.count
         let privacyCount = annotations.filter { $0.tool == .blur || $0.tool == .redact }.count
         let cleanContext = captureCleanViewportImageForContext()
+        let snapshotTool = annotationController.currentTool
+        let snapshotColor = annotationController.currentStyle.color
         let onContextCapture = onContextArtifactCaptured
         // Encode PNG once and share between pasteboard + background MCP handoff spool.
         let png = ImageExporter.pngData(for: img)
@@ -947,12 +949,12 @@ final class ZoomCanvasView: NSView {
                 if let cleanContext, let onContextCapture {
                     let ref = written?.metadata.imageFile
                     await MainActor.run {
-                        onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, ref)
+                        onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, snapshotTool, snapshotColor, ref)
                     }
                 }
             }
         } else if let cleanContext, let onContextCapture {
-            onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, nil)
+            onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, snapshotTool, snapshotColor, nil)
         }
     }
 

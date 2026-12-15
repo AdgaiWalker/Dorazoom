@@ -120,6 +120,7 @@ final class SnipController {
     private let screenRecordingPermissionArbiter: PermissionFlowArbiter
     private let windowCaptureService: WindowCaptureService
     private let onPasteboardOutput: ((SnipPasteboardOutput) -> Void)?
+    private let onSnipCaptured: ((_ image: CGImage, _ action: SnipAction) -> Void)?
 
     private var window: NSWindow?
     private var capturedFrame: CapturedFrame?
@@ -134,12 +135,15 @@ final class SnipController {
          settingsStore: SettingsStore, fileAccess: FileAccessService = FileAccessService(),
          permissionRelaunchCoordinator: PermissionRelaunchCoordinator? = nil,
          screenRecordingPermissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter(),
-         windowCaptureService: WindowCaptureService, onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil) {
+         windowCaptureService: WindowCaptureService,
+         onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil,
+         onSnipCaptured: ((_ image: CGImage, _ action: SnipAction) -> Void)? = nil) {
         self.captureService = captureService; self.displayManager = displayManager; self.permissionService = permissionService
         self.settingsStore = settingsStore; self.fileAccess = fileAccess
         self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
         self.screenRecordingPermissionArbiter = screenRecordingPermissionArbiter
         self.windowCaptureService = windowCaptureService; self.onPasteboardOutput = onPasteboardOutput
+        self.onSnipCaptured = onSnipCaptured
     }
 
     func begin(action: SnipAction, frame providedFrame: CapturedFrame? = nil, onFinished: @escaping () -> Void) {
@@ -235,6 +239,7 @@ final class SnipController {
     }
 
     private func executeExport(image: CGImage, operations: [SnipExportOperation]) {
+        onSnipCaptured?(image, action)
         ImageExporter.makeSnipExecutor(settings: settingsStore.load(), fileAccess: fileAccess)
             .execute(image: image, operations: operations, onPasteboardOutput: { [onPasteboardOutput] in onPasteboardOutput?($0) })
     }

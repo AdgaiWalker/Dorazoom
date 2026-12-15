@@ -232,11 +232,29 @@ enum SecretRedactionScanner {
                 let request = VNRecognizeTextRequest()
                 request.recognitionLevel = .accurate
                 request.usesLanguageCorrection = true
+                // Allow small 11-14pt UI labels on 1x displays (default threshold drops small CJK rows).
+                request.minimumTextHeight = 0.006
                 if #available(macOS 13.0, *) {
                     request.automaticallyDetectsLanguage = true
                 }
 
-                let handler = VNImageRequestHandler(cgImage: image, options: [:])
+                // Vision's CJK text detector drops 11-14pt glyphs on 1x displays (<20px tall);
+                // upscaling 1x-density images to 2x restores Retina-grade small CJK recall.
+                let ocrImage: CGImage = {
+                    let scaleX = CGFloat(image.width) / max(1, contentSize.width)
+                    guard scaleX < 1.5, image.width <= 2600, image.height <= 1600 else { return image }
+                    let upW = image.width * 2, upH = image.height * 2
+                    let cs = SharedGPUContext.preferredColorSpace(for: image)
+                    guard let ctx = CGContext(
+                        data: nil, width: upW, height: upH, bitsPerComponent: 8, bytesPerRow: upW * 4,
+                        space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                    ) else { return image }
+                    ctx.interpolationQuality = .high
+                    ctx.draw(image, in: CGRect(x: 0, y: 0, width: upW, height: upH))
+                    return ctx.makeImage() ?? image
+                }()
+
+                let handler = VNImageRequestHandler(cgImage: ocrImage, options: [:])
                 do {
                     try handler.perform([request])
                 } catch {
@@ -325,7 +343,23 @@ enum SecretRedactionScanner {
                 // Keep exact characters for API keys/tokens instead of autocorrecting them.
                 request.usesLanguageCorrection = false
 
-                let handler = VNImageRequestHandler(cgImage: image, options: [:])
+                // Vision's CJK text detector drops 11-14pt glyphs on 1x displays (<20px tall);
+                // upscaling 1x-density images to 2x restores Retina-grade small CJK recall.
+                let ocrImage: CGImage = {
+                    let scaleX = CGFloat(image.width) / max(1, contentSize.width)
+                    guard scaleX < 1.5, image.width <= 2600, image.height <= 1600 else { return image }
+                    let upW = image.width * 2, upH = image.height * 2
+                    let cs = SharedGPUContext.preferredColorSpace(for: image)
+                    guard let ctx = CGContext(
+                        data: nil, width: upW, height: upH, bitsPerComponent: 8, bytesPerRow: upW * 4,
+                        space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                    ) else { return image }
+                    ctx.interpolationQuality = .high
+                    ctx.draw(image, in: CGRect(x: 0, y: 0, width: upW, height: upH))
+                    return ctx.makeImage() ?? image
+                }()
+
+                let handler = VNImageRequestHandler(cgImage: ocrImage, options: [:])
                 do {
                     try handler.perform([request])
                 } catch {

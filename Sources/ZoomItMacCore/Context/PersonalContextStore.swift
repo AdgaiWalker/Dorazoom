@@ -173,11 +173,32 @@ enum PersonalContextStore {
         if directoryURL == nil { return [] }
 #endif
         let fileURL = eventsFileURL(in: directoryURL)
-        guard let data = try? Data(contentsOf: fileURL), !data.isEmpty,
-              let content = String(data: data, encoding: .utf8) else {
-            return []
+        let data: Data
+        var droppedPartialFirstLine = false
+        if limit > 0 {
+            let maxTailBytes: UInt64 = 65_536
+            guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return [] }
+            defer { try? handle.close() }
+            let fileSize = (try? handle.seekToEnd()) ?? 0
+            guard fileSize > 0 else { return [] }
+            if fileSize > maxTailBytes {
+                try? handle.seek(toOffset: fileSize - maxTailBytes)
+                droppedPartialFirstLine = true
+            } else {
+                try? handle.seek(toOffset: 0)
+            }
+            guard let tailData = try? handle.readToEnd(), !tailData.isEmpty else { return [] }
+            data = tailData
+        } else {
+            guard let full = try? Data(contentsOf: fileURL), !full.isEmpty else { return [] }
+            data = full
         }
-        let lines = content.split(separator: "\n", omittingEmptySubsequences: true)
+
+        guard let content = String(data: data, encoding: .utf8) else { return [] }
+        var lines = content.split(separator: "\n", omittingEmptySubsequences: true)
+        if droppedPartialFirstLine && !lines.isEmpty {
+            lines.removeFirst()
+        }
         let slice = limit > 0 ? lines.suffix(limit) : lines[...]
         let decoder = JSONDecoder()
         var events: [PersonalContextEvent] = []

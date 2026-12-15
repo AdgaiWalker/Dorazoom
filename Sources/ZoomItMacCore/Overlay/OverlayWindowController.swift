@@ -25,7 +25,7 @@ final class OverlayWindowController {
         excludeFromScreenCapture: Bool = false,
         commandSink: @escaping (AppCommand) -> Void,
         onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil,
-        onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ artifactRef: String?) -> Void)? = nil
+        onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ tool: AnnotationTool, _ color: AnnotationColor, _ artifactRef: String?) -> Void)? = nil
     ) {
         close()
 

@@ -21,7 +21,8 @@ final class ModeCoordinator {
         captureService: captureService, displayManager: displayManager, permissionService: permissionService,
         settingsStore: settingsStore, fileAccess: fileAccess, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
         screenRecordingPermissionArbiter: screenRecordingPermissionArbiter, windowCaptureService: windowCaptureService,
-        onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) }
+        onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) },
+        onSnipCaptured: { [weak self] image, action in self?.recordSnipPersonalContext(image: image, action: action) }
     )
     private lazy var recordingController = RecordingController(
         captureService: captureService, windowCaptureService: windowCaptureService, displayManager: displayManager, permissionService: permissionService,
@@ -63,6 +64,8 @@ final class ModeCoordinator {
     private var isRecordingPaused = false
     private var liveCaptureSession: LiveCaptureSession?
     private var activeContextScene: PersonalContextScene?
+    private var lastExternalScene: PersonalContextScene?
+    nonisolated(unsafe) private var workspaceActivationObserver: NSObjectProtocol?
     private var sessionStartDate: Date?
     private var sessionInitialPreset: HabitProjection.Preset?
     private var userOverrodePreset = false
@@ -103,6 +106,13 @@ final class ModeCoordinator {
         self.pasteCompatibilityCoordinator = pasteCompatibilityCoordinator
         self.shareLinkUploader = shareLinkUploader
         self.copyStringToPasteboard = copyStringToPasteboard
+        seedAndObserveExternalApplications()
+    }
+
+    deinit {
+        if let obs = workspaceActivationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
+        }
     }
 
     func handle(_ command: AppCommand) {
@@ -228,6 +238,8 @@ final class ModeCoordinator {
         }
 
         let cleanContext = overlayController.captureCleanImageForContext()
+        let shareTool = annotationController.currentTool
+        let shareColor = annotationController.currentStyle.color
         isSharingLink = true
         feedbackAdapter.present(.warning(AppLocalization.string(
             "feedback.share.uploading",
@@ -248,6 +260,8 @@ final class ModeCoordinator {
                         cleanImage: cleanContext.image,
                         annotations: cleanContext.annotations,
                         viewportSize: cleanContext.viewportSize,
+                        tool: shareTool,
+                        color: shareColor,
                         intent: "annotate.share_link",
                         artifactRef: result.url.absoluteString
                     )
@@ -305,11 +319,13 @@ final class ModeCoordinator {
                     excludeFromScreenCapture: target == .liveZoom,
                     commandSink: { [weak self] in self?.handle($0) },
                     onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) },
-                    onContextArtifactCaptured: { [weak self] cleanImage, annotations, viewportSize, artifactRef in
+                    onContextArtifactCaptured: { [weak self] cleanImage, annotations, viewportSize, tool, color, artifactRef in
                         self?.recordPersonalContext(
                             cleanImage: cleanImage,
                             annotations: annotations,
                             viewportSize: viewportSize,
+                            tool: tool,
+                            color: color,
                             intent: "annotate.copy_to_ai",
                             artifactRef: artifactRef
                         )
@@ -411,6 +427,7 @@ final class ModeCoordinator {
 
     private func startSnip(action: SnipAction) {
         guard !isSnipping, !isActivatingOverlay, !isActivatingBreakTimer else { NSSound.beep(); return }
+        captureActiveForegroundScene()
         switch action {
         case .copyImage: feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToClipboard)))
         case .saveImage: feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToFile)))
@@ -431,12 +448,14 @@ final class ModeCoordinator {
     private func startPreviousRegionSnip() {
         guard mode == .idle else { startSnip(action: .copyImage); return }
         guard !isSnipping else { NSSound.beep(); return }
+        captureActiveForegroundScene()
         feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToClipboard)))
         isSnipping = true; snipController.beginPreviousRegion { [weak self] in self?.isSnipping = false }
     }
 
     private func startWindowSnip() {
         guard !isSnipping else { NSSound.beep(); return }
+        captureActiveForegroundScene()
         feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToClipboard)))
         isSnipping = true; snipController.beginWindowAtPointer { [weak self] in self?.isSnipping = false }
     }
@@ -490,21 +509,81 @@ final class ModeCoordinator {
 
     // MARK: - Personal Context Kernel v1
 
-    private func captureActiveForegroundScene() {
-        sessionStartDate = Date()
-        userOverrodePreset = false
-        sessionInitialPreset = nil
-        guard let front = NSWorkspace.shared.frontmostApplication,
-              let bundleID = front.bundleIdentifier,
+    private func seedAndObserveExternalApplications() {
+        if let front = NSWorkspace.shared.frontmostApplication {
+            updateLastExternalScene(from: front)
+        }
+        workspaceActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            MainActor.assumeIsolated {
+                self?.updateLastExternalScene(from: app)
+            }
+        }
+    }
+
+    private func updateLastExternalScene(from app: NSRunningApplication) {
+        guard let bundleID = app.bundleIdentifier,
               !bundleID.isEmpty,
               bundleID != Bundle.main.bundleIdentifier,
               bundleID != "com.duola.dorazoom" else {
             return
         }
-        activeContextScene = PersonalContextScene(
+        lastExternalScene = PersonalContextScene(
             appID: bundleID,
-            appName: front.localizedName ?? bundleID
+            appName: app.localizedName ?? bundleID
         )
+    }
+
+    private func captureActiveForegroundScene() {
+        sessionStartDate = Date()
+        userOverrodePreset = false
+        sessionInitialPreset = nil
+        if let front = NSWorkspace.shared.frontmostApplication {
+            updateLastExternalScene(from: front)
+        }
+        activeContextScene = lastExternalScene
+    }
+
+    private func recordSnipPersonalContext(image: CGImage, action: SnipAction) {
+        guard settingsStore.load().rememberAppHabits else { return }
+        let scene = activeContextScene ?? lastExternalScene ?? PersonalContextScene(appID: "unknown", appName: "Unknown")
+        guard !PersonalContextStore.isBlacklisted(bundleID: scene.appID) else { return }
+        let tStart = sessionStartDate ?? Date()
+        let tEnd = Date()
+        let intent: String = switch action {
+        case .recognizeText: "snip.ocr"
+        case .saveImage: "snip.save"
+        case .copyImage: "snip.copy"
+        }
+        let size = CGSize(width: image.width, height: image.height)
+        Task.detached(priority: .userInitiated) {
+            let tokens = await SecretRedactionScanner.recognizeWordBoxes(in: image, contentSize: size)
+            let byLine = Dictionary(grouping: tokens, by: \.lineIndex)
+            let orderedLines = byLine.keys.sorted().map { idx in
+                (byLine[idx] ?? []).sorted { $0.boundingBox.minX < $1.boundingBox.minX }.map(\.text).joined(separator: " ")
+            }.filter { !$0.isEmpty }
+            let focus = DeicticFocusResult(
+                emphasizedText: Array(orderedLines.prefix(6)),
+                typedNotes: [],
+                callouts: [],
+                gestureKinds: [action == .recognizeText ? "snip_ocr" : "snip_region"],
+                surroundingText: String(orderedLines.joined(separator: " · ").prefix(DeicticFocusExtractor.maxSurroundingChars))
+            )
+            PersonalContextStore.append(
+                tStart: tStart,
+                tEnd: tEnd,
+                scene: scene,
+                intent: intent,
+                focus: focus,
+                habit: nil,
+                visualPrivacyCount: 0,
+                artifactRef: nil
+            )
+        }
     }
 
     private func applyHabitPresetIfEnabled(settings: AppSettings) {
@@ -527,17 +606,17 @@ final class ModeCoordinator {
         cleanImage: CGImage,
         annotations: [Annotation],
         viewportSize: CGSize,
+        tool currentTool: AnnotationTool,
+        color currentColor: AnnotationColor,
         intent: String,
         artifactRef: String?
     ) {
         guard settingsStore.load().rememberAppHabits else { return }
-        let scene = activeContextScene ?? PersonalContextScene(appID: "unknown", appName: "Unknown")
+        let scene = activeContextScene ?? lastExternalScene ?? PersonalContextScene(appID: "unknown", appName: "Unknown")
         guard !PersonalContextStore.isBlacklisted(bundleID: scene.appID) else { return }
 
         let tStart = sessionStartDate ?? Date()
         let tEnd = Date()
-        let currentTool = annotationController.currentTool
-        let currentColor = annotationController.currentStyle.color
         let overrode = userOverrodePreset || (sessionInitialPreset.map { $0.tool != currentTool || $0.color != currentColor } ?? false)
         let habit = PersonalContextHabit(
             tool: HabitProjection.toolName(currentTool),

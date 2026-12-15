@@ -467,9 +467,11 @@ do {
     log("PASS E2E-3: Copy to AI smart-cropped PNG \(drawPNG.width)x\(drawPNG.height), colorSpace=\(drawPNG.colorSpace)")
 
     // ------------------------------------------------------------------
-    // E2E-4: Region Snip Drag -> Retina Display P3 PNG
+    // E2E-4: Region Snip Drag -> Retina Display P3 PNG + snip.copy Timeline Event
     // ------------------------------------------------------------------
-    log("E2E-4: Region Snip drag -> Retina Display P3 PNG...")
+    log("E2E-4: Region Snip drag -> Display P3 PNG + snip.copy timeline persistence...")
+    let snipLinesBefore = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+        .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0
     _ = try openQuickPanel(appEl)
     let snipCard = try waitForElement(appEl, identifier: "launcher.card.snipRegion", timeout: 3.0)
     try pressElement(snipCard)
@@ -485,7 +487,19 @@ do {
         minHeight: 120,
         saveAs: "10_region_snip.png"
     )
-    log("PASS E2E-4: Region Snip PNG \(snipPNG.width)x\(snipPNG.height), colorSpace=\(snipPNG.colorSpace)")
+    guard waitUntil(timeout: 5.0, {
+        let count = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+            .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0
+        return count > snipLinesBefore
+    }) else {
+        throw E2EError("Region Snip did not append snip.copy event to ~/.personal-context/events.jsonl")
+    }
+    let snipLine = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+        .split(separator: "\n", omittingEmptySubsequences: true).last.map(String.init) ?? ""
+    guard snipLine.contains("\"intent\":\"snip.copy\"") else {
+        throw E2EError("Expected snip.copy intent in events.jsonl, got: \(snipLine.prefix(160))")
+    }
+    log("PASS E2E-4: Region Snip PNG \(snipPNG.width)x\(snipPNG.height), colorSpace=\(snipPNG.colorSpace), snip.copy persisted")
 
     // ------------------------------------------------------------------
     // E2E-5: Static Zoom + Esc Clean Exit
@@ -505,7 +519,59 @@ do {
     }
     log("PASS E2E-5: Static Zoom opened and exited cleanly")
 
-    log("ALL 5 LIVE MACOS E2E FLOWS PASSED!")
+    // ------------------------------------------------------------------
+    // E2E-6: Live 2-Override Habit Adaptation + Real External App Attribution
+    // ------------------------------------------------------------------
+    log("E2E-6: Live 2-override habit adaptation (2nd arrow override -> 3rd session auto-preselects arrow)...")
+    guard !latestEventLine.contains("\"app_id\":\"unknown\""),
+          !latestEventLine.contains("\"app_id\":\"com.duola.dorazoom\"") else {
+        throw E2EError("E2E-3 failed external foreground app attribution: \(latestEventLine.prefix(180))")
+    }
+    // 2nd consecutive override to arrow
+    let linesBeforeH2 = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+        .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0
+    _ = try openQuickPanel(appEl)
+    try pressElement(try waitForElement(appEl, identifier: "launcher.card.draw", timeout: 3.0))
+    let arrowBtn2 = try waitForElement(appEl, identifier: "overlay.tool.arrow", timeout: 5.0)
+    let copyBtn2 = try waitForElement(appEl, identifier: "overlay.action.copyToAI", timeout: 3.0)
+    try pressElement(arrowBtn2)
+    usleep(100_000)
+    drag(from: CGPoint(x: 440, y: 340), to: CGPoint(x: 640, y: 420))
+    usleep(180_000)
+    try pressElement(copyBtn2)
+    guard waitUntil(timeout: 5.0, {
+        let count = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+            .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0
+        return count > linesBeforeH2
+    }) else {
+        throw E2EError("E2E-6 2nd arrow session did not append to events.jsonl")
+    }
+
+    // 3rd session: DO NOT click any tool button — drag & Copy to AI immediately, verify arrow auto-preselected!
+    let linesBeforeH3 = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+        .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0
+    _ = try openQuickPanel(appEl)
+    try pressElement(try waitForElement(appEl, identifier: "launcher.card.draw", timeout: 3.0))
+    let copyBtn3 = try waitForElement(appEl, identifier: "overlay.action.copyToAI", timeout: 5.0)
+    usleep(120_000)
+    drag(from: CGPoint(x: 450, y: 350), to: CGPoint(x: 650, y: 430))
+    usleep(180_000)
+    try pressElement(copyBtn3)
+    guard waitUntil(timeout: 5.0, {
+        let count = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+            .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0
+        return count > linesBeforeH3
+    }) else {
+        throw E2EError("E2E-6 3rd auto-preset session did not append to events.jsonl")
+    }
+    let h3Line = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
+        .split(separator: "\n", omittingEmptySubsequences: true).last.map(String.init) ?? ""
+    guard h3Line.contains("\"tool\":\"arrow\""), h3Line.contains("\"overrode_preset\":false") else {
+        throw E2EError("E2E-6 3rd session did not auto-preselect arrow without override! Got: \(h3Line.prefix(220))")
+    }
+    log("PASS E2E-6: Live 2-override habit adaptation verified (3rd session auto-selected tool=arrow, overrode_preset=false)")
+
+    log("ALL 6 LIVE MACOS E2E FLOWS PASSED!")
 } catch {
     fputs("[E2E FAIL] \(error)\n", stderr)
     exit(1)
