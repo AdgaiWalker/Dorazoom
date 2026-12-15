@@ -1,6 +1,6 @@
 cask "dorazoom" do
   version "1.3.0"
-  sha256 "6eb3a0e51c90a08ce7baceed38a6acbe1033a32a877b41dc1dda5abce86bff0c"
+  sha256 "66e6498f7f17809730dad14e4a6ea0e88d625fd3a900b8d3c70518969927dab1"
 
   url "https://github.com/AdgaiWalker/Dorazoom/releases/download/v#{version}/DoraZoom-#{version}-macOS.dmg"
   name "DoraZoom"
