@@ -206,7 +206,7 @@ final class WebcamOverlayController {
         let cr = cornerRadius(for: shape, size: size, bounds: view.bounds)
         preview.frame = view.bounds; preview.masksToBounds = true; preview.cornerRadius = cr
         view.layer?.addSublayer(preview); w.contentView = view
-        w.orderFrontRegardless(); session.startRunning()
+        AppPresentation.presentFloatingPanel(w); session.startRunning()
 
         self.window = w; self.session = session; self.frameOutput = output; self.recordingFrame = frame; self.recordingCornerRadius = cr
         if canWait, await output.waitForFirstFrame(timeoutNanoseconds: 2_000_000_000) {

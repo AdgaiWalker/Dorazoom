@@ -122,7 +122,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         let panel = self.panel ?? makePanel()
         render(kind: kind, state: state, in: panel)
         anchorPanelToSystemSettings(panel, force: true)
-        panel.orderFrontRegardless()
+        AppPresentation.presentFloatingPanel(panel)
         ensureWorkspaceObserver()
         startPolling()
 
@@ -180,7 +180,7 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
             if bundleIdentifier == Self.systemSettingsBundleID {
                 anchorPanelToSystemSettings(panel, force: false)
             }
-            panel.orderFrontRegardless()
+            AppPresentation.presentFloatingPanel(panel)
             if displayedState != .ready { startPolling() }
             refreshIfVisible()
         } else {

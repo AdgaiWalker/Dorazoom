@@ -568,7 +568,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
 
     func toggle(scope: RecordingScope, onStateChange: @escaping (Bool) -> Void) {
         if isStoppingRecording || isFinalizingRecording || isStartingRecording || clipEditor != nil || recordingResult != nil {
-            NSSound.beep()
+            AppPresentation.beep()
         } else if isRecording {
             stop()
         } else {
@@ -582,7 +582,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
         let state: RecordingRuntimeState = (isFinalizingRecording || isStoppingRecording) ? .finalizing
             : (isStartingRecording ? .preparing : (isPaused ? .paused : .recording))
         let effect = RecordingPauseCommandPolicy.effect(state: state)
-        guard isRecording, effect == .pause || effect == .resume else { NSSound.beep(); return .reject }
+        guard isRecording, effect == .pause || effect == .resume else { AppPresentation.beep(); return .reject }
         do { try recoverySession.setPhase(effect == .pause ? .paused : .recording) } catch { presentError(error); return .reject }
         isPaused = (effect == .pause)
         engine?.setPaused(isPaused)
@@ -592,7 +592,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
     private func start(scope: RecordingScope) {
         guard ScreenRecordingPrompt.ensureGranted(permissionService, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
                                                   permissionArbiter: screenRecordingPermissionArbiter) else { return }
-        guard let display = displayManager.activeDisplay() else { NSSound.beep(); return }
+        guard let display = displayManager.activeDisplay() else { AppPresentation.beep(); return }
         isStartingRecording = true
         switch scope {
         case .windowAtPointer:
@@ -685,7 +685,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
         w.backgroundColor = .clear; w.isOpaque = false; w.ignoresMouseEvents = true
         w.sharingType = .none; w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]; w.isReleasedWhenClosed = false
         let view = RecordingBorderView(frame: CGRect(origin: .zero, size: display.frame.size))
-        view.region = region; w.contentView = view; w.orderFrontRegardless()
+        view.region = region; w.contentView = view; AppPresentation.presentFloatingPanel(w)
         borderWindow = w
     }
 
@@ -909,7 +909,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
             panel.nameFieldStringValue = suggestedFilename()
             panel.allowedContentTypes = [movieProfile.saveContentType]
             panel.canCreateDirectories = true
-            NSApp.activate(ignoringOtherApps: true)
+            AppPresentation.activateAppIfInteractive()
             guard panel.runModal() == .OK, let dest = panel.url else {
                 try? FileManager.default.removeItem(at: tempURL)
                 if let retainedRecoveryURL { try? FileManager.default.removeItem(at: retainedRecoveryURL) }
@@ -939,7 +939,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
         open.title = AppLocalization.string("recording.trim.open_panel.title", defaultValue: "Trim Video")
         open.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie]
         open.canChooseDirectories = false; open.allowsMultipleSelection = false
-        NSApp.activate(ignoringOtherApps: true)
+        AppPresentation.activateAppIfInteractive()
         guard open.runModal() == .OK, let url = open.url else { return }
         let editor = VideoClipEditorController()
         clipEditor = editor
@@ -960,7 +960,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
             panel.nameFieldStringValue = suggestedFilename()
             panel.allowedContentTypes = [movieProfile.saveContentType]
             panel.canCreateDirectories = true
-            NSApp.activate(ignoringOtherApps: true)
+            AppPresentation.activateAppIfInteractive()
             guard panel.runModal() == .OK, let dest = panel.url else {
                 if action == .move { try? FileManager.default.removeItem(at: editedURL) }
                 return
@@ -994,7 +994,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
                 let view = SnipSelectionView(frame: CGRect(origin: .zero, size: frame.display.frame.size), image: frame.image)
                 var holder: NSWindow? = w, lease: CrosshairCursorLease?
                 view.onComplete = { rect in lease?.invalidate(); lease = nil; holder?.orderOut(nil); holder = nil; completion(rect) }
-                w.contentView = view; w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); w.makeFirstResponder(view)
+                w.contentView = view; AppPresentation.presentWindow(w, activate: true, firstResponder: view)
                 lease = CrosshairCursorLease(window: w, purpose: .recordingSelection); lease?.activate()
             } catch { completion(nil) }
         }

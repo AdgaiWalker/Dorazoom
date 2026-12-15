@@ -163,7 +163,7 @@ final class PermissionCenterWindowController: NSObject, PermissionCenterPresenti
     func present(_ plan: PermissionCenterPlan) {
         let win = window ?? makeWindow()
         render(plan, in: win)
-        win.makeKeyAndOrderFront(nil)
+        AppPresentation.presentWindow(win, activate: false)
     }
 
     func refresh(_ plan: PermissionCenterPlan) { if let window { render(plan, in: window) } }

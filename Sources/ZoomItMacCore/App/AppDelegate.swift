@@ -213,7 +213,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         switch AppReopenPolicy.intent(isUserInitiated: isUserInitiated, isRecording: statusMenuRuntimeStatus == .recording) {
         case .stayInMenuBar: break
         case .showPrimaryEntry, .showRecordingStatus:
-            NSApp.activate(ignoringOtherApps: true); statusItem?.button?.performClick(nil)
+            AppPresentation.activateAppIfInteractive(); statusItem?.button?.performClick(nil)
         }
     }
 

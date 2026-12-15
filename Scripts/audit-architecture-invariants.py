@@ -3,8 +3,9 @@
 
 Replaces unstructured prose rules formerly scattered across ARCHITECTURE.md, PRD.md,
 GOAL.md, VALIDATION.md, ACCEPTANCE.md, REFACTOR_TECHNICAL_DESIGN.md, LOW_FRICTION_PLAN.md,
-and UX guard docs with 20 deterministic CI checks (including failure modes L16-L17
-distilled from the 3x3 blinded ablation transcripts and L18-L20 modal/export/security guards).
+and UX guard docs with 21 deterministic CI checks (including failure modes L16-L17
+distilled from the 3x3 blinded ablation transcripts, L18-L20 modal/export/security guards,
+and L21 silent test presentation gateway).
 """
 
 from __future__ import annotations
@@ -268,6 +269,23 @@ def main() -> int:
         if rel in capture_exporter_files:
             check_atomic_file_writes(rel, code, errors)
 
+        # L21: Route all app activation, window front-ordering, font panel, and beeps through AppPresentation.
+        if rel != "Core/AppPresentation.swift":
+            for pres_tok in (
+                "NSApp.activate(",
+                "NSSound.beep(",
+                ".makeKeyAndOrderFront(",
+                ".orderFrontRegardless(",
+            ):
+                if pres_tok in code:
+                    errors.append(
+                        f"L21 {rel}: direct {pres_tok} call bypasses Core/AppPresentation.swift (breaks silent non-intrusive tests)"
+                    )
+            if re.search(r"(?<!AppPresentation)\.orderFrontFontPanel\(", code):
+                errors.append(
+                    f"L21 {rel}: direct .orderFrontFontPanel( call bypasses Core/AppPresentation.swift (breaks silent non-intrusive tests)"
+                )
+
     snip_code = strip_comments((SOURCES / "Capture" / "SnipController.swift").read_text(encoding="utf-8"))
     if "self.sharingType = .none" not in snip_code:
         errors.append("L9 Capture/SnipController.swift: SnipWindow.init must enforce self.sharingType = .none")
@@ -277,7 +295,7 @@ def main() -> int:
             print(f"FAIL: {err}", file=sys.stderr)
         return 1
 
-    rule_count = 19 if args.skip_prose_ban else 20
+    rule_count = 20 if args.skip_prose_ban else 21
     print(f"Architecture invariant audit: {rule_count} rules verified across {len(swift_files)} Swift files (0 violations)")
     return 0
 

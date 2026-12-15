@@ -233,7 +233,7 @@ final class AppUpdateController {
         alert.messageText = title
         alert.informativeText = message
         buttons.forEach { alert.addButton(withTitle: $0) }
-        NSApp.activate(ignoringOtherApps: true)
+        AppPresentation.activateAppIfInteractive()
         return alert.runModal()
     }
 

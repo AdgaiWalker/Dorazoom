@@ -127,7 +127,7 @@ final class RecordingPreflightWindowController: NSObject, NSWindowDelegate {
         ))
         hosting.sizingOptions = .preferredContentSize
         w.contentViewController = hosting
-        w.center(); w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); self.window = w
+        w.center(); AppPresentation.presentWindow(w, activate: true); self.window = w
     }
 
     func windowWillClose(_ notification: Notification) {

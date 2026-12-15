@@ -52,19 +52,11 @@ final class TransientFeedbackWindowController: TransientFeedbackPresenting {
         ))
         position(panel)
 
-        switch plan.motion {
-        case .immediate:
-            panel.alphaValue = 1
-            panel.orderFrontRegardless()
-        case .shortFade:
-            panel.alphaValue = 0
-            panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().alphaValue = 1
-            }
-        }
+        AppPresentation.presentFloatingPanel(
+            panel,
+            shouldFade: plan.motion == .shortFade,
+            duration: 0.12
+        )
     }
 
     func dismiss() {

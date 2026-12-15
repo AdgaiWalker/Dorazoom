@@ -66,12 +66,10 @@ final class OverlayWindowController {
         )
         window.contentView = canvasView
         backgroundWindowStasher.stashIfInactive(excluding: window)
-        window.makeKeyAndOrderFront(nil)
-        // Activate the app so NSCursor.hide() takes effect immediately; as a
-        // menu-bar accessory the app is otherwise inactive and the hidden cursor
-        // would stay visible until the first click or mouse move.
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeFirstResponder(canvasView)
+        // Activate the app in interactive mode so NSCursor.hide() takes effect
+        // immediately; as a menu-bar accessory the app is otherwise inactive
+        // and the hidden cursor would stay visible until the first click/move.
+        AppPresentation.presentWindow(window, activate: true, firstResponder: canvasView)
         self.canvasView = canvasView
         self.window = window
         self.viewportController = viewportController

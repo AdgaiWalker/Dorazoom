@@ -63,7 +63,7 @@ final class PanoramaController {
         guard ScreenRecordingPrompt.ensureGranted(permissionService, permissionRelaunchCoordinator: permissionRelaunchCoordinator, permissionArbiter: screenRecordingPermissionArbiter) else {
             isActive = false; return
         }
-        guard let display = displayManager.activeDisplay() else { NSSound.beep(); isActive = false; return }
+        guard let display = displayManager.activeDisplay() else { AppPresentation.beep(); isActive = false; return }
         selectRegion(on: display) { [weak self] rect in
             guard let self else { return }
             guard let rect else { self.isActive = false; return }
@@ -75,7 +75,7 @@ final class PanoramaController {
         Task { @MainActor in
             guard let (filter, cfg) = await makeRegionCapture(display: display, region: nil),
                   let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) else {
-                NSSound.beep(); completion(nil); return
+                AppPresentation.beep(); completion(nil); return
             }
             let w = SnipWindow(contentRect: display.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             w.level = .screenSaver; w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
@@ -83,7 +83,7 @@ final class PanoramaController {
             let view = SnipSelectionView(frame: CGRect(origin: .zero, size: display.frame.size), image: image, borderColor: .systemBlue)
             var holder: NSWindow? = w, lease: CrosshairCursorLease?
             view.onComplete = { rect in holder?.orderOut(nil); holder = nil; lease?.invalidate(); lease = nil; completion(rect) }
-            w.contentView = view; w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); w.makeFirstResponder(view)
+            w.contentView = view; AppPresentation.presentWindow(w, activate: true, firstResponder: view)
             lease = CrosshairCursorLease(window: w, purpose: .panoramaSelection); lease?.activate()
         }
     }
@@ -96,7 +96,7 @@ final class PanoramaController {
         Task { @MainActor in
             defer { isCapturing = false; isActive = false; hideOverlays() }
             guard let (filter, cfg) = await makeRegionCapture(display: display, region: region) else {
-                onStateChange?(false); NSSound.beep(); return
+                onStateChange?(false); AppPresentation.beep(); return
             }
             let streamingSession = PanoramaStitcher.StreamingSession()
             let dumpEnabled = ProcessInfo.processInfo.environment["ZOOMIT_PANORAMA_DUMP"] != nil
@@ -170,7 +170,7 @@ final class PanoramaController {
         progressWindow?.orderOut(nil); progressWindow = nil; progressIndicator = nil
         if stitchCancelled { return AppLocalization.string("panorama.stitching.cancelled", defaultValue: "Panorama stitching cancelled") }
         guard let stitched, let cgImage = Self.makeCGImage(from: stitched, colorSpace: captureColorSpace) else {
-            NSSound.beep()
+            AppPresentation.beep()
             return AppLocalization.string("panorama.stitching.failed", defaultValue: "The panorama could not be stitched")
         }
         if save {
@@ -196,7 +196,7 @@ final class PanoramaController {
         final class Flipped: NSView { override var isFlipped: Bool { true } }
         let container = Flipped(frame: CGRect(origin: .zero, size: display.frame.size))
         container.addSubview(PanoramaBorderView(frame: region))
-        w.contentView = container; w.orderFrontRegardless(); borderWindow = w
+        w.contentView = container; AppPresentation.presentFloatingPanel(w); borderWindow = w
         updateBanner(captureText(frameCount: 0))
     }
 
@@ -206,7 +206,7 @@ final class PanoramaController {
         let v = makeHUDContent(text: text); w.contentView = v
         let sz = v.frame.size
         w.setFrame(CGRect(x: display.frame.minX + (display.frame.width - sz.width) / 2, y: display.frame.maxY - sz.height - 60, width: sz.width, height: sz.height), display: true)
-        w.orderFrontRegardless()
+        AppPresentation.presentFloatingPanel(w)
         return w
     }
 
@@ -236,7 +236,7 @@ final class PanoramaController {
         bar.frame = CGRect(x: pad, y: pad, width: cw, height: 14); label.frame = CGRect(x: pad, y: pad + 26, width: cw, height: label.frame.height)
         box.addSubview(bar); box.addSubview(label); w.contentView = box
         w.setFrame(CGRect(x: display.frame.minX + (display.frame.width - box.frame.width) / 2, y: display.frame.minY + (display.frame.height - h) / 2, width: box.frame.width, height: h), display: true)
-        w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        AppPresentation.presentWindow(w, activate: true)
         progressIndicator = bar; progressWindow = w
     }
 

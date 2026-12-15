@@ -180,19 +180,11 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         if !wasVisible {
             centerWindowOnActiveScreen(win)
         }
-        NSApp.activate(ignoringOtherApps: true)
-        if !wasVisible && !reduceMotionProvider() {
-            win.alphaValue = 0
-            win.makeKeyAndOrderFront(nil)
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.16
-                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
-                win.animator().alphaValue = 1
-            }
-        } else {
-            win.alphaValue = 1
-            win.makeKeyAndOrderFront(nil)
-        }
+        AppPresentation.presentWindowWithFade(
+            win,
+            activate: true,
+            shouldFade: !wasVisible && !reduceMotionProvider()
+        )
     }
 
     func refresh(_ plan: LauncherPlan) {

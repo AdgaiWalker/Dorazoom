@@ -94,7 +94,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         guard let window else { return }
         Self.ensureUsableFrame(window, defaultContentSize: NSSize(width: 860, height: 640), minimumContentSize: NSSize(width: 760, height: 520))
         if let section { selectSection(section) }
-        NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
+        AppPresentation.presentWindow(window, activate: true)
     }
 
     func selectSection(_ id: SettingsNavigationSectionID) {
@@ -135,10 +135,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     private func captureHotKey(_ event: NSEvent) -> NSEvent? {
         if event.keyCode == 53 { finishRecording(); return nil }
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        guard !modifiers.isEmpty, let slot = recordingSlot else { NSSound.beep(); return nil }
+        guard !modifiers.isEmpty, let slot = recordingSlot else { AppPresentation.beep(); return nil }
         let code = Int(event.keyCode), mods = modifiers.rawValue
         if settings.hasHotKeyConflict(assigning: slot, code: code, modifiers: mods, includeDemoType: DemoTypeBuildAvailability.isIncludedInBuild) {
-            NSSound.beep(); finishRecording(); return nil
+            AppPresentation.beep(); finishRecording(); return nil
         }
         settings.setHotKey(slot, code: code, modifiers: mods); settingsStore.save(settings); onHotKeyChange(); finishRecording()
         return nil
@@ -179,7 +179,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     func applyChosenSaveDirectory(_ url: URL) {
         settings.snipSaveDirectory = url.path
         do { _ = try fileAccess.grantAccess(to: url) } catch {
-            NSApp.activate(ignoringOtherApps: true)
+            AppPresentation.activateAppIfInteractive()
             presentAlert(title: L("settings.snip.folder_grant_failed.title", "DoraZoom could not remember this folder"),
                          message: L("settings.snip.folder_grant_failed.message", "DoraZoom could not record a lasting permission for this folder, so saving into it may stop working after DoraZoom restarts. Choose a folder inside your home folder, or let DoraZoom ask where to save each time."))
         }
@@ -196,7 +196,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         guard let window else { return }
         let mgr = NSFontManager.shared; mgr.target = self; mgr.action = #selector(changeFont(_:))
         mgr.setSelectedFont(AnnotationController.typingFont(named: settings.typingFontName, size: settings.typingFontSize), isMultiple: false)
-        window.makeFirstResponder(window); mgr.orderFrontFontPanel(self)
+        AppPresentation.orderFrontFontPanel(from: self, in: window)
     }
 
     @objc func changeFont(_ sender: Any?) {

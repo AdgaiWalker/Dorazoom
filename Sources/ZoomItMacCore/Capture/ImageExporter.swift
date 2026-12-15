@@ -80,7 +80,7 @@ enum ImageExporter {
             panel.nameFieldStringValue = suggestedFilename()
             panel.allowedContentTypes = [.png]
             panel.canCreateDirectories = true
-            NSApp.activate(ignoringOtherApps: true)
+            AppPresentation.activateAppIfInteractive()
             guard panel.runModal() == .OK, let url = panel.url else { return }
             do {
                 try png.write(to: url, options: .atomic)
@@ -138,7 +138,7 @@ enum ImageExporter {
     }
 
     static func presentSaveFailure(_ error: FileAccessError, for image: CGImage, fileAccess: FileAccessService) {
-        copyToPasteboard(image); NSApp.activate(ignoringOtherApps: true)
+        copyToPasteboard(image); AppPresentation.activateAppIfInteractive()
         let alert = NSAlert()
         alert.messageText = AppLocalization.string("save_failure.title", defaultValue: "DoraZoom could not save the image")
         alert.informativeText = error.userFacingReason + "\n\n" + AppLocalization.string("save_failure.clipboard_notice", defaultValue: "The image is on the clipboard, so it is not lost.")

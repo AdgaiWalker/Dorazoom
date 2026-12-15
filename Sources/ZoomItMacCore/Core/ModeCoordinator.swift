@@ -285,7 +285,7 @@ final class ModeCoordinator {
         guard mode == .idle else { animateExit(); return }
         guard ScreenRecordingPrompt.ensureGranted(permissionService, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
                                                   permissionArbiter: screenRecordingPermissionArbiter) else { return }
-        guard let display = displayManager.activeDisplay() else { NSSound.beep(); return }
+        guard let display = displayManager.activeDisplay() else { AppPresentation.beep(); return }
 
         captureActiveForegroundScene()
         isActivatingOverlay = true
@@ -426,7 +426,7 @@ final class ModeCoordinator {
     }
 
     private func startSnip(action: SnipAction) {
-        guard !isSnipping, !isActivatingOverlay, !isActivatingBreakTimer else { NSSound.beep(); return }
+        guard !isSnipping, !isActivatingOverlay, !isActivatingBreakTimer else { AppPresentation.beep(); return }
         captureActiveForegroundScene()
         switch action {
         case .copyImage: feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToClipboard)))
@@ -441,20 +441,20 @@ final class ModeCoordinator {
             overlayController.beginRegionSnip(action: action, onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) }) { [weak self] in
                 self?.isSnipping = false
             }
-        default: NSSound.beep()
+        default: AppPresentation.beep()
         }
     }
 
     private func startPreviousRegionSnip() {
         guard mode == .idle else { startSnip(action: .copyImage); return }
-        guard !isSnipping else { NSSound.beep(); return }
+        guard !isSnipping else { AppPresentation.beep(); return }
         captureActiveForegroundScene()
         feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToClipboard)))
         isSnipping = true; snipController.beginPreviousRegion { [weak self] in self?.isSnipping = false }
     }
 
     private func startWindowSnip() {
-        guard !isSnipping else { NSSound.beep(); return }
+        guard !isSnipping else { AppPresentation.beep(); return }
         captureActiveForegroundScene()
         feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToClipboard)))
         isSnipping = true; snipController.beginWindowAtPointer { [weak self] in self?.isSnipping = false }

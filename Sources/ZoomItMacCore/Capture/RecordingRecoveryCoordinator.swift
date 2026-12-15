@@ -81,7 +81,7 @@ final class RecordingRecoveryCoordinator: NSObject, NSWindowDelegate {
         }.padding(24).frame(width: 460, alignment: .leading))
         hosting.sizingOptions = .preferredContentSize
         w.contentViewController = hosting
-        w.center(); w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        w.center(); AppPresentation.presentWindow(w, activate: true)
         currentManifest = manifest; window = w
     }
 

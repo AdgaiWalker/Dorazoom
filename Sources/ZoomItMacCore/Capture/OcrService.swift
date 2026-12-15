@@ -15,13 +15,13 @@ enum OcrService {
         Task {
             let text = await recognizeText(in: image)
             if text.isEmpty {
-                NSSound.beep()
+                AppPresentation.beep()
                 return
             }
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
             guard pasteboard.setString(text, forType: .string) else {
-                NSSound.beep()
+                AppPresentation.beep()
                 return
             }
             completion(.ocrText(

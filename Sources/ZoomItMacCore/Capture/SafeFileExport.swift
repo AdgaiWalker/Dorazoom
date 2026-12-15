@@ -72,7 +72,7 @@ enum SafeFileExport {
         error: Error,
         temporaryURL: URL
     ) -> RecordingSaveFailureChoice {
-        NSApp.activate(ignoringOtherApps: true)
+        AppPresentation.activateAppIfInteractive()
         let alert = NSAlert()
         alert.messageText = AppLocalization.string(
             "recording.save_failure.title",

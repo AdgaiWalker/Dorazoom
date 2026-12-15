@@ -256,4 +256,59 @@ final class LiveUIWorkflowE2ETests: XCTestCase {
             XCTAssertNil(controller.renderedPlan)
         }
     }
+
+    @MainActor
+    func testSilentPresentationSuppressesOpaqueWindowsAndBeepsInTests() {
+        XCTAssertTrue(AppPresentation.isSilentTestMode)
+
+        let permissions = PermissionCenterModel.plan(
+            for: PermissionCenterInput(
+                screenCapture: .granted,
+                inputPosting: .granted,
+                inputListeningFallback: .granted,
+                microphone: .granted,
+                camera: .notDetermined,
+                controlVPasteEnabled: true,
+                inputListeningFallbackNeeded: false,
+                microphoneEnabled: false,
+                cameraEnabled: false
+            )
+        )
+        let launcher = LauncherWindowController(reduceMotionProvider: { false }) { _ in }
+        launcher.present(LauncherPlan.make(
+            recordingStatus: .idle,
+            permissions: permissions,
+            settings: .defaults,
+            launchAtLoginAvailable: true
+        ))
+        XCTAssertTrue(launcher.isVisible)
+        XCTAssertEqual(launcher.window?.level, .normal)
+        XCTAssertEqual(launcher.window?.alphaValue, 0)
+        launcher.close()
+
+        let feedback = TransientFeedbackWindowController()
+        feedback.present(FeedbackPresentationAdapter.plan(
+            for: .completed(.screenshotCopied),
+            environment: .default
+        ))
+        XCTAssertTrue(feedback.isVisible)
+        XCTAssertEqual(feedback.window?.alphaValue, 0)
+        feedback.dismiss()
+
+        let bar = OverlayActionBarController()
+        bar.show(on: NSRect(x: 0, y: 0, width: 1280, height: 800), onAction: { _ in })
+        XCTAssertTrue(bar.isVisible)
+        XCTAssertEqual(bar.panel?.ignoresMouseEvents, false)
+        XCTAssertEqual(bar.panel?.alphaValue, 0)
+        bar.setTemporarilyHidden(true)
+        XCTAssertEqual(bar.panel?.ignoresMouseEvents, true)
+        XCTAssertEqual(bar.panel?.alphaValue, 0)
+        bar.setTemporarilyHidden(false)
+        XCTAssertEqual(bar.panel?.ignoresMouseEvents, false)
+        XCTAssertEqual(bar.panel?.alphaValue, 0)
+        bar.close()
+
+        AppPresentation.activateAppIfInteractive()
+        AppPresentation.beep()
+    }
 }

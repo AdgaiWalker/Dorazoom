@@ -152,7 +152,7 @@ enum InstallLocationGuard {
             defaultValue: "Not Now"
         ))
 
-        NSApp.activate(ignoringOtherApps: true)
+        AppPresentation.activateAppIfInteractive()
         guard alert.runModal() == .alertFirstButtonReturn else {
             defaults.set(currentVersion, forKey: declinedMoveVersionKey)
             return false

@@ -217,11 +217,13 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
             bottom.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16)
         ])
 
-        self.window = win; win.makeKeyAndOrderFront(nil)
+        self.window = win; AppPresentation.presentWindow(win, activate: false)
         DispatchQueue.main.async { [weak self, weak win] in
             guard let self, !self.didFinish, let win, self.window === win else { return }
-            DoraZoomAppIcon.apply(); NSApp.setActivationPolicy(.regular); DoraZoomAppIcon.apply()
-            NSApp.activate(ignoringOtherApps: true); win.makeKeyAndOrderFront(nil)
+            if !AppPresentation.isSilentTestMode {
+                DoraZoomAppIcon.apply(); NSApp.setActivationPolicy(.regular); DoraZoomAppIcon.apply()
+            }
+            AppPresentation.presentWindow(win, activate: true)
         }
         syncTimeline()
     }
@@ -384,7 +386,7 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
     private func deleteRange(start: Double, end: Double) {
         let dStart = max(0, min(start, duration)), dEnd = max(0, min(end, duration)), dDur = dEnd - dStart
         guard dDur >= 0.05 else { return }
-        guard duration - dDur >= 0.05 else { NSSound.beep(); return }
+        guard duration - dDur >= 0.05 else { AppPresentation.beep(); return }
 
         var newSegs: [ClipSegment] = [], newKinds: [JoinKind] = [], newTrans: [Transition] = []
         var cursor = 0.0, deletedSinceLastKept = false, pendingKind: JoinKind = .append, pendingTr: Transition = selectedTransition
@@ -407,7 +409,7 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
             }
             cursor = s1
         }
-        guard !newSegs.isEmpty else { NSSound.beep(); return }
+        guard !newSegs.isEmpty else { AppPresentation.beep(); return }
 
         pushUndoSnapshot(); pause()
         let oldStart = trimStart, oldEnd = trimEnd

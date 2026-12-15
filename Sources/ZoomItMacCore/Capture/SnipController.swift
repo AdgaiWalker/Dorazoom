@@ -150,10 +150,10 @@ final class SnipController {
         self.action = action; self.onFinished = onFinished
         if let providedFrame { show(frame: providedFrame); return }
         guard ScreenRecordingPrompt.ensureGranted(permissionService, permissionRelaunchCoordinator: permissionRelaunchCoordinator, permissionArbiter: screenRecordingPermissionArbiter) else { finish(); return }
-        guard let display = displayManager.activeDisplay() else { NSSound.beep(); finish(); return }
+        guard let display = displayManager.activeDisplay() else { AppPresentation.beep(); finish(); return }
         Task { @MainActor in
             do { self.show(frame: try await captureService.captureDisplay(display)) }
-            catch { NSSound.beep(); self.finish() }
+            catch { AppPresentation.beep(); self.finish() }
         }
     }
 
@@ -172,7 +172,7 @@ final class SnipController {
                     self.executeExport(image: cropped, operations: PreviousRegionSnipMemory.exportOperations)
                 }
                 self.finish()
-            } catch { NSSound.beep(); self.finish() }
+            } catch { AppPresentation.beep(); self.finish() }
         }
     }
 
@@ -183,7 +183,7 @@ final class SnipController {
         Task { @MainActor in
             do {
                 let candidates = try await windowCaptureService.candidatesFrontToBack()
-                guard !candidates.isEmpty else { NSSound.beep(); finishWindowSnip(.cancelled); return }
+                guard !candidates.isEmpty else { AppPresentation.beep(); finishWindowSnip(.cancelled); return }
                 let sel = WindowTargetSelectionController(
                     candidatesFrontToBack: candidates, ownProcessID: ProcessInfo.processInfo.processIdentifier,
                     includeShadow: includeShadow, displayFrames: displayManager.displays().map(\.frame),
@@ -192,7 +192,7 @@ final class SnipController {
                     onCancelled: { [weak self] in self?.finishWindowSnip(.cancelled) }
                 )
                 windowTargetSelectionController = sel; sel.present()
-            } catch { NSSound.beep(); finishWindowSnip(.failed) }
+            } catch { AppPresentation.beep(); finishWindowSnip(.failed) }
         }
     }
 
@@ -204,7 +204,7 @@ final class SnipController {
                 executeExport(image: img, operations: plan.outputOperations)
                 finishWindowSnip(.copied)
             } catch WindowCaptureError.windowDisappeared { finishWindowSnip(.windowDisappeared) }
-            catch { NSSound.beep(); finishWindowSnip(.failed) }
+            catch { AppPresentation.beep(); finishWindowSnip(.failed) }
         }
     }
 
@@ -218,7 +218,7 @@ final class SnipController {
         let view = SnipSelectionView(frame: CGRect(origin: .zero, size: frame.display.frame.size), image: frame.image)
         view.onComplete = { [weak self] in self?.handleSelection($0) }
         backgroundWindowStasher.stashIfInactive(excluding: w)
-        w.contentView = view; w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); w.makeFirstResponder(view)
+        w.contentView = view; AppPresentation.presentWindow(w, activate: true, firstResponder: view)
         let lease = CrosshairCursorLease(window: w, purpose: action.pointerPurpose); lease.activate()
         cursorLease = lease; window = w
     }

@@ -28,7 +28,7 @@ final class WindowTargetSelectionController {
 
     func present() {
         guard let window else { cancel(); return }
-        window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); window.makeFirstResponder(window.contentView)
+        AppPresentation.presentWindow(window, activate: true, firstResponder: window.contentView)
     }
 
     func cancel() {

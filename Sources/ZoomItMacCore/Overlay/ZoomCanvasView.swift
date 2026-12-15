@@ -731,7 +731,7 @@ final class ZoomCanvasView: NSView {
             }
         } else {
             stopLiveMouseTracking(); window.ignoresMouseEvents = false; hideSystemCursor()
-            NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(self)
+            AppPresentation.presentWindow(window, activate: true, firstResponder: self)
         }
     }
 

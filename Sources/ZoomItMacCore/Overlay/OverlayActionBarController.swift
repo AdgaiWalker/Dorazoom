@@ -71,18 +71,11 @@ final class OverlayActionBarController {
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
         panel.ignoresMouseEvents = false
 
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            panel.alphaValue = 1
-            panel.orderFrontRegardless()
-        } else {
-            panel.alphaValue = 0
-            panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.14
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().alphaValue = 1
-            }
-        }
+        AppPresentation.presentFloatingPanel(
+            panel,
+            shouldFade: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            duration: 0.14
+        )
     }
 
     func syncState(tool: AnnotationTool, color: AnnotationColor, isTyping: Bool = false) {
@@ -95,8 +88,8 @@ final class OverlayActionBarController {
         guard let panel, hidden != isTemporarilyHidden else { return }
         isTemporarilyHidden = hidden
         panel.ignoresMouseEvents = hidden
-        let targetAlpha: CGFloat = hidden ? 0 : 1
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        let targetAlpha: CGFloat = (hidden || AppPresentation.isSilentTestMode) ? 0 : 1
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || AppPresentation.isSilentTestMode {
             panel.alphaValue = targetAlpha
         } else {
             NSAnimationContext.runAnimationGroup { ctx in

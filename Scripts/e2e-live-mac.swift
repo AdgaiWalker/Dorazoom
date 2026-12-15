@@ -15,12 +15,18 @@ struct E2EError: Error, CustomStringConvertible {
 
 let bundleID = "com.duola.dorazoom"
 let appPath = "/Applications/DoraZoom.app"
+let isDemoMode = CommandLine.arguments.contains("--demo")
 let artifactsDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     .appendingPathComponent(".build/e2e-artifacts", isDirectory: true)
 
 func log(_ msg: String) {
-    print("[E2E] \(msg)")
+    print(isDemoMode ? "[DEMO] \(msg)" : "[E2E] \(msg)")
     fflush(stdout)
+}
+
+func demoPause(_ seconds: TimeInterval) {
+    guard isDemoMode, seconds > 0 else { return }
+    usleep(useconds_t(seconds * 1_000_000))
 }
 
 func runTool(_ executable: String, _ args: [String]) throws -> (status: Int32, stdout: String, stderr: String) {
@@ -152,30 +158,50 @@ func collectIdentifiers(in root: AXUIElement, maxDepth: Int = 20) -> [String] {
 
 // MARK: - CGEvent Input Helpers
 
+func glideMouse(to end: CGPoint, duration: TimeInterval = 0.26) {
+    guard isDemoMode else { return }
+    let current = CGEvent(source: nil)?.location ?? end
+    let steps = max(12, Int(duration * 60))
+    let stepDelay = useconds_t((duration / Double(steps)) * 1_000_000)
+    for i in 1...steps {
+        let raw = CGFloat(i) / CGFloat(steps)
+        let eased = raw * raw * (3 - 2 * raw)
+        let p = CGPoint(x: current.x + (end.x - current.x) * eased, y: current.y + (end.y - current.y) * eased)
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?
+            .post(tap: .cghidEventTap)
+        usleep(stepDelay)
+    }
+}
+
 func click(at point: CGPoint) {
+    glideMouse(to: point, duration: 0.24)
     let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)
     let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left)
     let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left)
     move?.post(tap: .cghidEventTap)
-    usleep(30_000)
+    usleep(isDemoMode ? 90_000 : 30_000)
     down?.post(tap: .cghidEventTap)
-    usleep(40_000)
+    usleep(isDemoMode ? 70_000 : 40_000)
     up?.post(tap: .cghidEventTap)
 }
 
 func drag(from start: CGPoint, to end: CGPoint, steps: Int = 14) {
+    glideMouse(to: start, duration: 0.26)
+    let effectiveSteps = isDemoMode ? max(steps, 36) : steps
+    let stepDelay: useconds_t = isDemoMode ? 18_000 : 18_000
     let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: start, mouseButton: .left)
     move?.post(tap: .cghidEventTap)
-    usleep(50_000)
+    usleep(isDemoMode ? 120_000 : 50_000)
     let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left)
     down?.post(tap: .cghidEventTap)
-    usleep(50_000)
-    for i in 1...steps {
-        let t = CGFloat(i) / CGFloat(steps)
+    usleep(isDemoMode ? 100_000 : 50_000)
+    for i in 1...effectiveSteps {
+        let raw = CGFloat(i) / CGFloat(effectiveSteps)
+        let t = isDemoMode ? (raw * raw * (3 - 2 * raw)) : raw
         let p = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
         let dragEvent = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: p, mouseButton: .left)
         dragEvent?.post(tap: .cghidEventTap)
-        usleep(18_000)
+        usleep(stepDelay)
     }
     let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: end, mouseButton: .left)
     up?.post(tap: .cghidEventTap)
@@ -320,8 +346,9 @@ do {
     if let frame = axFrame(launcherWin) {
         captureRect(frame, filename: "01_launcher.png")
     }
+    demoPause(1.0)
     let openSettingsBtn = try waitForElement(appEl, identifier: "launcher.openSettings", timeout: 3.0)
-    try pressElement(openSettingsBtn)
+    try pressElement(openSettingsBtn, preferClick: isDemoMode)
     log("PASS E2E-1: Quick Panel cards verified & Settings opened")
 
     // ------------------------------------------------------------------
@@ -351,6 +378,7 @@ do {
         if let f = axFrame(settingsWin) ?? settingsFrame {
             captureRect(f, filename: item.shot)
         }
+        demoPause(0.7)
         log("  - Verified tab \(item.navID) -> \(item.probeID) (screenshot: \(item.shot))")
     }
 
@@ -422,11 +450,12 @@ do {
     let copyAIBtn = try waitForElement(appEl, identifier: "overlay.action.copyToAI", timeout: 3.0)
     _ = try waitForElement(appEl, identifier: "overlay.action.exit", timeout: 3.0)
 
-    try pressElement(arrowBtn)
+    try pressElement(arrowBtn, preferClick: isDemoMode)
     usleep(120_000)
     drag(from: CGPoint(x: 420, y: 320), to: CGPoint(x: 660, y: 440))
     usleep(250_000)
     captureFullScreen(filename: "08_draw_overlay.png")
+    demoPause(1.0)
 
     let pbBeforeDraw = NSPasteboard.general.changeCount
     let contextEventsURL = FileManager.default.homeDirectoryForCurrentUser
@@ -474,11 +503,13 @@ do {
         .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0
     _ = try openQuickPanel(appEl)
     let snipCard = try waitForElement(appEl, identifier: "launcher.card.snipRegion", timeout: 3.0)
-    try pressElement(snipCard)
+    try pressElement(snipCard, preferClick: isDemoMode)
     usleep(600_000)
+    demoPause(0.4)
 
     let pbBeforeSnip = NSPasteboard.general.changeCount
     drag(from: CGPoint(x: 360, y: 260), to: CGPoint(x: 600, y: 420))
+    demoPause(0.8)
     guard waitUntil(timeout: 4.0, { NSPasteboard.general.changeCount > pbBeforeSnip }) else {
         throw E2EError("Region Snip drag did not copy PNG to NSPasteboard.general")
     }
@@ -507,9 +538,10 @@ do {
     log("E2E-5: Static Zoom + Esc clean exit...")
     _ = try openQuickPanel(appEl)
     let zoomCard = try waitForElement(appEl, identifier: "launcher.card.staticZoom", timeout: 3.0)
-    try pressElement(zoomCard)
+    try pressElement(zoomCard, preferClick: isDemoMode)
     let zoomExitBtn = try waitForElement(appEl, identifier: "overlay.action.exit", timeout: 5.0)
     usleep(500_000)
+    demoPause(1.0)
     pressKey(53) // Esc
     if !waitUntil(timeout: 2.0, { findElementInApp(appEl, identifier: "overlay.action.exit") == nil }) {
         try? pressElement(zoomExitBtn)
@@ -556,7 +588,8 @@ do {
     usleep(120_000)
     drag(from: CGPoint(x: 450, y: 350), to: CGPoint(x: 650, y: 430))
     usleep(180_000)
-    try pressElement(copyBtn3)
+    demoPause(0.8)
+    try pressElement(copyBtn3, preferClick: isDemoMode)
     guard waitUntil(timeout: 5.0, {
         let count = (try? String(contentsOf: contextEventsURL, encoding: .utf8))?
             .split(separator: "\n", omittingEmptySubsequences: true).count ?? 0

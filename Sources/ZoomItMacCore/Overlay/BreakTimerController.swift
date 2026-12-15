@@ -69,7 +69,7 @@ final class BreakTimerController {
         let view = BreakTimerView(frame: CGRect(origin: .zero, size: display.frame.size), settings: settings, backgroundImage: bg,
                                   onSettingsChanged: { [weak self] in self?.persistRuntimeSettings($0) },
                                   onClose: { [weak self] in self?.close() })
-        w.contentView = view; w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); w.makeKey(); w.makeFirstResponder(view)
+        w.contentView = view; AppPresentation.presentWindow(w, activate: true, makeKey: true, firstResponder: view)
         window = w; timerView = view; self.onFinished = onFinished
         idleSleepAssertion.begin(reason: "DoraZoom break timer")
         view.start()
@@ -191,7 +191,7 @@ private final class BreakTimerView: NSView {
         if remainingSeconds == 0, settings.breakPlaySound, !playedSoundAtZero {
             playedSoundAtZero = true
             if !settings.breakSoundFile.isEmpty { NSSound(contentsOfFile: settings.breakSoundFile, byReference: true)?.play() }
-            else { NSSound.beep() }
+            else { AppPresentation.beep() }
         }
         needsDisplay = true
     }
