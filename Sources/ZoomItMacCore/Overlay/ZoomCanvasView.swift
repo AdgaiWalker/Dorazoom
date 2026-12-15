@@ -924,13 +924,10 @@ final class ZoomCanvasView: NSView {
         if rect.width >= 3, rect.height >= 3, let full = captureViewportImage() {
             let s = window?.backingScaleFactor ?? capturedFrame.display.scaleFactor
             if let cropped = full.cropping(to: CGRect(x: rect.minX * s, y: rect.minY * s, width: rect.width * s, height: rect.height * s).integral) {
-                let handler = onRegionPasteboardOutput, settings = settingsStore.load(), access = fileAccess
-                SnipExportExecutor<CGImage>(
-                    copyToPasteboard: { ImageExporter.copyToPasteboard($0) },
-                    writeToDirectory: { ImageExporter.writeToDirectory($0, directoryPath: settings.snipSaveDirectory, fileAccess: access) },
-                    presentSavePanel: { [weak self] in self?.presentSavePanelOverOverlay($0, respectPrefs: false) },
-                    copyOCR: { OcrService.recognizeAndCopy($0, completion: $1) }
-                ).execute(image: cropped, operations: SnipExportPlan.operations(for: action, settings: settings), onPasteboardOutput: { handler?($0) })
+                let handler = onRegionPasteboardOutput, settings = settingsStore.load()
+                ImageExporter.makeSnipExecutor(settings: settings, fileAccess: fileAccess) { [weak self] in
+                    self?.presentSavePanelOverOverlay($0, respectPrefs: false)
+                }.execute(image: cropped, operations: SnipExportPlan.operations(for: action, settings: settings), onPasteboardOutput: { handler?($0) })
             }
         }
         endRegionSnip()

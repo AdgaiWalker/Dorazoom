@@ -235,14 +235,8 @@ final class SnipController {
     }
 
     private func executeExport(image: CGImage, operations: [SnipExportOperation]) {
-        let s = settingsStore.load()
-        let access = fileAccess
-        SnipExportExecutor<CGImage>(
-            copyToPasteboard: { ImageExporter.copyToPasteboard($0) },
-            writeToDirectory: { ImageExporter.writeToDirectory($0, directoryPath: s.snipSaveDirectory, fileAccess: access) },
-            presentSavePanel: { ImageExporter.presentSavePanel(for: $0) },
-            copyOCR: { OcrService.recognizeAndCopy($0, completion: $1) }
-        ).execute(image: image, operations: operations, onPasteboardOutput: { [onPasteboardOutput] in onPasteboardOutput?($0) })
+        ImageExporter.makeSnipExecutor(settings: settingsStore.load(), fileAccess: fileAccess)
+            .execute(image: image, operations: operations, onPasteboardOutput: { [onPasteboardOutput] in onPasteboardOutput?($0) })
     }
 
     private func finish() {

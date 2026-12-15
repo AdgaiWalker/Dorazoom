@@ -107,20 +107,16 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: timeout)
     }
 
+    private func cancelScheduledWork() {
+        pendingRequestTimeoutWorkItem?.cancel(); pendingRequestTimeoutWorkItem = nil
+        autoCloseWorkItem?.cancel(); autoCloseWorkItem = nil
+        reanchorWorkItems.forEach { $0.cancel() }; reanchorWorkItems.removeAll()
+    }
+
     func show(for kind: PermissionCenterKind) {
         guard Self.supportsDragGuide(for: kind) else { return }
-        pendingRequestKind = nil
-        pendingRequestTimeoutWorkItem?.cancel()
-        pendingRequestTimeoutWorkItem = nil
-        autoCloseWorkItem?.cancel()
-        autoCloseWorkItem = nil
-        reanchorWorkItems.forEach { $0.cancel() }
-        reanchorWorkItems.removeAll()
-        activeKind = kind
-        lastAnchoredSettingsFrame = nil
-        userManuallyMovedPanel = false
-        isHiddenForUnrelatedApp = false
-        didDropAppIntoSettings = false
+        pendingRequestKind = nil; cancelScheduledWork()
+        activeKind = kind; lastAnchoredSettingsFrame = nil; userManuallyMovedPanel = false; isHiddenForUnrelatedApp = false; didDropAppIntoSettings = false
 
         let state = planProvider().row(for: kind)?.state ?? .needsSettings
         let panel = self.panel ?? makePanel()
@@ -207,17 +203,8 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
     }
 
     func close() {
-        stopPolling()
-        pendingRequestKind = nil
-        pendingRequestTimeoutWorkItem?.cancel()
-        pendingRequestTimeoutWorkItem = nil
-        autoCloseWorkItem?.cancel()
-        autoCloseWorkItem = nil
-        reanchorWorkItems.forEach { $0.cancel() }
-        reanchorWorkItems.removeAll()
-        didDropAppIntoSettings = false
-        removeWorkspaceObserver()
-        panel?.close()
+        stopPolling(); pendingRequestKind = nil; cancelScheduledWork()
+        didDropAppIntoSettings = false; removeWorkspaceObserver(); panel?.close()
     }
 
     deinit {
@@ -506,33 +493,26 @@ private final class NativeAppDragSourceView: NSView, NSDraggingSource {
         addCursorRect(bounds, cursor: .openHand)
     }
 
+    private func setClosedHandCursor(_ active: Bool) {
+        guard active != didPushClosedHand else { return }
+        if active { NSCursor.closedHand.push() } else { NSCursor.pop() }
+        didPushClosedHand = active
+    }
+
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
-        if newWindow == nil, didPushClosedHand {
-            NSCursor.pop()
-            didPushClosedHand = false
-        }
+        if newWindow == nil { setClosedHandCursor(false) }
     }
 
     override func mouseEntered(with event: NSEvent) { isHovered = true }
     override func mouseExited(with event: NSEvent) { isHovered = false }
 
     override func mouseDown(with event: NSEvent) {
-        mouseDownLocation = convert(event.locationInWindow, from: nil)
-        didStartDrag = false
-        if !didPushClosedHand {
-            NSCursor.closedHand.push()
-            didPushClosedHand = true
-        }
+        mouseDownLocation = convert(event.locationInWindow, from: nil); didStartDrag = false; setClosedHandCursor(true)
     }
 
     override func mouseUp(with event: NSEvent) {
-        mouseDownLocation = nil
-        didStartDrag = false
-        if didPushClosedHand {
-            NSCursor.pop()
-            didPushClosedHand = false
-        }
+        mouseDownLocation = nil; didStartDrag = false; setClosedHandCursor(false)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -540,13 +520,7 @@ private final class NativeAppDragSourceView: NSView, NSDraggingSource {
         let current = convert(event.locationInWindow, from: nil)
         guard hypot(current.x - start.x, current.y - start.y) >= 3 else { return }
         didStartDrag = true
-
-        let preview = renderSnapshotImage()
-        let draggingItem = PermissionDragGuidePanelController.makeNativeFileURLDraggingItem(
-            for: appURL,
-            frame: bounds,
-            previewImage: preview
-        )
+        let draggingItem = PermissionDragGuidePanelController.makeNativeFileURLDraggingItem(for: appURL, frame: bounds, previewImage: renderSnapshotImage())
         let session = beginDraggingSession(with: [draggingItem], event: event, source: self)
         session.animatesToStartingPositionsOnCancelOrFail = true
     }
@@ -556,12 +530,7 @@ private final class NativeAppDragSourceView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        mouseDownLocation = nil
-        didStartDrag = false
-        if didPushClosedHand {
-            NSCursor.pop()
-            didPushClosedHand = false
-        }
+        mouseDownLocation = nil; didStartDrag = false; setClosedHandCursor(false)
         onDragEnded(!operation.isEmpty)
     }
 

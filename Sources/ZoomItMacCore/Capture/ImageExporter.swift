@@ -172,6 +172,24 @@ enum ImageExporter {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
     }
 
+    static func makeSnipExecutor(
+        settings: AppSettings,
+        fileAccess: FileAccessService,
+        presentSavePanel: ((CGImage) -> Void)? = nil
+    ) -> SnipExportExecutor<CGImage> {
+        SnipExportExecutor<CGImage>(
+            copyToPasteboard: { copyToPasteboard($0) },
+            writeToDirectory: { writeToDirectory($0, directoryPath: settings.snipSaveDirectory, fileAccess: fileAccess) },
+            presentSavePanel: { presentSavePanel?($0) ?? Self.presentSavePanel(for: $0) },
+            copyOCR: { OcrService.recognizeAndCopy($0, completion: $1) }
+        )
+    }
+
+    nonisolated static func filenameTimestamp(for date: Date = Date()) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HHmmss"
+        return f.string(from: date)
+    }
+
     static func suggestedFilename() -> String {
         "\(AppInfo.productName) \(filenameDateFormatter.string(from: Date())).png"
     }

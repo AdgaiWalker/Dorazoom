@@ -115,8 +115,7 @@ struct MovieRecordingProfile: Equatable, Sendable {
 
 enum RecordingFileNaming {
     static func suggestedMovieFilename(date: Date, profile: MovieRecordingProfile) -> String {
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HHmmss"
-        return "DoraZoom \(f.string(from: date)).\(profile.fileExtension)"
+        "DoraZoom \(ImageExporter.filenameTimestamp(for: date)).\(profile.fileExtension)"
     }
     static func temporaryMovieFilename(id: String = UUID().uuidString, profile: MovieRecordingProfile) -> String { "DoraZoom-\(id).\(profile.fileExtension)" }
     static func temporaryEditFilename(id: String = UUID().uuidString, profile: MovieRecordingProfile) -> String { "DoraZoom-edit-\(id).\(profile.fileExtension)" }

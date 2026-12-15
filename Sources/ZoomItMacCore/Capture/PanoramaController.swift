@@ -200,22 +200,23 @@ final class PanoramaController {
         updateBanner(captureText(frameCount: 0))
     }
 
-    private func updateBanner(_ text: String) {
-        guard let display = captureDisplay else { return }
-        let w = bannerWindow ?? makeOverlayWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 36), ignoresMouse: true)
+    private func presentHUDWindow(text: String, reusing existing: NSWindow? = nil) -> NSWindow? {
+        guard let display = captureDisplay else { return nil }
+        let w = existing ?? makeOverlayWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 36), ignoresMouse: true)
         let v = makeHUDContent(text: text); w.contentView = v
         let sz = v.frame.size
         w.setFrame(CGRect(x: display.frame.minX + (display.frame.width - sz.width) / 2, y: display.frame.maxY - sz.height - 60, width: sz.width, height: sz.height), display: true)
-        w.orderFrontRegardless(); bannerWindow = w
+        w.orderFrontRegardless()
+        return w
+    }
+
+    private func updateBanner(_ text: String) {
+        bannerWindow = presentHUDWindow(text: text, reusing: bannerWindow)
     }
 
     private func showCompletion(message: String) {
-        guard let display = captureDisplay else { return }
-        let w = makeOverlayWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 36), ignoresMouse: true)
-        let v = makeHUDContent(text: message); w.contentView = v
-        let sz = v.frame.size
-        w.setFrame(CGRect(x: display.frame.minX + (display.frame.width - sz.width) / 2, y: display.frame.maxY - sz.height - 60, width: sz.width, height: sz.height), display: true)
-        w.orderFrontRegardless(); completionWindow?.orderOut(nil); completionWindow = w
+        guard let w = presentHUDWindow(text: message) else { return }
+        completionWindow?.orderOut(nil); completionWindow = w
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             if self.completionWindow === w { w.orderOut(nil); self.completionWindow = nil }

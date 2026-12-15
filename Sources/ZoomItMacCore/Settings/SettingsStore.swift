@@ -4,117 +4,46 @@ struct AppSettings: Equatable, Sendable {
     enum HotKeySlot: CaseIterable, Sendable {
         case zoom, draw, live, snip, snipOcr, record, recordWindow, demoType, panorama, breakTimer
 
-        var defaultsCodeKey: String {
+        private struct SlotSpec {
+            let codeKey: String
+            let modsKey: String
+            let primaryID: UInt32
+            let primaryCmd: AppCommand
+            let shiftCompanion: (id: UInt32, command: AppCommand)?
+            let isCore: Bool
+            let titleKey: String
+            let defaultTitle: String
+            let codeKP: WritableKeyPath<AppSettings, Int>
+            let modsKP: WritableKeyPath<AppSettings, UInt>
+        }
+
+        private var spec: SlotSpec {
             switch self {
-            case .zoom: "hotKeyCode"
-            case .draw: "drawHotKeyCode"
-            case .live: "liveHotKeyCode"
-            case .snip: "snipHotKeyCode"
-            case .snipOcr: "snipOcrHotKeyCode"
-            case .record: "recordHotKeyCode"
-            case .recordWindow: "recordWindowHotKeyCode"
-            case .demoType: "demoTypeHotKeyCode"
-            case .panorama: "panoramaHotKeyCode"
-            case .breakTimer: "breakHotKeyCode"
+            case .zoom:         .init(codeKey: "hotKeyCode",             modsKey: "hotKeyModifiers",             primaryID: 1,  primaryCmd: .activateStaticZoom,                shiftCompanion: nil,                               isCore: true,  titleKey: "settings.shortcuts.zoom",          defaultTitle: "Static Zoom:",                  codeKP: \.hotKeyCode,             modsKP: \.hotKeyModifiers)
+            case .draw:         .init(codeKey: "drawHotKeyCode",         modsKey: "drawHotKeyModifiers",         primaryID: 2,  primaryCmd: .activateDrawWithoutZoom,           shiftCompanion: nil,                               isCore: true,  titleKey: "settings.shortcuts.draw",          defaultTitle: "Draw:",                         codeKP: \.drawHotKeyCode,         modsKP: \.drawHotKeyModifiers)
+            case .live:         .init(codeKey: "liveHotKeyCode",         modsKey: "liveHotKeyModifiers",         primaryID: 3,  primaryCmd: .activateLiveZoom,                  shiftCompanion: nil,                               isCore: false, titleKey: "settings.shortcuts.live_zoom",     defaultTitle: "Live Zoom:",                    codeKP: \.liveHotKeyCode,         modsKP: \.liveHotKeyModifiers)
+            case .snip:         .init(codeKey: "snipHotKeyCode",         modsKey: "snipHotKeyModifiers",         primaryID: 6,  primaryCmd: .snipRegion(save: false),           shiftCompanion: (7, .snipRegion(save: true)),      isCore: true,  titleKey: "settings.shortcuts.snip",          defaultTitle: "Snip:",                         codeKP: \.snipHotKeyCode,         modsKP: \.snipHotKeyModifiers)
+            case .snipOcr:      .init(codeKey: "snipOcrHotKeyCode",      modsKey: "snipOcrHotKeyModifiers",      primaryID: 13, primaryCmd: .snipOcr,                           shiftCompanion: nil,                               isCore: false, titleKey: "settings.shortcuts.ocr",           defaultTitle: "OCR:",                          codeKP: \.snipOcrHotKeyCode,      modsKP: \.snipOcrHotKeyModifiers)
+            case .record:       .init(codeKey: "recordHotKeyCode",       modsKey: "recordHotKeyModifiers",       primaryID: 8,  primaryCmd: .toggleRecording(.fullScreen),      shiftCompanion: (9, .toggleRecording(.region)),    isCore: true,  titleKey: "settings.shortcuts.record",        defaultTitle: "Record:",                       codeKP: \.recordHotKeyCode,       modsKP: \.recordHotKeyModifiers)
+            case .recordWindow: .init(codeKey: "recordWindowHotKeyCode", modsKey: "recordWindowHotKeyModifiers", primaryID: 16, primaryCmd: .toggleRecording(.windowAtPointer), shiftCompanion: nil,                               isCore: false, titleKey: "settings.shortcuts.record_window", defaultTitle: "Record Window Under Pointer:",  codeKP: \.recordWindowHotKeyCode, modsKP: \.recordWindowHotKeyModifiers)
+            case .demoType:     .init(codeKey: "demoTypeHotKeyCode",     modsKey: "demoTypeHotKeyModifiers",     primaryID: 14, primaryCmd: .startDemoType,                     shiftCompanion: (15, .resetDemoType),              isCore: false, titleKey: "settings.shortcuts.demo_type",     defaultTitle: "DemoType:",                     codeKP: \.demoTypeHotKeyCode,     modsKP: \.demoTypeHotKeyModifiers)
+            case .panorama:     .init(codeKey: "panoramaHotKeyCode",     modsKey: "panoramaHotKeyModifiers",     primaryID: 10, primaryCmd: .startPanorama(save: false),        shiftCompanion: (11, .startPanorama(save: true)),  isCore: false, titleKey: "settings.shortcuts.panorama",      defaultTitle: "Panorama:",                     codeKP: \.panoramaHotKeyCode,     modsKP: \.panoramaHotKeyModifiers)
+            case .breakTimer:   .init(codeKey: "breakHotKeyCode",        modsKey: "breakHotKeyModifiers",        primaryID: 12, primaryCmd: .toggleBreakTimer,                  shiftCompanion: nil,                               isCore: false, titleKey: "settings.shortcuts.break_timer",   defaultTitle: "Break Timer:",                  codeKP: \.breakHotKeyCode,        modsKP: \.breakHotKeyModifiers)
             }
         }
 
-        var defaultsModifiersKey: String {
-            switch self {
-            case .zoom: "hotKeyModifiers"
-            case .draw: "drawHotKeyModifiers"
-            case .live: "liveHotKeyModifiers"
-            case .snip: "snipHotKeyModifiers"
-            case .snipOcr: "snipOcrHotKeyModifiers"
-            case .record: "recordHotKeyModifiers"
-            case .recordWindow: "recordWindowHotKeyModifiers"
-            case .demoType: "demoTypeHotKeyModifiers"
-            case .panorama: "panoramaHotKeyModifiers"
-            case .breakTimer: "breakHotKeyModifiers"
-            }
-        }
-
-        var primaryHotKeyID: UInt32 {
-            switch self {
-            case .zoom: 1
-            case .draw: 2
-            case .live: 3
-            case .snip: 6
-            case .record: 8
-            case .panorama: 10
-            case .breakTimer: 12
-            case .snipOcr: 13
-            case .demoType: 14
-            case .recordWindow: 16
-            }
-        }
-
-        var primaryCommand: AppCommand {
-            switch self {
-            case .zoom: .activateStaticZoom
-            case .draw: .activateDrawWithoutZoom
-            case .live: .activateLiveZoom
-            case .snip: .snipRegion(save: false)
-            case .snipOcr: .snipOcr
-            case .record: .toggleRecording(.fullScreen)
-            case .recordWindow: .toggleRecording(.windowAtPointer)
-            case .demoType: .startDemoType
-            case .panorama: .startPanorama(save: false)
-            case .breakTimer: .toggleBreakTimer
-            }
-        }
-
-        /// Shift-toggled global companion binding (e.g. Shift+Snip saves directly,
-        /// Shift+Record selects a region, Shift+Panorama saves to file).
-        var shiftCompanion: (id: UInt32, command: AppCommand)? {
-            switch self {
-            case .snip: (7, .snipRegion(save: true))
-            case .record: (9, .toggleRecording(.region))
-            case .panorama: (11, .startPanorama(save: true))
-            case .demoType: (15, .resetDemoType)
-            default: nil
-            }
-        }
-
-        var isCoreSlot: Bool {
-            switch self {
-            case .zoom, .draw, .record, .snip: true
-            default: false
-            }
-        }
-
-        var settingsTitleKey: String {
-            switch self {
-            case .zoom: "settings.shortcuts.zoom"
-            case .draw: "settings.shortcuts.draw"
-            case .live: "settings.shortcuts.live_zoom"
-            case .snip: "settings.shortcuts.snip"
-            case .snipOcr: "settings.shortcuts.ocr"
-            case .record: "settings.shortcuts.record"
-            case .recordWindow: "settings.shortcuts.record_window"
-            case .demoType: "settings.shortcuts.demo_type"
-            case .panorama: "settings.shortcuts.panorama"
-            case .breakTimer: "settings.shortcuts.break_timer"
-            }
-        }
-
-        var settingsDefaultTitle: String {
-            switch self {
-            case .zoom: "Static Zoom:"
-            case .draw: "Draw:"
-            case .live: "Live Zoom:"
-            case .snip: "Snip:"
-            case .snipOcr: "OCR:"
-            case .record: "Record:"
-            case .recordWindow: "Record Window Under Pointer:"
-            case .demoType: "DemoType:"
-            case .panorama: "Panorama:"
-            case .breakTimer: "Break Timer:"
-            }
-        }
+        var defaultsCodeKey: String { spec.codeKey }
+        var defaultsModifiersKey: String { spec.modsKey }
+        var primaryHotKeyID: UInt32 { spec.primaryID }
+        var primaryCommand: AppCommand { spec.primaryCmd }
+        var shiftCompanion: (id: UInt32, command: AppCommand)? { spec.shiftCompanion }
+        var isCoreSlot: Bool { spec.isCore }
+        var settingsTitleKey: String { spec.titleKey }
+        var settingsDefaultTitle: String { spec.defaultTitle }
+        var codeKeyPath: WritableKeyPath<AppSettings, Int> { spec.codeKP }
+        var modifiersKeyPath: WritableKeyPath<AppSettings, UInt> { spec.modsKP }
 
         static var coreSettingsSlots: [HotKeySlot] { [.zoom, .draw, .record, .snip] }
-
         static var moreSettingsSlots: [HotKeySlot] {
 #if DORAZOOM_APP_STORE
             [.live, .snipOcr, .recordWindow, .panorama, .breakTimer]
@@ -126,36 +55,6 @@ struct AppSettings: Equatable, Sendable {
         // Shift variants are also global bindings, even though only the base key is editable.
         func registeredModifiers(_ raw: UInt) -> Set<UInt> {
             shiftCompanion != nil ? [raw, raw ^ (1 << 17)] : [raw]
-        }
-
-        var codeKeyPath: WritableKeyPath<AppSettings, Int> {
-            switch self {
-            case .zoom: \.hotKeyCode
-            case .draw: \.drawHotKeyCode
-            case .live: \.liveHotKeyCode
-            case .snip: \.snipHotKeyCode
-            case .snipOcr: \.snipOcrHotKeyCode
-            case .record: \.recordHotKeyCode
-            case .recordWindow: \.recordWindowHotKeyCode
-            case .demoType: \.demoTypeHotKeyCode
-            case .panorama: \.panoramaHotKeyCode
-            case .breakTimer: \.breakHotKeyCode
-            }
-        }
-
-        var modifiersKeyPath: WritableKeyPath<AppSettings, UInt> {
-            switch self {
-            case .zoom: \.hotKeyModifiers
-            case .draw: \.drawHotKeyModifiers
-            case .live: \.liveHotKeyModifiers
-            case .snip: \.snipHotKeyModifiers
-            case .snipOcr: \.snipOcrHotKeyModifiers
-            case .record: \.recordHotKeyModifiers
-            case .recordWindow: \.recordWindowHotKeyModifiers
-            case .demoType: \.demoTypeHotKeyModifiers
-            case .panorama: \.panoramaHotKeyModifiers
-            case .breakTimer: \.breakHotKeyModifiers
-            }
         }
     }
 

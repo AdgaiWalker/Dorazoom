@@ -227,78 +227,64 @@ final class AppUpdateController {
         return .upToDate(currentVersion: current)
     }
 
-    private func presentUpToDateAlert(currentVersion: String) {
+    @discardableResult
+    private func presentAlert(title: String, message: String, buttons: [String]) -> NSApplication.ModalResponse {
         let alert = NSAlert()
-        alert.messageText = AppLocalization.string("update.up_to_date.title", defaultValue: "DoraZoom Is Up to Date")
-        alert.informativeText = AppLocalization.format(
-            "update.up_to_date.message",
-            defaultValue: "DoraZoom %@ is currently the latest available version.",
-            currentVersion
-        )
-        alert.addButton(withTitle: AppLocalization.string("common.ok", defaultValue: "OK"))
+        alert.messageText = title
+        alert.informativeText = message
+        buttons.forEach { alert.addButton(withTitle: $0) }
         NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        return alert.runModal()
+    }
+
+    private func presentUpToDateAlert(currentVersion: String) {
+        presentAlert(
+            title: AppLocalization.string("update.up_to_date.title", defaultValue: "DoraZoom Is Up to Date"),
+            message: AppLocalization.format("update.up_to_date.message", defaultValue: "DoraZoom %@ is currently the latest available version.", currentVersion),
+            buttons: [AppLocalization.string("common.ok", defaultValue: "OK")]
+        )
     }
 
     private func presentCheckFailedAlert() {
-        let alert = NSAlert()
-        alert.messageText = AppLocalization.string("update.failed.title", defaultValue: "Could Not Check for Updates")
-        alert.informativeText = AppLocalization.string(
-            "update.failed.message",
-            defaultValue: "Please check your internet connection or view the latest release on GitHub."
+        let resp = presentAlert(
+            title: AppLocalization.string("update.failed.title", defaultValue: "Could Not Check for Updates"),
+            message: AppLocalization.string("update.failed.message", defaultValue: "Please check your internet connection or view the latest release on GitHub."),
+            buttons: [AppLocalization.string("update.open_releases", defaultValue: "Open Release Page"), AppLocalization.string("common.cancel", defaultValue: "Cancel")]
         )
-        alert.addButton(withTitle: AppLocalization.string("update.open_releases", defaultValue: "Open Release Page"))
-        alert.addButton(withTitle: AppLocalization.string("common.cancel", defaultValue: "Cancel"))
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn,
-           let url = URL(string: "https://github.com/AdgaiWalker/Dorazoom/releases/latest") {
+        if resp == .alertFirstButtonReturn, let url = URL(string: "https://github.com/AdgaiWalker/Dorazoom/releases/latest") {
             NSWorkspace.shared.open(url)
         }
     }
 
     private func presentUpdateAvailableAlert(_ release: AppReleaseInfo) async {
-        let alert = NSAlert()
-        alert.messageText = AppLocalization.format(
-            "update.available.title",
-            defaultValue: "DoraZoom %@ Is Available",
-            release.version
-        )
         let summary = release.notes.isEmpty
             ? AppLocalization.string("update.available.default_message", defaultValue: "A new notarized version of DoraZoom is ready to install.")
             : String(release.notes.prefix(420))
-        alert.informativeText = summary
-        alert.addButton(withTitle: AppLocalization.string("update.install_and_relaunch", defaultValue: "Install and Relaunch"))
-        alert.addButton(withTitle: AppLocalization.string("update.open_releases", defaultValue: "Open Release Page"))
-        alert.addButton(withTitle: AppLocalization.string("install_guard.move_later", defaultValue: "Not Now"))
-
-        NSApp.activate(ignoringOtherApps: true)
-        switch alert.runModal() {
+        let resp = presentAlert(
+            title: AppLocalization.format("update.available.title", defaultValue: "DoraZoom %@ Is Available", release.version),
+            message: summary,
+            buttons: [
+                AppLocalization.string("update.install_and_relaunch", defaultValue: "Install and Relaunch"),
+                AppLocalization.string("update.open_releases", defaultValue: "Open Release Page"),
+                AppLocalization.string("install_guard.move_later", defaultValue: "Not Now")
+            ]
+        )
+        switch resp {
         case .alertFirstButtonReturn:
-            do {
-                try await downloadVerifyAndInstall(release)
-            } catch {
-                presentInstallFailedAlert(release)
-            }
+            do { try await downloadVerifyAndInstall(release) } catch { presentInstallFailedAlert(release) }
         case .alertSecondButtonReturn:
             NSWorkspace.shared.open(release.releasePageURL)
-        default:
-            break
+        default: break
         }
     }
 
     private func presentInstallFailedAlert(_ release: AppReleaseInfo) {
-        let alert = NSAlert()
-        alert.messageText = AppLocalization.string("update.install_failed.title", defaultValue: "Automatic Update Could Not Complete")
-        alert.informativeText = AppLocalization.string(
-            "update.install_failed.message",
-            defaultValue: "Your current DoraZoom installation was left untouched. You can download the notarized installer directly from GitHub."
+        let resp = presentAlert(
+            title: AppLocalization.string("update.install_failed.title", defaultValue: "Automatic Update Could Not Complete"),
+            message: AppLocalization.string("update.install_failed.message", defaultValue: "Your current DoraZoom installation was left untouched. You can download the notarized installer directly from GitHub."),
+            buttons: [AppLocalization.string("update.open_releases", defaultValue: "Open Release Page"), AppLocalization.string("common.cancel", defaultValue: "Cancel")]
         )
-        alert.addButton(withTitle: AppLocalization.string("update.open_releases", defaultValue: "Open Release Page"))
-        alert.addButton(withTitle: AppLocalization.string("common.cancel", defaultValue: "Cancel"))
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn {
-            NSWorkspace.shared.open(release.releasePageURL)
-        }
+        if resp == .alertFirstButtonReturn { NSWorkspace.shared.open(release.releasePageURL) }
     }
 
     private func downloadVerifyAndInstall(_ release: AppReleaseInfo) async throws {
