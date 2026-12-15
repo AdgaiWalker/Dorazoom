@@ -25,7 +25,8 @@ final class OverlayWindowController {
         excludeFromScreenCapture: Bool = false,
         commandSink: @escaping (AppCommand) -> Void,
         onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil,
-        onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ tool: AnnotationTool, _ color: AnnotationColor, _ artifactRef: String?) -> Void)? = nil
+        onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ tool: AnnotationTool, _ color: AnnotationColor, _ intent: String, _ artifactRef: String?) -> Void)? = nil,
+        onRegionSnipCaptured: ((_ image: CGImage, _ action: SnipAction) -> Void)? = nil
     ) {
         close()
 
@@ -78,6 +79,7 @@ final class OverlayWindowController {
             self?.actionBarController.setTemporarilyHidden(active)
         }
         canvasView.onContextArtifactCaptured = onContextArtifactCaptured
+        canvasView.onRegionSnipCaptured = onRegionSnipCaptured
         actionBarController.show(
             on: capturedFrame.display.frame,
             initialTool: annotationController.currentTool,
@@ -193,6 +195,8 @@ final class OverlayWindowController {
     func captureImageForShare() -> CGImage? {
         canvasView?.captureShareImage()
     }
+
+    var hasEmittedContextInSession: Bool { canvasView?.didEmitContextInSession ?? false }
 
     func captureCleanImageForContext() -> (image: CGImage, annotations: [Annotation], viewportSize: CGSize)? {
         canvasView?.captureCleanViewportImageForContext()

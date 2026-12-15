@@ -78,7 +78,9 @@ final class ZoomCanvasView: NSView {
 
     var onPasteboardOutput: ((SnipPasteboardOutput) -> Void)?
     var onStrokeActivityChanged: ((Bool) -> Void)?
-    var onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ tool: AnnotationTool, _ color: AnnotationColor, _ artifactRef: String?) -> Void)?
+    var onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ tool: AnnotationTool, _ color: AnnotationColor, _ intent: String, _ artifactRef: String?) -> Void)?
+    var onRegionSnipCaptured: ((_ image: CGImage, _ action: SnipAction) -> Void)?
+    private(set) var didEmitContextInSession = false
     var isDrawingMode = false
     private var isExternalHUDHovered = false
     private let smoothImage: Bool
@@ -494,11 +496,18 @@ final class ZoomCanvasView: NSView {
             copySmartCroppedContextToPasteboard()
             commandSink(.exit)
         case 6 where event.modifierFlags.contains(.command) || event.modifierFlags.contains(.control): commandSink(.undo)
-        case 1 where event.modifierFlags.contains(.command): if let img = captureViewportImage() { presentSavePanelOverOverlay(img, respectPrefs: true) }
+        case 1 where event.modifierFlags.contains(.command):
+            if let img = captureViewportImage() {
+                emitContextSnapshot(intent: "annotate.save_image")
+                presentSavePanelOverOverlay(img, respectPrefs: true)
+            }
         case 8 where event.modifierFlags.contains(.command) && event.modifierFlags.contains(.shift):
             copySmartCroppedContextToPasteboard()
         case 8 where event.modifierFlags.contains(.command):
-            if let img = captureViewportImage() { onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img))) }
+            if let img = captureViewportImage() {
+                emitContextSnapshot(intent: "annotate.copy_viewport")
+                onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img)))
+            }
         case 37 where event.modifierFlags.contains(.command) && event.modifierFlags.contains(.shift):
             commandSink(.shareLink)
         default:
@@ -684,6 +693,7 @@ final class ZoomCanvasView: NSView {
         if !annotationController.annotationSnapshot.isEmpty {
             copySmartCroppedContextToPasteboard()
         } else if let img = captureViewportImage() {
+            emitContextSnapshot(intent: "annotate.copy_viewport")
             onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img)))
         }
         commandSink(.exit)
@@ -924,8 +934,26 @@ final class ZoomCanvasView: NSView {
         return (croppedClean, croppedAnnotations, cropRect.size)
     }
 
+    private func emitContextSnapshot(intent: String, artifactRef: String? = nil) {
+        didEmitContextInSession = true
+        guard let cleanContext = captureCleanViewportImageForContext(),
+              let onContextCapture = onContextArtifactCaptured else { return }
+        let snapshotTool = annotationController.currentTool
+        let snapshotColor = annotationController.currentStyle.color
+        onContextCapture(
+            cleanContext.image,
+            cleanContext.annotations,
+            cleanContext.viewportSize,
+            snapshotTool,
+            snapshotColor,
+            intent,
+            artifactRef
+        )
+    }
+
     private func copySmartCroppedContextToPasteboard() {
         guard let img = captureSmartCroppedViewportImage() else { return }
+        didEmitContextInSession = true
         let annotations = annotationController.annotationSnapshot
         let calloutCount = annotations.filter { $0.tool == .numberedCallout }.count
         let privacyCount = annotations.filter { $0.tool == .blur || $0.tool == .redact }.count
@@ -949,12 +977,12 @@ final class ZoomCanvasView: NSView {
                 if let cleanContext, let onContextCapture {
                     let ref = written?.metadata.imageFile
                     await MainActor.run {
-                        onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, snapshotTool, snapshotColor, ref)
+                        onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, snapshotTool, snapshotColor, "annotate.copy_to_ai", ref)
                     }
                 }
             }
         } else if let cleanContext, let onContextCapture {
-            onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, snapshotTool, snapshotColor, nil)
+            onContextCapture(cleanContext.image, cleanContext.annotations, cleanContext.viewportSize, snapshotTool, snapshotColor, "annotate.copy_to_ai", nil)
         }
     }
 
@@ -998,6 +1026,7 @@ final class ZoomCanvasView: NSView {
             let s = window?.backingScaleFactor ?? capturedFrame.display.scaleFactor
             if let cropped = full.cropping(to: CGRect(x: rect.minX * s, y: rect.minY * s, width: rect.width * s, height: rect.height * s).integral) {
                 let handler = onRegionPasteboardOutput, settings = settingsStore.load()
+                onRegionSnipCaptured?(cropped, action)
                 ImageExporter.makeSnipExecutor(settings: settings, fileAccess: fileAccess) { [weak self] in
                     self?.presentSavePanelOverOverlay($0, respectPrefs: false)
                 }.execute(image: cropped, operations: SnipExportPlan.operations(for: action, settings: settings), onPasteboardOutput: { handler?($0) })

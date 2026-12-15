@@ -31,6 +31,17 @@ function getContextDir() {
   );
 }
 
+const NON_SECRET_CODE_TOKENS = new Set([
+  "true", "false", "nil", "null", "none", "undefined", "nan",
+  "string", "int", "integer", "bool", "boolean", "double", "float",
+  "data", "any", "object", "void", "error", "optional", "array", "dict",
+  "required", "public", "private", "internal", "static", "return", "import",
+]);
+
+const NON_EMAIL_ASSET_EXTENSIONS = new Set([
+  "png", "jpg", "jpeg", "gif", "svg", "webp", "ico", "pdf", "swift", "json", "yaml", "yml",
+]);
+
 const DEFENSIVE_REDACT_PATTERNS = [
   { re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/g, tag: "privateKey" },
   { re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, tag: "jwt" },
@@ -43,12 +54,34 @@ const DEFENSIVE_REDACT_PATTERNS = [
   { re: /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/g, tag: "credentialAssignment" },
 ];
 
+const CREDENTIAL_ASSIGNMENT_RE =
+  /\b((?:api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|token|secret|password|passwd|pwd)\s*[:=]\s*["']?)([^\s"',;)}\]]{6,})(["']?)/gi;
+const EMAIL_RE = /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.([A-Za-z]{2,12})\b/g;
+const PHONE_INTL_RE =
+  /(?<![\w.])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?|\d{3}[\s.-])\d{3,4}[\s.-]\d{4}(?![\w.])/g;
+const PHONE_CN_RE = /(?<![\d.])(?:\+86[\s-]?)?1[3-9]\d{2}[\s-]?\d{3}[\s-]?\d{4}(?![\d.])/g;
+
 function redactTimelineText(raw) {
   if (typeof raw !== "string" || raw.length === 0) return "";
   let out = raw;
   for (const { re, tag } of DEFENSIVE_REDACT_PATTERNS) {
     out = out.replace(re, `[REDACTED:${tag}]`);
   }
+  out = out.replace(CREDENTIAL_ASSIGNMENT_RE, (full, prefix, value, suffix) => {
+    const lower = value.toLowerCase();
+    if (NON_SECRET_CODE_TOKENS.has(lower) || value.startsWith("[REDACTED:")) {
+      return full;
+    }
+    return `${prefix}[REDACTED:credentialAssignment]${suffix}`;
+  });
+  out = out.replace(EMAIL_RE, (full, tld) => {
+    if (NON_EMAIL_ASSET_EXTENSIONS.has(tld.toLowerCase())) {
+      return full;
+    }
+    return "[REDACTED:email]";
+  });
+  out = out.replace(PHONE_INTL_RE, "[REDACTED:phoneNumber]");
+  out = out.replace(PHONE_CN_RE, "[REDACTED:phoneNumber]");
   return out;
 }
 
@@ -69,7 +102,7 @@ function appendTimelineAudit(contextDir, entry) {
   }
 }
 
-function readPersonalTimeline(contextDir, { sinceHours, query, limit }) {
+function readPersonalTimeline(contextDir, { sinceHours, query, appId, modality, limit }) {
   const eventsPath = path.join(contextDir, "events.jsonl");
   if (!fs.existsSync(eventsPath)) {
     return [];
@@ -82,6 +115,8 @@ function readPersonalTimeline(contextDir, { sinceHours, query, limit }) {
   }
   const cutoffMs = Date.now() - sinceHours * 3600 * 1000;
   const q = typeof query === "string" ? query.trim().toLowerCase() : "";
+  const appFilter = typeof appId === "string" ? appId.trim().toLowerCase() : "";
+  const modalityFilter = typeof modality === "string" ? modality.trim().toLowerCase() : "";
   const parsed = [];
   for (const line of raw.split("\n")) {
     const trimmed = line.trim();
@@ -95,6 +130,15 @@ function readPersonalTimeline(contextDir, { sinceHours, query, limit }) {
     if (!evt || typeof evt !== "object") continue;
     const tMs = Date.parse(evt.t_end || evt.t_start || "");
     if (Number.isFinite(tMs) && tMs < cutoffMs) continue;
+    if (modalityFilter) {
+      const evtModality = String(evt.modality || "").toLowerCase();
+      if (evtModality !== modalityFilter) continue;
+    }
+    if (appFilter) {
+      const idStr = String(evt.scene?.app_id || "").toLowerCase();
+      const nameStr = String(evt.scene?.app_name || "").toLowerCase();
+      if (!idStr.includes(appFilter) && !nameStr.includes(appFilter)) continue;
+    }
     if (q) {
       const haystack = JSON.stringify({
         scene: evt.scene,
@@ -109,22 +153,31 @@ function readPersonalTimeline(contextDir, { sinceHours, query, limit }) {
   return parsed.slice(-limit);
 }
 
-function formatTimelineMarkdown(events, contextDir, { sinceHours, query }) {
+function formatTimelineMarkdown(events, contextDir, { sinceHours, query, appId, modality }) {
+  const filterParts = [`last ${sinceHours}h`];
+  if (appId) filterParts.push(`app_id: "${appId}"`);
+  if (modality) filterParts.push(`modality: "${modality}"`);
+  if (query) filterParts.push(`query: "${query}"`);
+  const filterDesc = filterParts.join(", ");
+
   if (events.length === 0) {
-    return `No personal context timeline events found in ${contextDir} (window: last ${sinceHours}h${query ? `, query: "${query}"` : ""}).`;
+    return `No personal context timeline events found in ${contextDir} (window: ${filterDesc}).`;
   }
   const lines = [
-    `# Personal Interaction Timeline (${events.length} event${events.length === 1 ? "" : "s"}, last ${sinceHours}h${query ? `, query: "${query}"` : ""})`,
+    `# Personal Interaction Timeline (${events.length} event${events.length === 1 ? "" : "s"}, ${filterDesc})`,
     "",
   ];
   for (const evt of events) {
     const tStart = redactTimelineText(evt.t_start || "");
     const tEnd = redactTimelineText(evt.t_end || "");
     const appName = redactTimelineText(evt.scene?.app_name || evt.scene?.app_id || "Unknown");
+    const windowTitle = redactTimelineText(evt.scene?.window_title || "");
     const appID = redactTimelineText(evt.scene?.app_id || "");
-    const modality = redactTimelineText(evt.modality || "visual_focus");
+    const modalityStr = redactTimelineText(evt.modality || "visual_focus");
     const intent = redactTimelineText(evt.intent || "");
-    lines.push(`## [${tStart} -> ${tEnd}] ${appName}${appID ? ` (${appID})` : ""} · ${modality} · ${intent}`);
+    lines.push(
+      `## [${tStart} -> ${tEnd}] ${appName}${windowTitle ? ` — ${windowTitle}` : ""}${appID ? ` (${appID})` : ""} · ${modalityStr} · ${intent}`
+    );
     const emphasized = Array.isArray(evt.focus?.emphasized_text)
       ? evt.focus.emphasized_text.map(redactTimelineText).filter(Boolean)
       : [];
@@ -745,7 +798,15 @@ const MCP_TOOLS = [
         },
         query: {
           type: "string",
-          description: "Optional case-insensitive filter across app name, emphasized focus text, notes, and context.",
+          description: "Optional case-insensitive filter across app name, window title, emphasized focus text, notes, and context.",
+        },
+        app_id: {
+          type: "string",
+          description: "Optional case-insensitive filter matching scene.app_id or scene.app_name (e.g. 'cursor', 'com.apple.Safari').",
+        },
+        modality: {
+          type: "string",
+          description: "Optional exact modality filter (e.g. 'visual_focus', 'speech').",
         },
         limit: {
           type: "integer",
@@ -862,21 +923,25 @@ function handleToolCall(spoolDir, name, args, clientName = "unknown") {
           ? Math.max(1, Math.min(50, Math.trunc(safeArgs.limit)))
           : 20;
       const query = typeof safeArgs.query === "string" ? safeArgs.query.trim() : "";
+      const appId = typeof safeArgs.app_id === "string" ? safeArgs.app_id.trim() : "";
+      const modality = typeof safeArgs.modality === "string" ? safeArgs.modality.trim() : "";
       const contextDir = getContextDir();
-      const events = readPersonalTimeline(contextDir, { sinceHours, query, limit });
+      const events = readPersonalTimeline(contextDir, { sinceHours, query, appId, modality, limit });
       appendTimelineAudit(contextDir, {
         ts: new Date().toISOString(),
         client: clientName,
         tool: "dorazoom_get_timeline",
         since_hours: sinceHours,
         query: query || null,
+        app_id: appId || null,
+        modality: modality || null,
         returned_count: events.length,
       });
       return {
         content: [
           {
             type: "text",
-            text: formatTimelineMarkdown(events, contextDir, { sinceHours, query }),
+            text: formatTimelineMarkdown(events, contextDir, { sinceHours, query, appId, modality }),
           },
         ],
       };

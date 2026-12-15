@@ -89,7 +89,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     }
 
     func show(section: SettingsNavigationSectionID? = nil) {
-        settings = settingsStore.load(); permissionPlan = permissionPlanProvider?(); uiState.contextStats = PersonalContextStore.stats()
+        settings = settingsStore.load(); permissionPlan = permissionPlanProvider?()
+        refreshContextStatsAsync()
         if window == nil { window = makeWindow() }
         guard let window else { return }
         Self.ensureUsableFrame(window, defaultContentSize: NSSize(width: 860, height: 640), minimumContentSize: NSSize(width: 760, height: 520))
@@ -110,7 +111,16 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     func openTrimEditor() { onOpenTrimEditor() }
     func openPermissionCenter() { onOpenPermissionCenter() }
     func performPermissionAction(_ kind: PermissionCenterKind) { onPerformPermissionAction?(kind) }
-    func clearPersonalContext() { PersonalContextStore.clear(); uiState.contextStats = PersonalContextStore.stats() }
+    func clearPersonalContext() { PersonalContextStore.clear(); uiState.contextStats = .empty }
+
+    private func refreshContextStatsAsync() {
+        Task.detached(priority: .utility) { [weak self] in
+            let stats = PersonalContextStore.stats()
+            await MainActor.run { [weak self] in
+                self?.uiState.contextStats = stats
+            }
+        }
+    }
 
     func mutate(_ update: (inout AppSettings) -> Void) { update(&settings); settingsStore.save(settings); onSettingsChange() }
 

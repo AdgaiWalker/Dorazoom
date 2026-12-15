@@ -65,6 +65,8 @@ final class ModeCoordinator {
     private var liveCaptureSession: LiveCaptureSession?
     private var activeContextScene: PersonalContextScene?
     private var lastExternalScene: PersonalContextScene?
+    private var lastExternalPID: pid_t?
+    private var didRecordContextInCurrentOverlaySession = false
     nonisolated(unsafe) private var workspaceActivationObserver: NSObjectProtocol?
     private var sessionStartDate: Date?
     private var sessionInitialPreset: HabitProjection.Preset?
@@ -256,6 +258,7 @@ final class ModeCoordinator {
                 guard let self else { return }
                 _ = self.copyStringToPasteboard(result.url.absoluteString)
                 if let cleanContext {
+                    self.didRecordContextInCurrentOverlaySession = true
                     self.recordPersonalContext(
                         cleanImage: cleanContext.image,
                         annotations: cleanContext.annotations,
@@ -319,16 +322,20 @@ final class ModeCoordinator {
                     excludeFromScreenCapture: target == .liveZoom,
                     commandSink: { [weak self] in self?.handle($0) },
                     onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) },
-                    onContextArtifactCaptured: { [weak self] cleanImage, annotations, viewportSize, tool, color, artifactRef in
+                    onContextArtifactCaptured: { [weak self] cleanImage, annotations, viewportSize, tool, color, intent, artifactRef in
+                        self?.didRecordContextInCurrentOverlaySession = true
                         self?.recordPersonalContext(
                             cleanImage: cleanImage,
                             annotations: annotations,
                             viewportSize: viewportSize,
                             tool: tool,
                             color: color,
-                            intent: "annotate.copy_to_ai",
+                            intent: intent,
                             artifactRef: artifactRef
                         )
+                    },
+                    onRegionSnipCaptured: { [weak self] image, action in
+                        self?.recordSnipPersonalContext(image: image, action: action)
                     }
                 )
                 mode = target
@@ -414,6 +421,23 @@ final class ModeCoordinator {
 
     private func animateExit() {
         guard mode != .idle, !isExiting else { return }
+        if !didRecordContextInCurrentOverlaySession,
+           !overlayController.hasEmittedContextInSession,
+           !annotationController.annotationSnapshot.isEmpty,
+           let cleanContext = overlayController.captureCleanImageForContext() {
+            didRecordContextInCurrentOverlaySession = true
+            let exitTool = annotationController.currentTool
+            let exitColor = annotationController.currentStyle.color
+            recordPersonalContext(
+                cleanImage: cleanContext.image,
+                annotations: cleanContext.annotations,
+                viewportSize: cleanContext.viewportSize,
+                tool: exitTool,
+                color: exitColor,
+                intent: "annotate.exit_with_drawings",
+                artifactRef: nil
+            )
+        }
         isExiting = true
         viewportController.animateZoom(to: 1, reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         overlayController.runZoomAnimation { [weak self] in self?.exitActiveMode() }
@@ -532,9 +556,11 @@ final class ModeCoordinator {
               bundleID != "com.duola.dorazoom" else {
             return
         }
+        lastExternalPID = app.processIdentifier
         lastExternalScene = PersonalContextScene(
             appID: bundleID,
-            appName: app.localizedName ?? bundleID
+            appName: app.localizedName ?? bundleID,
+            windowTitle: PersonalContextStore.frontmostWindowTitle(forProcessID: app.processIdentifier)
         )
     }
 
@@ -542,8 +568,13 @@ final class ModeCoordinator {
         sessionStartDate = Date()
         userOverrodePreset = false
         sessionInitialPreset = nil
+        didRecordContextInCurrentOverlaySession = false
         if let front = NSWorkspace.shared.frontmostApplication {
             updateLastExternalScene(from: front)
+        }
+        if let pid = lastExternalPID,
+           let freshTitle = PersonalContextStore.frontmostWindowTitle(forProcessID: pid) {
+            lastExternalScene?.windowTitle = freshTitle
         }
         activeContextScene = lastExternalScene
     }
@@ -588,7 +619,7 @@ final class ModeCoordinator {
 
     private func applyHabitPresetIfEnabled(settings: AppSettings) {
         guard settings.rememberAppHabits, let scene = activeContextScene else { return }
-        let recent = PersonalContextStore.loadRecentEvents(limit: 40)
+        let recent = PersonalContextStore.loadRecentHabitEvents(forAppID: scene.appID, limit: 20)
         if let preset = HabitProjection.recommendedPreset(forAppID: scene.appID, events: recent) {
             annotationController.currentTool = preset.tool
             annotationController.currentStyle.color = preset.color

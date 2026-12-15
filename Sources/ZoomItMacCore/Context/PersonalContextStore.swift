@@ -1,13 +1,16 @@
+import CoreGraphics
 import Darwin
 import Foundation
 
 struct PersonalContextScene: Codable, Equatable, Sendable {
     var appID: String
     var appName: String
+    var windowTitle: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case appID = "app_id"
         case appName = "app_name"
+        case windowTitle = "window_title"
     }
 }
 
@@ -105,6 +108,29 @@ enum PersonalContextStore {
         let lower = bundleID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !lower.isEmpty else { return false }
         return blacklistedBundlePrefixes.contains { lower == $0 || lower.hasPrefix($0) }
+    }
+
+    static func frontmostWindowTitle(forProcessID pid: pid_t) -> String? {
+        guard pid > 0, !AppPresentation.isSilentTestMode else { return nil }
+        guard let list = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else {
+            return nil
+        }
+        for info in list {
+            guard (info[kCGWindowOwnerPID as String] as? Int32) == pid,
+                  (info[kCGWindowLayer as String] as? Int ?? -1) == 0,
+                  (info[kCGWindowAlpha as String] as? Double ?? 1.0) > 0,
+                  let rawTitle = info[kCGWindowName as String] as? String else {
+                continue
+            }
+            let trimmed = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return String(trimmed.prefix(140))
+            }
+        }
+        return nil
     }
 
     /// Sanitizes and atomically appends a `personal-context/v1` event.
@@ -213,6 +239,92 @@ enum PersonalContextStore {
         return events
     }
 
+    /// Scans `events.jsonl` backward in UTF-8-safe 64KB chunks (capped at 2 MB) to
+    /// collect up to `limit` most recent drawing-habit events for `appID`.
+    /// Immune to multimodal (`speech`) or `snip` traffic flushing out per-app habits.
+    static func loadRecentHabitEvents(
+        forAppID appID: String,
+        limit: Int = 20,
+        directoryURL: URL? = nil
+    ) -> [PersonalContextEvent] {
+#if DORAZOOM_APP_STORE
+        if directoryURL == nil { return [] }
+#endif
+        guard !appID.isEmpty, !isBlacklisted(bundleID: appID), limit > 0 else { return [] }
+        let fileURL = eventsFileURL(in: directoryURL)
+        guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return [] }
+        defer { try? handle.close() }
+        let fileSize = (try? handle.seekToEnd()) ?? 0
+        guard fileSize > 0 else { return [] }
+
+        let chunkSize: UInt64 = 65_536
+        let maxScanBytes: UInt64 = 2 * 1024 * 1024
+        let stopOffset: UInt64 = fileSize > maxScanBytes ? (fileSize - maxScanBytes) : 0
+        var cursor = fileSize
+        var trailingCarry = Data()
+        var collected: [PersonalContextEvent] = []
+        collected.reserveCapacity(limit)
+        let decoder = JSONDecoder()
+
+        func processLineData(_ lineData: Data) {
+            guard !lineData.isEmpty, collected.count < limit else { return }
+            guard let event = try? decoder.decode(PersonalContextEvent.self, from: lineData),
+                  event.habit != nil,
+                  event.scene.appID == appID else {
+                return
+            }
+            collected.append(event)
+        }
+
+        while cursor > stopOffset && collected.count < limit {
+            let readStart = cursor > chunkSize ? max(stopOffset, cursor - chunkSize) : stopOffset
+            let readLength = Int(cursor - readStart)
+            try? handle.seek(toOffset: readStart)
+            guard let chunk = try? handle.read(upToCount: readLength), !chunk.isEmpty else { break }
+
+            var buffer = chunk
+            if !trailingCarry.isEmpty {
+                buffer.append(trailingCarry)
+            }
+
+            // Split on raw 0x0A ('\n') bytes so multi-byte UTF-8 characters are never split mid-codepoint.
+            var lineEnd = buffer.endIndex
+            var i = buffer.endIndex
+            var firstNewlineIndex: Data.Index? = nil
+            while i > buffer.startIndex {
+                i = buffer.index(before: i)
+                if buffer[i] == 0x0A {
+                    let lineStart = buffer.index(after: i)
+                    if lineStart < lineEnd {
+                        processLineData(Data(buffer[lineStart..<lineEnd]))
+                        if collected.count >= limit { break }
+                    }
+                    lineEnd = i
+                    firstNewlineIndex = i
+                }
+            }
+
+            if collected.count >= limit { break }
+
+            if readStart == 0 {
+                // Reached beginning of file: everything before the first newline is a complete line.
+                let prefixEnd = firstNewlineIndex ?? buffer.endIndex
+                if buffer.startIndex < prefixEnd {
+                    processLineData(Data(buffer[buffer.startIndex..<prefixEnd]))
+                }
+                trailingCarry = Data()
+            } else if let firstNL = firstNewlineIndex {
+                trailingCarry = Data(buffer[buffer.startIndex..<firstNL])
+            } else {
+                trailingCarry = buffer
+            }
+
+            cursor = readStart
+        }
+
+        return collected.reversed()
+    }
+
     static func stats(directoryURL: URL? = nil) -> PersonalContextStats {
 #if DORAZOOM_APP_STORE
         if directoryURL == nil { return .empty }
@@ -244,7 +356,19 @@ enum PersonalContextStore {
 
     private static func redactScene(_ scene: PersonalContextScene) -> (PersonalContextScene, Int) {
         let name = SecretRedactionScanner.redactText(scene.appName)
-        return (PersonalContextScene(appID: scene.appID, appName: name.redacted), name.count)
+        var total = name.count
+        var safeTitle: String? = nil
+        if let rawTitle = scene.windowTitle {
+            let trimmed = String(rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140))
+            if !trimmed.isEmpty {
+                let redacted = SecretRedactionScanner.redactText(trimmed)
+                total += redacted.count
+                if !redacted.redacted.isEmpty {
+                    safeTitle = redacted.redacted
+                }
+            }
+        }
+        return (PersonalContextScene(appID: scene.appID, appName: name.redacted, windowTitle: safeTitle), total)
     }
 
     private static func redactFocus(_ focus: DeicticFocusResult) -> (DeicticFocusResult, Int) {
@@ -297,6 +421,9 @@ enum PersonalContextStore {
             return data
         }
         event.focus.surroundingText = ""
+        if let title = event.scene.windowTitle, title.count > 60 {
+            event.scene.windowTitle = String(title.prefix(60))
+        }
         event.focus.emphasizedText = Array(event.focus.emphasizedText.prefix(8).map { String($0.prefix(120)) })
         event.focus.typedNotes = Array(event.focus.typedNotes.prefix(4).map { String($0.prefix(120)) })
         guard let finalData = encodeWithNewline(event), finalData.count <= maxLineBytes else {

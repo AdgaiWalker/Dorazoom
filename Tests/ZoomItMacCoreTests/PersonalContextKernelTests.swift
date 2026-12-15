@@ -988,6 +988,99 @@ final class PersonalContextKernelTests: XCTestCase {
         XCTAssertEqual(recent.last?.id, "evt_0259")
     }
 
+    func testWindowTitlePersistsTruncatesAndRedactsFailClosed() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dorazoom-wintitle-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let normal = PersonalContextStore.append(
+            tStart: Date(),
+            scene: PersonalContextScene(
+                appID: "com.todesktop.cursor",
+                appName: "Cursor",
+                windowTitle: "ModeCoordinator.swift — Dorazoom"
+            ),
+            intent: "annotate.copy_to_ai",
+            focus: .empty,
+            directoryURL: tempDir
+        )
+        XCTAssertEqual(normal?.scene.windowTitle, "ModeCoordinator.swift — Dorazoom")
+
+        let secretTitle = "Auth debug alice@example.com sk-live-1234567890abcdefghij1234 password=SuperSecret99 " + String(repeating: "x", count: 160)
+        let redacted = PersonalContextStore.append(
+            tStart: Date(),
+            scene: PersonalContextScene(
+                appID: "com.google.Chrome",
+                appName: "Chrome",
+                windowTitle: secretTitle
+            ),
+            intent: "annotate.exit_with_drawings",
+            focus: .empty,
+            directoryURL: tempDir
+        )
+        let savedTitle = try XCTUnwrap(redacted?.scene.windowTitle)
+        XCTAssertFalse(savedTitle.contains("alice@example.com"))
+        XCTAssertFalse(savedTitle.contains("sk-live-1234567890abcdefghij1234"))
+        XCTAssertFalse(savedTitle.contains("SuperSecret99"))
+        XCTAssertGreaterThanOrEqual(redacted?.redactedCount ?? 0, 3)
+
+        let rawDisk = try String(contentsOf: PersonalContextStore.eventsFileURL(in: tempDir), encoding: .utf8)
+        XCTAssertFalse(rawDisk.contains("alice@example.com"))
+        XCTAssertFalse(rawDisk.contains("sk-live-1234567890abcdefghij1234"))
+        XCTAssertFalse(rawDisk.contains("SuperSecret99"))
+    }
+
+    func testHabitLookupSurvivesHeavyMultimodalAndSnipTraffic() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dorazoom-habit-multimodal-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        // 1. User makes 2 explicit arrow+green overrides in Cursor
+        for i in 0..<2 {
+            PersonalContextStore.append(
+                tStart: Date(),
+                scene: PersonalContextScene(appID: "com.todesktop.cursor", appName: "Cursor", windowTitle: "Dorazoom"),
+                intent: "annotate.copy_to_ai",
+                focus: .empty,
+                habit: PersonalContextHabit(tool: "arrow", color: "green", overrodePreset: true),
+                directoryURL: tempDir,
+                id: "cursor_habit_\(i)"
+            )
+        }
+
+        // 2. Flood 150 multimodal speech + snip events (> 65KB, with CJK characters) after the Cursor habits
+        let cjkFiller = String(repeating: "语音转录与截屏上下文测试内容 ", count: 12)
+        for i in 0..<150 {
+            let isSpeech = (i % 2 == 0)
+            PersonalContextStore.append(
+                tStart: Date(),
+                modality: isSpeech ? "speech" : "visual_focus",
+                producer: isSpeech ? "voice.local" : "dorazoom.macos",
+                scene: PersonalContextScene(appID: "com.apple.Safari", appName: "Safari", windowTitle: "标签页 \(i)"),
+                intent: isSpeech ? "speech.utterance" : "snip.copy",
+                focus: DeicticFocusResult(
+                    emphasizedText: ["片段 \(i)"],
+                    typedNotes: [],
+                    callouts: [],
+                    gestureKinds: isSpeech ? [] : ["snip_region"],
+                    surroundingText: cjkFiller
+                ),
+                habit: nil,
+                directoryURL: tempDir,
+                id: "flood_\(i)"
+            )
+        }
+
+        let fileSize = (try FileManager.default.attributesOfItem(atPath: PersonalContextStore.eventsFileURL(in: tempDir).path)[.size] as? NSNumber)?.intValue ?? 0
+        XCTAssertGreaterThan(fileSize, 65_536, "Flood traffic must exceed 64KB to exercise multi-chunk backward scan")
+
+        let cursorHabits = PersonalContextStore.loadRecentHabitEvents(forAppID: "com.todesktop.cursor", limit: 20, directoryURL: tempDir)
+        XCTAssertEqual(cursorHabits.map(\.id), ["cursor_habit_0", "cursor_habit_1"])
+
+        let preset = HabitProjection.recommendedPreset(forAppID: "com.todesktop.cursor", events: cursorHabits)
+        XCTAssertEqual(preset, HabitProjection.Preset(tool: .arrow, color: .green))
+    }
+
     private func renderDarkDesktopScene(
         size: CGSize,
         fontSize: CGFloat,

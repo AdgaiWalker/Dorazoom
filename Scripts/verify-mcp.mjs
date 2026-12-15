@@ -539,7 +539,11 @@ async function main() {
           t_end: nowIso,
           modality: "visual_focus",
           producer: "dorazoom.macos",
-          scene: { app_id: "com.todesktop.cursor", app_name: "Cursor" },
+          scene: {
+            app_id: "com.todesktop.cursor",
+            app_name: "Cursor",
+            window_title: "ModeCoordinator.swift — Dorazoom",
+          },
           intent: "annotate.copy_to_ai",
           focus: {
             emphasized_text: ["ORD-4807: Failed(502)"],
@@ -558,14 +562,18 @@ async function main() {
           t_end: nowIso,
           modality: "speech",
           producer: "voice.local",
-          scene: { app_id: "com.apple.Safari", app_name: "Safari" },
+          scene: {
+            app_id: "com.apple.Safari",
+            app_name: "Safari",
+            window_title: "Cloudflare DNS — alice@example.com",
+          },
           intent: "speech.utterance",
           focus: {
             emphasized_text: ["Check DNS propagation"],
             typed_notes: [],
             callouts: [],
             gesture_kinds: [],
-            surrounding_text: "Cloudflare DNS tab",
+            surrounding_text: "Cloudflare DNS tab password=SuperSecret99 phone 13800138000 icon@2x.png",
           },
           redacted_count: 0,
           artifact_ref: null,
@@ -576,23 +584,42 @@ async function main() {
 
     const timelineRes = await primaryClient.request("tools/call", {
       name: "dorazoom_get_timeline",
-      arguments: { since_hours: 24, query: "502", limit: 10 },
+      arguments: { since_hours: 24, query: "502", app_id: "cursor", limit: 10 },
     });
     const timelineText = timelineRes.result?.content?.[0]?.text || "";
+    assert.ok(timelineText.includes("ModeCoordinator.swift — Dorazoom"), "Timeline missing window_title");
     assert.ok(timelineText.includes("ORD-4807: Failed(502)"), "Timeline missing emphasized focus text");
     assert.ok(timelineText.includes("Retry webhook timeout"), "Timeline missing typed note");
     assert.ok(!timelineText.includes("sk-live-1234567890abcdefghij1234"), "Timeline leaked raw API key!");
     assert.ok(timelineText.includes("[REDACTED:apiKey]"), "Timeline missing defensive redaction tag");
-    assert.ok(!timelineText.includes("Cloudflare DNS"), "Timeline query filter failed");
+    assert.ok(!timelineText.includes("Cloudflare DNS"), "Timeline query/app_id filter failed");
+
+    const speechRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_timeline",
+      arguments: { since_hours: 24, modality: "speech", limit: 10 },
+    });
+    const speechText = speechRes.result?.content?.[0]?.text || "";
+    assert.ok(speechText.includes("Check DNS propagation"), "Modality filter missed speech event");
+    assert.ok(!speechText.includes("ORD-4807"), "Modality filter failed to exclude visual_focus event");
+    assert.ok(!speechText.includes("alice@example.com"), "Timeline leaked raw email in window_title!");
+    assert.ok(!speechText.includes("SuperSecret99"), "Timeline leaked raw password assignment!");
+    assert.ok(!speechText.includes("13800138000"), "Timeline leaked raw phone number!");
+    assert.ok(speechText.includes("[REDACTED:email]"), "Timeline missing email redaction tag");
+    assert.ok(speechText.includes("[REDACTED:credentialAssignment]"), "Timeline missing credentialAssignment redaction tag");
+    assert.ok(speechText.includes("[REDACTED:phoneNumber]"), "Timeline missing phoneNumber redaction tag");
+    assert.ok(speechText.includes("icon@2x.png"), "Timeline falsely redacted image asset filename!");
 
     const auditPath = path.join(contextDir, "audit.jsonl");
     assert.ok(fs.existsSync(auditPath), "audit.jsonl was not created");
     assert.equal(fs.statSync(auditPath).mode & 0o777, 0o600, "audit.jsonl must have 0o600 permissions");
     const auditLines = fs.readFileSync(auditPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    assert.equal(auditLines.length, 2, "Expected 2 audit log entries");
+    assert.equal(auditLines.length, 3, "Expected 3 audit log entries");
     assert.equal(auditLines[1].client, "verify-mcp");
+    assert.equal(auditLines[1].app_id, "cursor");
     assert.equal(auditLines[1].returned_count, 1);
-    pass("dorazoom_get_timeline reads filtered timeline, redacts secrets defensively, and writes 0600 audit.jsonl");
+    assert.equal(auditLines[2].modality, "speech");
+    assert.equal(auditLines[2].returned_count, 1);
+    pass("dorazoom_get_timeline supports window_title, app_id/modality filters, full 6-category redaction, and 0600 audit.jsonl");
 
     console.log(`\nAll ${checks.length} MCP verification checks passed!`);
   } finally {
