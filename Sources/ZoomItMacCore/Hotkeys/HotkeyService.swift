@@ -82,28 +82,22 @@ final class HotkeyService {
         )
     }
 
-    nonisolated static func command(for id: UInt32) -> AppCommand? {
-        switch id {
-        case 1: .activateStaticZoom
-        case 2: .activateDrawWithoutZoom
-        case 3: .activateLiveZoom
-        case 4: .zoomIn
-        case 5: .zoomOut
-        case 6: .snipRegion(save: false)
-        case 7: .snipRegion(save: true)
-        case 8: .toggleRecording(.fullScreen)
-        case 9: .toggleRecording(.region)
-        case 10: .startPanorama(save: false)
-        case 11: .startPanorama(save: true)
-        case 12: .toggleBreakTimer
-        case 13: .snipOcr
-        case 16: .toggleRecording(.windowAtPointer)
-#if !DORAZOOM_APP_STORE
-        case 14: .startDemoType
-        case 15: .resetDemoType
+    private nonisolated static let commandByID: [UInt32: AppCommand] = {
+        var map: [UInt32: AppCommand] = [4: .zoomIn, 5: .zoomOut]
+        for slot in AppSettings.HotKeySlot.allCases {
+#if DORAZOOM_APP_STORE
+            if slot == .demoType { continue }
 #endif
-        default: nil
+            map[slot.primaryHotKeyID] = slot.primaryCommand
+            if let companion = slot.shiftCompanion {
+                map[companion.id] = companion.command
+            }
         }
+        return map
+    }()
+
+    nonisolated static func command(for id: UInt32) -> AppCommand? {
+        commandByID[id]
     }
 
     struct RegistrationSpec: Equatable, Sendable {
@@ -127,42 +121,22 @@ final class HotkeyService {
         let shiftBit = NSEvent.ModifierFlags.shift.rawValue
         var specs: [RegistrationSpec] = []
 
-        func appendIfBound(_ id: UInt32, _ command: AppCommand, code: Int, mods: UInt) {
-            guard isShortcutBound(keyCode: code, modifiers: mods) else { return }
-            specs.append(RegistrationSpec(id: id, command: command, code: code, mods: mods))
-        }
-
-        func appendShiftCompanion(_ id: UInt32, _ command: AppCommand, code: Int, baseMods: UInt) {
-            let shifted = baseMods ^ shiftBit
-            guard shifted != 0 else { return }
-            specs.append(.init(id: id, command: command, code: code, mods: shifted))
-        }
-
-        appendIfBound(1, .activateStaticZoom, code: s.hotKeyCode, mods: s.hotKeyModifiers)
-        appendIfBound(2, .activateDrawWithoutZoom, code: s.drawHotKeyCode, mods: s.drawHotKeyModifiers)
-        appendIfBound(3, .activateLiveZoom, code: s.liveHotKeyCode, mods: s.liveHotKeyModifiers)
-        if isShortcutBound(keyCode: s.snipHotKeyCode, modifiers: s.snipHotKeyModifiers) {
-            specs.append(.init(id: 6, command: .snipRegion(save: false), code: s.snipHotKeyCode, mods: s.snipHotKeyModifiers))
-            appendShiftCompanion(7, .snipRegion(save: true), code: s.snipHotKeyCode, baseMods: s.snipHotKeyModifiers)
-        }
-        if isShortcutBound(keyCode: s.recordHotKeyCode, modifiers: s.recordHotKeyModifiers) {
-            specs.append(.init(id: 8, command: .toggleRecording(.fullScreen), code: s.recordHotKeyCode, mods: s.recordHotKeyModifiers))
-            appendShiftCompanion(9, .toggleRecording(.region), code: s.recordHotKeyCode, baseMods: s.recordHotKeyModifiers)
-        }
-        if isShortcutBound(keyCode: s.panoramaHotKeyCode, modifiers: s.panoramaHotKeyModifiers) {
-            specs.append(.init(id: 10, command: .startPanorama(save: false), code: s.panoramaHotKeyCode, mods: s.panoramaHotKeyModifiers))
-            appendShiftCompanion(11, .startPanorama(save: true), code: s.panoramaHotKeyCode, baseMods: s.panoramaHotKeyModifiers)
-        }
-        appendIfBound(12, .toggleBreakTimer, code: s.breakHotKeyCode, mods: s.breakHotKeyModifiers)
-        appendIfBound(13, .snipOcr, code: s.snipOcrHotKeyCode, mods: s.snipOcrHotKeyModifiers)
-        if includeDemoType, isShortcutBound(keyCode: s.demoTypeHotKeyCode, modifiers: s.demoTypeHotKeyModifiers) {
-            specs.append(.init(id: 14, command: .startDemoType, code: s.demoTypeHotKeyCode, mods: s.demoTypeHotKeyModifiers))
-            appendShiftCompanion(15, .resetDemoType, code: s.demoTypeHotKeyCode, baseMods: s.demoTypeHotKeyModifiers)
-        }
-        // Do not take over a shortcut already customized in an earlier version.
-        if !s.hasHotKeyConflict(assigning: .recordWindow, code: s.recordWindowHotKeyCode,
-                                modifiers: s.recordWindowHotKeyModifiers, includeDemoType: includeDemoType) {
-            appendIfBound(16, .toggleRecording(.windowAtPointer), code: s.recordWindowHotKeyCode, mods: s.recordWindowHotKeyModifiers)
+        for slot in AppSettings.HotKeySlot.allCases {
+            if slot == .demoType && !includeDemoType { continue }
+            let hk = s.hotKey(for: slot)
+            guard isShortcutBound(keyCode: hk.code, modifiers: hk.modifiers) else { continue }
+            // Do not take over a shortcut already customized in an earlier version.
+            if slot == .recordWindow,
+               s.hasHotKeyConflict(assigning: .recordWindow, code: hk.code, modifiers: hk.modifiers, includeDemoType: includeDemoType) {
+                continue
+            }
+            specs.append(.init(id: slot.primaryHotKeyID, command: slot.primaryCommand, code: hk.code, mods: hk.modifiers))
+            if let companion = slot.shiftCompanion {
+                let shifted = hk.modifiers ^ shiftBit
+                if shifted != 0 {
+                    specs.append(.init(id: companion.id, command: companion.command, code: hk.code, mods: shifted))
+                }
+            }
         }
         return specs
     }

@@ -22,7 +22,7 @@ enum AutomationPlatformBoundary: Equatable, Sendable {
 
 // MARK: - AppCommand.swift
 
-enum AppCommand: Equatable {
+enum AppCommand: Equatable, Sendable {
     case activateStaticZoom
     case activateLiveZoom
     case activateDrawWithoutZoom

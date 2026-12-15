@@ -127,12 +127,14 @@ final class CGPasteCompatibilityEventTapInstaller: PasteCompatibilityEventTapIns
         let key = keyCode == DZPasteKeyANSI_V ? "v" : "key-\(keyCode)"
         return controller.handle(.keyDown(
             key: key,
-            modifiers: Self.keyboardModifiers(from: rawModifiers),
+            modifiers: KeyboardModifier.fromPasteTapModifiers(rawModifiers),
             isSynthetic: isSynthetic
         ))
     }
+}
 
-    private static func keyboardModifiers(from rawModifiers: UInt32) -> Set<KeyboardModifier> {
+extension KeyboardModifier {
+    static func fromPasteTapModifiers(_ rawModifiers: UInt32) -> Set<KeyboardModifier> {
         var modifiers: Set<KeyboardModifier> = []
         if (rawModifiers & UInt32(DZPasteModifierControl.rawValue)) != 0 { modifiers.insert(.control) }
         if (rawModifiers & UInt32(DZPasteModifierCommand.rawValue)) != 0 { modifiers.insert(.command) }

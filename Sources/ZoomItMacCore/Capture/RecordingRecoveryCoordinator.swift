@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 final class FileRecordingRecoveryStore: RecordingRecoveryStoring {
     private let fileManager: FileManager
@@ -67,21 +68,24 @@ final class RecordingRecoveryCoordinator: NSObject, NSWindowDelegate {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 190), styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = AppLocalization.string("recording.recovery.window.title", defaultValue: "Recover an Unfinished Recording")
         w.level = .normal; w.isReleasedWhenClosed = false; w.delegate = self
-        let msg = NSTextField(labelWithString: isFinalized
+        let message = isFinalized
             ? AppLocalization.string("recording.recovery.message.finalized", defaultValue: "DoraZoom found a completed recording that has not been exported.")
-            : AppLocalization.string("recording.recovery.message.fragmented", defaultValue: "DoraZoom found a fragmented MOV that may be recoverable through its last written fragment."))
-        msg.maximumNumberOfLines = 3
-        let recover = NSButton(title: AppLocalization.string("recording.recovery.action.recover_to", defaultValue: "Recover To…"), target: self, action: #selector(recoverPressed))
-        let discard = NSButton(title: AppLocalization.string("recording.recovery.action.discard", defaultValue: "Discard"), target: self, action: #selector(discardPressed))
-        [recover, discard].forEach { $0.bezelStyle = .rounded }
-        let btns = NSStackView(views: [recover, discard]); btns.orientation = .horizontal; btns.spacing = 10
-        let stack = NSStackView(views: [msg, btns]); stack.orientation = .vertical; stack.alignment = .leading
-        stack.spacing = 18; stack.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
-        w.contentView = stack; w.center(); w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+            : AppLocalization.string("recording.recovery.message.fragmented", defaultValue: "DoraZoom found a fragmented MOV that may be recoverable through its last written fragment.")
+        let hosting = NSHostingController(rootView: VStack(alignment: .leading, spacing: 18) {
+            Text(message).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button(AppLocalization.string("recording.recovery.action.recover_to", defaultValue: "Recover To…")) { [weak self] in self?.recoverPressed() }
+                    .keyboardShortcut(.defaultAction)
+                Button(AppLocalization.string("recording.recovery.action.discard", defaultValue: "Discard")) { [weak self] in self?.discardPressed() }
+            }
+        }.padding(24).frame(width: 460, alignment: .leading))
+        hosting.sizingOptions = .preferredContentSize
+        w.contentViewController = hosting
+        w.center(); w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         currentManifest = manifest; window = w
     }
 
-    @objc private func recoverPressed() {
+    private func recoverPressed() {
         guard let m = currentManifest else { return }
         let tempURL = URL(fileURLWithPath: m.temporaryPath)
         while true {
@@ -110,7 +114,7 @@ final class RecordingRecoveryCoordinator: NSObject, NSWindowDelegate {
         }
     }
 
-    @objc private func discardPressed() {
+    private func discardPressed() {
         guard let m = currentManifest else { return }
         try? store.deleteMovie(for: m); try? store.remove(id: m.id); completeCurrent()
     }

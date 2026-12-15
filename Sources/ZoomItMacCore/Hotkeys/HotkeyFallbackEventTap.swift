@@ -60,27 +60,21 @@ final class HotkeyFallbackEventTapController {
 }
 
 @MainActor
-protocol HotkeyFallbackEventTapInstalling: AnyObject {
-    func install() -> Bool
-    func stop()
-}
-
-@MainActor
 final class SystemHotkeyFallbackEventTap {
     private let bindings: [HotkeyFallbackBinding]
     private let permissionRelaunchCoordinator: PermissionRelaunchCoordinator?
     private let permissionSession: HotkeyFallbackPermissionSession
-    private let installer: HotkeyFallbackEventTapInstalling
+    private let installer: CGHotkeyFallbackEventTapInstaller
     private var isRunning = false
 
     init(bindings: [HotkeyFallbackBinding], permissionRelaunchCoordinator: PermissionRelaunchCoordinator?,
          permissionSession: HotkeyFallbackPermissionSession = HotkeyFallbackPermissionSession(),
-         commandHandler: @escaping (AppCommand) -> Void, installer: HotkeyFallbackEventTapInstalling? = nil) {
+         commandHandler: @escaping (AppCommand) -> Void) {
         self.bindings = bindings
         self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
         self.permissionSession = permissionSession
         let controller = HotkeyFallbackEventTapController(bindings: bindings, commandHandler: commandHandler)
-        self.installer = installer ?? CGHotkeyFallbackEventTapInstaller(controller: controller)
+        self.installer = CGHotkeyFallbackEventTapInstaller(controller: controller)
     }
 
     @discardableResult
@@ -118,7 +112,7 @@ final class SystemHotkeyFallbackEventTap {
 }
 
 @MainActor
-final class CGHotkeyFallbackEventTapInstaller: HotkeyFallbackEventTapInstalling {
+final class CGHotkeyFallbackEventTapInstaller {
     private static let injectedEventMarker: Int64 = 0x445A484B
     private let controller: HotkeyFallbackEventTapController
     private var handle: OpaquePointer?
@@ -137,12 +131,7 @@ final class CGHotkeyFallbackEventTapInstaller: HotkeyFallbackEventTapInstalling 
     }
 
     fileprivate func handle(keyCode: Int64, modifiers raw: UInt32, isSynthetic: Bool) -> EventTapHandlingDecision {
-        var mods: Set<KeyboardModifier> = []
-        if (raw & UInt32(DZPasteModifierControl.rawValue)) != 0 { mods.insert(.control) }
-        if (raw & UInt32(DZPasteModifierCommand.rawValue)) != 0 { mods.insert(.command) }
-        if (raw & UInt32(DZPasteModifierShift.rawValue)) != 0 { mods.insert(.shift) }
-        if (raw & UInt32(DZPasteModifierOption.rawValue)) != 0 { mods.insert(.option) }
-        return controller.handle(keyCode: keyCode, modifiers: mods, isSynthetic: isSynthetic)
+        controller.handle(keyCode: keyCode, modifiers: KeyboardModifier.fromPasteTapModifiers(raw), isSynthetic: isSynthetic)
     }
 }
 

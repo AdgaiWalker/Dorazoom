@@ -521,7 +521,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
     private let settingsStore: SettingsStore
     private let permissionRelaunchCoordinator: PermissionRelaunchCoordinator?
     private let screenRecordingPermissionArbiter: PermissionFlowArbiter
-    private let preflightProvider: RecordingPreflightProviding
+    private let preflightProvider: SystemRecordingPreflightProvider
     private let preflightWindowController: RecordingPreflightWindowController
     private let recoverySession: RecordingRecoverySession
     private let movieProfile = RecordingOutputStrategy.defaultMovieProfile
@@ -553,7 +553,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
          displayManager: DisplayManager, permissionService: PermissionService,
          settingsStore: SettingsStore, permissionRelaunchCoordinator: PermissionRelaunchCoordinator? = nil,
          screenRecordingPermissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter(),
-         preflightProvider: RecordingPreflightProviding, preflightWindowController: RecordingPreflightWindowController,
+         preflightProvider: SystemRecordingPreflightProvider, preflightWindowController: RecordingPreflightWindowController,
          recoveryStore: RecordingRecoveryStoring) {
         self.windowCaptureService = windowCaptureService
         self.captureService = captureService; self.displayManager = displayManager; self.permissionService = permissionService

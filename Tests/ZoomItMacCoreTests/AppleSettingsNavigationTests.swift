@@ -123,6 +123,29 @@ final class AppleSettingsNavigationTests: XCTestCase {
             XCTAssertEqual(title.convert(title.bounds, to: scroll.contentView).minY, 24, accuracy: 2)
         }
     }
+
+    func testDeclarativeHotKeySlotRegistryRoundTripsIDsDefaultsAndRegistrationSpecs() {
+        let slots = AppSettings.HotKeySlot.allCases
+        XCTAssertEqual(Set(slots.map(\.defaultsCodeKey)).count, slots.count)
+        XCTAssertEqual(Set(slots.map(\.defaultsModifiersKey)).count, slots.count)
+
+        var seenIDs: Set<UInt32> = [4, 5] // LiveZoom nav zoomIn / zoomOut
+        for slot in slots {
+            XCTAssertTrue(seenIDs.insert(slot.primaryHotKeyID).inserted, "Duplicate primary hotkey ID \(slot.primaryHotKeyID)")
+#if !DORAZOOM_APP_STORE
+            XCTAssertEqual(HotkeyService.command(for: slot.primaryHotKeyID), slot.primaryCommand)
+#endif
+            if let companion = slot.shiftCompanion {
+                XCTAssertTrue(seenIDs.insert(companion.id).inserted, "Duplicate companion hotkey ID \(companion.id)")
+#if !DORAZOOM_APP_STORE
+                XCTAssertEqual(HotkeyService.command(for: companion.id), companion.command)
+#endif
+            }
+        }
+        let specs = HotkeyService.registrationSpecs(for: .defaults, includeDemoType: true)
+        XCTAssertEqual(Set(specs.map(\.id)).count, specs.count)
+        XCTAssertTrue(specs.allSatisfy { HotkeyService.command(for: $0.id) == $0.command })
+    }
 }
 
 private final class SettingsStoreFake: SettingsStore {
