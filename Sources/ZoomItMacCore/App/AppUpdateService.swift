@@ -31,6 +31,8 @@ enum AppUpdatePolicy {
     static let latestReleaseAPIURL = URL(string: "https://api.github.com/repos/AdgaiWalker/Dorazoom/releases/latest")!
     static let allowedDownloadPrefix = "https://github.com/AdgaiWalker/Dorazoom/releases/download/"
     static let expectedTeamID = "26GG8J688T"
+    static let expectedBundleID = "com.duola.dorazoom"
+    static let designatedRequirement = #"anchor apple generic and identifier "com.duola.dorazoom" and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = "26GG8J688T""#
     static let backgroundCheckIntervalSeconds: TimeInterval = 24 * 60 * 60
 
     static func parseSemver(_ raw: String) -> (Int, Int, Int)? {
@@ -123,10 +125,19 @@ enum AppUpdatePolicy {
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
-    static func verifyCodesignDetails(_ output: String, expectedTeamID: String = expectedTeamID) -> Bool {
-        let hasTeam = output.contains("TeamIdentifier=\(expectedTeamID)")
-        let hasDeveloperID = output.contains("Authority=Developer ID Application:")
-        return hasTeam && hasDeveloperID
+    static func verifyCodesignDetails(
+        _ output: String,
+        expectedTeamID: String = expectedTeamID,
+        expectedBundleID: String? = nil
+    ) -> Bool {
+        let lines = output
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        if lines.contains("Signature=adhoc") { return false }
+        let hasTeam = lines.contains("TeamIdentifier=\(expectedTeamID)")
+        let hasDeveloperID = lines.contains { $0.hasPrefix("Authority=Developer ID Application:") }
+        let hasBundleID = expectedBundleID.map { id in lines.contains("Identifier=\(id)") } ?? true
+        return hasTeam && hasDeveloperID && hasBundleID
     }
 }
 
@@ -310,62 +321,80 @@ final class AppUpdateController {
             throw AppUpdateError.checksumMismatch
         }
 
-        let fm = FileManager.default
-        let stagingDir = fm.temporaryDirectory.appendingPathComponent("DoraZoomUpdate-\(UUID().uuidString)", isDirectory: true)
-        try fm.createDirectory(at: stagingDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: stagingDir) }
-
-        let zipPath = stagingDir.appendingPathComponent(release.zipFilename)
-        try zipData.write(to: zipPath, options: .atomic)
-
-        let extractedDir = stagingDir.appendingPathComponent("extracted", isDirectory: true)
-        try fm.createDirectory(at: extractedDir, withIntermediateDirectories: true)
-
-        guard Self.runTool("/usr/bin/ditto", arguments: ["-xk", zipPath.path, extractedDir.path]).exitCode == 0 else {
-            throw AppUpdateError.archiveExtractionFailed
-        }
-
-        let newAppURL = extractedDir.appendingPathComponent("DoraZoom.app", isDirectory: true)
-        guard fm.fileExists(atPath: newAppURL.path) else {
-            throw AppUpdateError.archiveExtractionFailed
-        }
-
-        // Fail-closed Apple code-signature & Team ID verification.
-        let verifyRes = Self.runTool("/usr/bin/codesign", arguments: ["--verify", "--deep", "--strict", newAppURL.path])
-        let detailRes = Self.runTool("/usr/bin/codesign", arguments: ["-dvv", newAppURL.path])
-        guard verifyRes.exitCode == 0,
-              detailRes.exitCode == 0,
-              AppUpdatePolicy.verifyCodesignDetails(detailRes.combinedOutput)
-        else {
-            throw AppUpdateError.signatureVerificationFailed
-        }
-
         let destinationURL = Bundle.main.bundleURL
         guard destinationURL.pathExtension == "app" else {
             throw AppUpdateError.installFailed
         }
 
-        let siblingStaging = destinationURL.deletingLastPathComponent()
-            .appendingPathComponent(".DoraZoom.update-\(UUID().uuidString).app", isDirectory: true)
-        do {
-            try fm.copyItem(at: newAppURL, to: siblingStaging)
-            _ = try fm.replaceItemAt(destinationURL, withItemAt: siblingStaging)
-        } catch {
-            try? fm.removeItem(at: siblingStaging)
-            throw AppUpdateError.installFailed
-        }
+        // Perform extraction, strict Apple designated-requirement codesign verification,
+        // and atomic replacement off @MainActor so the UI never freezes.
+        try await Task.detached(priority: .userInitiated) {
+            let fm = FileManager.default
+            let stagingDir = fm.temporaryDirectory.appendingPathComponent("DoraZoomUpdate-\(UUID().uuidString)", isDirectory: true)
+            try fm.createDirectory(at: stagingDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            defer { try? fm.removeItem(at: stagingDir) }
 
+            let zipPath = stagingDir.appendingPathComponent(release.zipFilename)
+            try zipData.write(to: zipPath, options: .atomic)
+
+            let extractedDir = stagingDir.appendingPathComponent("extracted", isDirectory: true)
+            try fm.createDirectory(at: extractedDir, withIntermediateDirectories: true)
+
+            guard Self.runTool("/usr/bin/ditto", arguments: ["-xk", zipPath.path, extractedDir.path]).exitCode == 0 else {
+                throw AppUpdateError.archiveExtractionFailed
+            }
+
+            let newAppURL = extractedDir.appendingPathComponent("DoraZoom.app", isDirectory: true)
+            guard fm.fileExists(atPath: newAppURL.path) else {
+                throw AppUpdateError.archiveExtractionFailed
+            }
+
+            // Fail-closed Apple code-signature, designated requirement (-R), bundle ID & Team ID verification.
+            let verifyRes = Self.runTool(
+                "/usr/bin/codesign",
+                arguments: ["--verify", "--deep", "--strict", "-R", AppUpdatePolicy.designatedRequirement, newAppURL.path]
+            )
+            let detailRes = Self.runTool("/usr/bin/codesign", arguments: ["-dvv", newAppURL.path])
+            guard verifyRes.exitCode == 0,
+                  detailRes.exitCode == 0,
+                  AppUpdatePolicy.verifyCodesignDetails(
+                    detailRes.combinedOutput,
+                    expectedTeamID: AppUpdatePolicy.expectedTeamID,
+                    expectedBundleID: AppUpdatePolicy.expectedBundleID
+                  )
+            else {
+                throw AppUpdateError.signatureVerificationFailed
+            }
+
+            let siblingStaging = destinationURL.deletingLastPathComponent()
+                .appendingPathComponent(".DoraZoom.update-\(UUID().uuidString).app", isDirectory: true)
+            do {
+                try fm.copyItem(at: newAppURL, to: siblingStaging)
+                _ = try fm.replaceItemAt(destinationURL, withItemAt: siblingStaging)
+            } catch {
+                try? fm.removeItem(at: siblingStaging)
+                throw AppUpdateError.installFailed
+            }
+        }.value
+
+        // Release the SingleInstance flock BEFORE spawning the updated app so the new process
+        // does not hit EWOULDBLOCK and self-terminate alongside the exiting old instance.
+        SingleInstance.release()
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.activates = true
         cfg.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: destinationURL, configuration: cfg) { _, _ in
+        NSWorkspace.shared.openApplication(at: destinationURL, configuration: cfg) { _, error in
             Task { @MainActor in
-                NSApplication.shared.terminate(nil)
+                if error == nil {
+                    NSApplication.shared.terminate(nil)
+                } else {
+                    _ = SingleInstance.claimOrActivateExisting()
+                }
             }
         }
     }
 
-    private static func runTool(_ executable: String, arguments: [String]) -> (exitCode: Int32, combinedOutput: String) {
+    private nonisolated static func runTool(_ executable: String, arguments: [String]) -> (exitCode: Int32, combinedOutput: String) {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: executable)
         proc.arguments = arguments
@@ -374,8 +403,9 @@ final class AppUpdateController {
         proc.standardError = pipe
         do {
             try proc.run()
-            proc.waitUntilExit()
+            // Drain pipe BEFORE waitUntilExit() to prevent 64KB pipe-buffer deadlock.
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            proc.waitUntilExit()
             return (proc.terminationStatus, String(data: data, encoding: .utf8) ?? "")
         } catch {
             return (-1, "")

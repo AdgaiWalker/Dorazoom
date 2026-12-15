@@ -122,4 +122,41 @@ final class AppUpdateServiceTests: XCTestCase {
         XCTAssertEqual(bar.activeTool, .arrow)
         XCTAssertEqual(bar.activeColor, .blue)
     }
+
+    func testCodesignVerificationRejectsAdHocAndSpoofedIdentifiersAndAcceptsValidDeveloperID() {
+        let valid = """
+        Executable=/tmp/DoraZoom.app/Contents/MacOS/ZoomIt
+        Identifier=com.duola.dorazoom
+        Format=app bundle with Mach-O universal (x86_64 arm64)
+        Authority=Developer ID Application: cong ni (26GG8J688T)
+        Authority=Developer ID Certification Authority
+        Authority=Apple Root CA
+        TeamIdentifier=26GG8J688T
+        """
+        XCTAssertTrue(AppUpdatePolicy.verifyCodesignDetails(valid, expectedBundleID: AppUpdatePolicy.expectedBundleID))
+
+        // Crafted ad-hoc binary trying to spoof TeamIdentifier inside Identifier=
+        let spoofedAdHoc = """
+        Executable=/tmp/evil.app/Contents/MacOS/ZoomIt
+        Identifier=TeamIdentifier=26GG8J688T
+        Signature=adhoc
+        TeamIdentifier=not set
+        """
+        XCTAssertFalse(AppUpdatePolicy.verifyCodesignDetails(spoofedAdHoc, expectedBundleID: AppUpdatePolicy.expectedBundleID))
+
+        // Valid Developer ID from a DIFFERENT app signed by same team must be rejected
+        let wrongBundleID = """
+        Identifier=com.duola.otherapp
+        Authority=Developer ID Application: cong ni (26GG8J688T)
+        TeamIdentifier=26GG8J688T
+        """
+        XCTAssertFalse(AppUpdatePolicy.verifyCodesignDetails(wrongBundleID, expectedBundleID: AppUpdatePolicy.expectedBundleID))
+
+        // Missing Developer ID authority
+        let missingAuthority = """
+        Identifier=com.duola.dorazoom
+        TeamIdentifier=26GG8J688T
+        """
+        XCTAssertFalse(AppUpdatePolicy.verifyCodesignDetails(missingAuthority, expectedBundleID: AppUpdatePolicy.expectedBundleID))
+    }
 }

@@ -1,3 +1,4 @@
+import Accelerate
 import AppKit
 import AVFoundation
 import CoreImage
@@ -28,12 +29,15 @@ private final class RecordingEngine: @unchecked Sendable {
     private var lastVideoDuration: CMTime = recordingSyntheticFrameDuration
     private var wroteVideoFrame = false
     private var finished = false
+    private var notifiedWriterFailure = false
+    var onWriterFailure: (@Sendable (Error) -> Void)?
 
     init(url: URL, width: Int, height: Int, systemAudio: Bool, microphone: Bool,
          profile: MovieRecordingProfile = RecordingOutputStrategy.defaultMovieProfile) throws {
         self.url = url; self.width = width; self.height = height; self.profile = profile
         try? FileManager.default.removeItem(at: url)
         writer = try AVAssetWriter(outputURL: url, fileType: profile.avFileType)
+        writer.movieFragmentInterval = CMTime(seconds: RecordingFragmentPolicy.movieFragmentIntervalSeconds, preferredTimescale: 600)
         let bitRate = max(2_000_000, min(width * height * 10, 20_000_000))
         videoSettings = [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
@@ -79,11 +83,33 @@ private final class RecordingEngine: @unchecked Sendable {
 
     func appendVideo(_ box: SampleBufferBox) {
         queue.async {
-            guard !self.finished, self.writer.status == .writing, self.videoInput.isReadyForMoreMediaData,
+            guard !self.finished else { return }
+            if self.writer.status == .failed { self.notifyWriterFailureOnce(); return }
+            guard self.writer.status == .writing, self.videoInput.isReadyForMoreMediaData,
                   let retimed = self.retimedVideoSampleBuffer(box.buffer) else { return }
-            self.startSessionIfNeeded(at: CMSampleBufferGetPresentationTimeStamp(retimed))
+            let pts = CMSampleBufferGetPresentationTimeStamp(retimed)
+            // Enforce strict monotonic PTS so out-of-order async overlay probes never fail AVAssetWriter.
+            if let last = self.lastVideoPresentationTime, CMTimeCompare(pts, last) <= 0 { return }
+            self.startSessionIfNeeded(at: pts)
             self.recordVideoAppend(self.videoInput.append(retimed), sampleBuffer: retimed)
+            if self.writer.status == .failed { self.notifyWriterFailureOnce() }
         }
+    }
+
+    func cancelAndDiscard() {
+        queue.async {
+            guard !self.finished else { return }
+            self.finished = true
+            self.writer.cancelWriting()
+            try? FileManager.default.removeItem(at: self.url)
+        }
+    }
+
+    private func notifyWriterFailureOnce() {
+        guard !notifiedWriterFailure else { return }
+        notifiedWriterFailure = true
+        let err = writer.error ?? ScreenCaptureError.recordingFailed
+        onWriterFailure?(err)
     }
 
     func appendVideoImage(_ frame: RecordingImageFrame) {
@@ -109,14 +135,19 @@ private final class RecordingEngine: @unchecked Sendable {
         queue.async { self.appendAudio(box.buffer, to: self.systemAudioInput, applyLimiter: false) }
     }
 
-    func appendMicrophone(_ box: SampleBufferBox) {
-        queue.async { self.appendAudio(box.buffer, to: self.microphoneInput, applyLimiter: true) }
+    func appendMicrophone(_ box: SampleBufferBox, sourceClock: CMClock? = nil) {
+        queue.async { self.appendAudio(box.buffer, to: self.microphoneInput, applyLimiter: true, sourceClock: sourceClock) }
     }
 
     func finish(completion: @escaping @Sendable (URL?) -> Void) {
         queue.async {
             guard !self.finished else { completion(nil); return }
             self.finished = true
+            if self.writer.status == .failed {
+                // Never overwrite a failed recording (e.g. disk full) with a fake 0.1s black movie.
+                completion(nil)
+                return
+            }
             guard self.sessionStarted, self.wroteVideoFrame else {
                 self.writer.cancelWriting()
                 self.writeFallbackMovie(completion: completion)
@@ -128,29 +159,39 @@ private final class RecordingEngine: @unchecked Sendable {
             self.microphoneInput?.markAsFinished()
             self.writer.finishWriting {
                 if self.writer.status == .completed { completion(self.url) }
-                else { self.writeFallbackMovie(completion: completion) }
+                else { completion(nil) }
             }
         }
     }
 
     private func appendImage(_ frame: RecordingImageFrame, atEnd: Bool) {
-        guard !finished, writer.status == .writing, videoInput.isReadyForMoreMediaData,
+        guard !finished else { return }
+        if writer.status == .failed { notifyWriterFailureOnce(); return }
+        guard writer.status == .writing, videoInput.isReadyForMoreMediaData,
               var pts = activePresentationTime(for: frame.presentationTime) else { return }
-        if atEnd, let last = lastVideoPresentationTime {
-            let minNext = CMTimeAdd(last, recordingSyntheticFrameDuration)
-            if CMTimeCompare(pts, minNext) < 0 { pts = minNext }
+        if let last = lastVideoPresentationTime {
+            if atEnd {
+                let minNext = CMTimeAdd(last, recordingSyntheticFrameDuration)
+                if CMTimeCompare(pts, minNext) < 0 { pts = minNext }
+            } else if CMTimeCompare(pts, last) <= 0 {
+                return
+            }
         }
         guard let sample = makeSampleBuffer(from: frame.image, presentationTime: pts, duration: recordingSyntheticFrameDuration) else { return }
         startSessionIfNeeded(at: pts)
         recordVideoAppend(videoInput.append(sample), sampleBuffer: sample)
+        if writer.status == .failed { notifyWriterFailureOnce() }
     }
 
-    private func appendAudio(_ rawBuffer: CMSampleBuffer, to input: AVAssetWriterInput?, applyLimiter: Bool) {
-        guard !finished, writer.status == .writing, let input, input.isReadyForMoreMediaData,
+    private func appendAudio(_ rawBuffer: CMSampleBuffer, to input: AVAssetWriterInput?, applyLimiter: Bool, sourceClock: CMClock? = nil) {
+        guard !finished else { return }
+        if writer.status == .failed { notifyWriterFailureOnce(); return }
+        guard writer.status == .writing, let input, input.isReadyForMoreMediaData,
               sessionStarted, hasNonZeroAudioSamples(rawBuffer) else { return }
         let prepared = applyLimiter ? (limitedMicrophoneSampleBuffer(rawBuffer) ?? rawBuffer) : rawBuffer
-        guard let retimed = retimedAudioSampleBuffer(prepared) else { return }
+        guard let retimed = retimedAudioSampleBuffer(prepared, sourceClock: sourceClock) else { return }
         _ = input.append(retimed)
+        if writer.status == .failed { notifyWriterFailureOnce() }
     }
 
     private func startSessionIfNeeded(at time: CMTime) {
@@ -184,9 +225,16 @@ private final class RecordingEngine: @unchecked Sendable {
         return retimed
     }
 
-    private func retimedAudioSampleBuffer(_ sampleBuffer: CMSampleBuffer) -> CMSampleBuffer? {
+    private func retimedAudioSampleBuffer(_ sampleBuffer: CMSampleBuffer, sourceClock: CMClock? = nil) -> CMSampleBuffer? {
         let orig = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        guard let mapped = activePresentationTime(for: orig) else { return nil }
+        let hostPTS: CMTime
+        if let sourceClock {
+            let converted = CMSyncConvertTime(orig, from: sourceClock, to: CMClockGetHostTimeClock())
+            hostPTS = (converted.isValid && converted.isNumeric) ? converted : orig
+        } else {
+            hostPTS = orig
+        }
+        guard let mapped = activePresentationTime(for: hostPTS) else { return nil }
         let offset = CMTimeSubtract(mapped, orig)
         guard offset.isValid, offset.isNumeric, var timings = sampleTimings(of: sampleBuffer) else { return nil }
         for i in timings.indices {
@@ -219,13 +267,38 @@ private final class RecordingEngine: @unchecked Sendable {
         return status == noErr ? data : nil
     }
 
+    private func withZeroCopyBlockBytes<R>(
+        from sampleBuffer: CMSampleBuffer,
+        _ body: (UnsafeRawBufferPointer) -> R
+    ) -> R? {
+        guard let block = CMSampleBufferGetDataBuffer(sampleBuffer) else { return nil }
+        let totalLength = CMBlockBufferGetDataLength(block)
+        guard totalLength > 0 else { return nil }
+        var lengthAtOffset: Int = 0
+        var dataPointer: UnsafeMutablePointer<CChar>?
+        if CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: &lengthAtOffset, totalLengthOut: nil, dataPointerOut: &dataPointer) == noErr,
+           let dataPointer, lengthAtOffset >= totalLength {
+            return body(UnsafeRawBufferPointer(start: dataPointer, count: totalLength))
+        }
+        guard let copied = copyBlockData(from: sampleBuffer) else { return nil }
+        return copied.withUnsafeBytes(body)
+    }
+
     private func limitedMicrophoneSampleBuffer(_ sampleBuffer: CMSampleBuffer) -> CMSampleBuffer? {
         guard let desc = CMSampleBufferGetFormatDescription(sampleBuffer),
               let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee,
               asbd.mFormatID == kAudioFormatLinearPCM, asbd.mBitsPerChannel == 32,
-              asbd.mFormatFlags & kAudioFormatFlagIsFloat != 0,
-              var data = copyBlockData(from: sampleBuffer) else { return sampleBuffer }
+              asbd.mFormatFlags & kAudioFormatFlagIsFloat != 0 else { return sampleBuffer }
         let knee: Float = 0.98
+        // Zero-copy vectorized fast path: 99.9% of audio packets have peak <= 0.98 and finite samples.
+        let needsLimiting = withZeroCopyBlockBytes(from: sampleBuffer) { raw -> Bool in
+            let samples = raw.bindMemory(to: Float.self)
+            guard let base = samples.baseAddress, !samples.isEmpty else { return false }
+            var peak: Float = 0
+            vDSP_maxmgv(base, 1, &peak, vDSP_Length(samples.count))
+            return !peak.isFinite || peak > knee
+        } ?? false
+        guard needsLimiting, var data = copyBlockData(from: sampleBuffer) else { return sampleBuffer }
         var limited = false
         data.withUnsafeMutableBytes { raw in
             let samples = raw.bindMemory(to: Float.self)
@@ -261,8 +334,13 @@ private final class RecordingEngine: @unchecked Sendable {
     private func hasNonZeroAudioSamples(_ sampleBuffer: CMSampleBuffer) -> Bool {
         guard let desc = CMSampleBufferGetFormatDescription(sampleBuffer),
               CMFormatDescriptionGetMediaType(desc) == kCMMediaType_Audio else { return true }
-        guard let data = copyBlockData(from: sampleBuffer) else { return false }
-        return data.contains { $0 != 0 }
+        return withZeroCopyBlockBytes(from: sampleBuffer) { raw in
+            let words = raw.bindMemory(to: UInt64.self)
+            for w in words where w != 0 { return true }
+            let remStart = words.count * MemoryLayout<UInt64>.stride
+            for i in remStart..<raw.count where raw[i] != 0 { return true }
+            return false
+        } ?? false
     }
 
     private func effectiveDuration(for sampleBuffer: CMSampleBuffer) -> CMTime {
@@ -282,9 +360,10 @@ private final class RecordingEngine: @unchecked Sendable {
         guard CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA, attrs as CFDictionary, &pb) == kCVReturnSuccess, let pb else { return nil }
         CVPixelBufferLockBaseAddress(pb, []); defer { CVPixelBufferUnlockBaseAddress(pb, []) }
         let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+        let colorSpace = SharedGPUContext.preferredColorSpace(for: image)
         guard let base = CVPixelBufferGetBaseAddress(pb),
               let ctx = CGContext(data: base, width: width, height: height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(pb),
-                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: bitmapInfo) else { return nil }
+                                  space: colorSpace, bitmapInfo: bitmapInfo) else { return nil }
         ctx.interpolationQuality = .high
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         var desc: CMVideoFormatDescription?
@@ -413,9 +492,13 @@ private final class RecordingStreamOutput: NSObject, SCStreamOutput, @unchecked 
 
 private final class RecordingMicOutput: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let engine: RecordingEngine
-    init(engine: RecordingEngine) { self.engine = engine }
+    private let sourceClock: CMClock?
+    init(engine: RecordingEngine, sourceClock: CMClock?) {
+        self.engine = engine
+        self.sourceClock = sourceClock
+    }
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        engine.appendMicrophone(SampleBufferBox(buffer: sampleBuffer))
+        engine.appendMicrophone(SampleBufferBox(buffer: sampleBuffer), sourceClock: sourceClock)
     }
 }
 
@@ -647,6 +730,9 @@ final class RecordingController: NSObject, SCStreamDelegate {
         try recoverySession.start(temporaryURL: url)
         let engine = try RecordingEngine(url: url, width: plan.pixelWidth, height: plan.pixelHeight,
                                          systemAudio: settings.recordSystemAudio, microphone: wantsMic, profile: movieProfile)
+        engine.onWriterFailure = { [weak self] _ in
+            Task { @MainActor [weak self] in self?.stop() }
+        }
         await engine.startWriting()
         self.engine = engine
 
@@ -688,8 +774,9 @@ final class RecordingController: NSObject, SCStreamDelegate {
     private func composite(_ webcamFrame: WebcamRecordingFrame, over overlayImage: CGImage, display: DisplayDescriptor, sourceRect: CGRect?) -> CGImage {
         let w = overlayImage.width, h = overlayImage.height
         let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+        let colorSpace = SharedGPUContext.preferredColorSpace(for: overlayImage)
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: bitmapInfo) else { return overlayImage }
+                                  space: colorSpace, bitmapInfo: bitmapInfo) else { return overlayImage }
         ctx.interpolationQuality = .high
         let full = CGRect(x: 0, y: 0, width: w, height: h)
         ctx.draw(overlayImage, in: full)
@@ -721,7 +808,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
         let input = try AVCaptureDeviceInput(device: device)
         if windNoiseRemoval { _ = AudioDevices.setWindNoiseRemoval(true, on: input) }
         if session.canAddInput(input) { session.addInput(input) }
-        let out = AVCaptureAudioDataOutput(), mic = RecordingMicOutput(engine: engine)
+        let out = AVCaptureAudioDataOutput(), mic = RecordingMicOutput(engine: engine, sourceClock: session.synchronizationClock)
         out.setSampleBufferDelegate(mic, queue: sampleQueue)
         if session.canAddOutput(out) { session.addOutput(out) }
         session.startRunning()
@@ -744,6 +831,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
 
     private func stop() {
         guard isRecording, !isStoppingRecording else { return }
+        let wasPausedAtStop = isPaused
         isStoppingRecording = true; isFinalizingRecording = true
         try? recoverySession.setPhase(.finalizing)
         isPaused = false; engine?.setPaused(false); hideBorder()
@@ -754,10 +842,14 @@ final class RecordingController: NSObject, SCStreamDelegate {
         Task { @MainActor in
             try? await str?.stopCapture()
             await out?.waitForPendingOverlayFrame()
-            out?.appendFinalOverlayFrameIfNeeded(presentationTime: CMClockGetTime(CMClockGetHostTimeClock()))
-            if let disp, let img = try? await self.captureFallbackFrame(display: disp, sourceRect: rect) {
-                let composed = self.inputOverlay.compositeIfActive(over: img) ?? img
-                eng?.appendVideoImageAtEnd(RecordingImageFrame(image: composed, presentationTime: CMClockGetTime(CMClockGetHostTimeClock())))
+            if !wasPausedAtStop {
+                out?.appendFinalOverlayFrameIfNeeded(presentationTime: CMClockGetTime(CMClockGetHostTimeClock()))
+                // Only capture a desktop fallback frame if zero video frames were written so far;
+                // never append an unredacted post-stop desktop frame onto an existing recording.
+                if let disp, let img = try? await self.captureFallbackFrame(display: disp, sourceRect: rect) {
+                    let composed = self.inputOverlay.compositeIfActive(over: img) ?? img
+                    eng?.appendVideoImageIfNeeded(RecordingImageFrame(image: composed, presentationTime: CMClockGetTime(CMClockGetHostTimeClock())))
+                }
             }
             eng?.appendBlackVideoFrameIfNeeded(presentationTime: CMClockGetTime(CMClockGetHostTimeClock()))
             self.webcam.stop(); self.inputOverlay.stop()
@@ -842,6 +934,7 @@ final class RecordingController: NSObject, SCStreamDelegate {
     }
 
     func openForTrim() {
+        guard clipEditor == nil, !isRecording, !isStartingRecording, !isFinalizingRecording else { return }
         let open = NSOpenPanel()
         open.title = AppLocalization.string("recording.trim.open_panel.title", defaultValue: "Trim Video")
         open.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie]
@@ -909,7 +1002,10 @@ final class RecordingController: NSObject, SCStreamDelegate {
 
     private func cleanup() {
         captureSession?.stopRunning(); captureSession = nil; micOutput = nil
-        stream = nil; streamOutput = nil; engine = nil; fallbackDisplay = nil; fallbackSourceRect = nil
+        stream = nil; streamOutput = nil
+        engine?.cancelAndDiscard(); engine = nil
+        try? recoverySession.clearAfterSuccessfulDisposition()
+        fallbackDisplay = nil; fallbackSourceRect = nil
         isFinalizingRecording = false; isStartingRecording = false; isStoppingRecording = false
         hideBorder(); webcam.stop(); inputOverlay.stop(); isRecording = false; isPaused = false
     }

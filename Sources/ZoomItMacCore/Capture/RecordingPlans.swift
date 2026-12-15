@@ -90,8 +90,8 @@ enum RecordingCaptureRequestPlanner {
                              window: RecordingWindowDescriptor?, sourceRect: CGRect?, size: CGSize) -> RecordingCaptureRequestPlan {
         func pixels(_ length: CGFloat) -> Int {
             let value = Int(length * display.scaleFactor)
-            // Single windows frequently have odd dimensions. H.264 needs even sizes.
-            return window == nil ? value : max(2, value + value % 2)
+            // H.264 4:2:0 requires even pixel dimensions for windows, regions, and displays.
+            return max(2, value + value % 2)
         }
         return RecordingCaptureRequestPlan(target: target, filter: filter, displayID: display.id, window: window, sourceRect: sourceRect,
                                            pixelWidth: pixels(size.width), pixelHeight: pixels(size.height), showsCursor: true)

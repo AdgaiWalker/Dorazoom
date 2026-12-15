@@ -73,6 +73,8 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
     private struct ActiveAudioSegment { let start: CMTime; let end: CMTime }
 
     private var window: NSWindow?
+    private var activeExportSession: AVAssetExportSession?
+    private var activeExportURL: URL?
     private var playerView: AVPlayerView!
     private var player: AVPlayer?
     private var timeline: VideoTimelineView!
@@ -216,7 +218,8 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
         ])
 
         self.window = win; win.makeKeyAndOrderFront(nil)
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self, weak win] in
+            guard let self, !self.didFinish, let win, self.window === win else { return }
             DoraZoomAppIcon.apply(); NSApp.setActivationPolicy(.regular); DoraZoomAppIcon.apply()
             NSApp.activate(ignoringOtherApps: true); win.makeKeyAndOrderFront(nil)
         }
@@ -347,9 +350,9 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
         open.title = AppLocalization.string("recording.editor.append.open_panel.title", defaultValue: "Select a Video to Append")
         open.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie]; open.canChooseDirectories = false; open.allowsMultipleSelection = false
         guard open.runModal() == .OK, let url = open.url else { return }
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
             let seg = await ClipSegment.load(asset: AVURLAsset(url: url))
-            guard seg.durationSeconds > 0.01 else { return }
+            guard let self, !self.didFinish, seg.durationSeconds > 0.01, seg.videoTrack != nil else { return }
             self.pushUndoSnapshot()
             let wasAtEnd = abs(self.trimEnd - self.duration) < 0.05
             self.segments.append(seg); self.joinKinds.append(.append); self.joinTransitions.append(self.selectedTransition)
@@ -453,17 +456,37 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
         let out = FileManager.default.temporaryDirectory.appendingPathComponent(RecordingFileNaming.temporaryMovieFilename(profile: outputProfile))
         try? FileManager.default.removeItem(at: out)
         guard let session = AVAssetExportSession(asset: comp.composition, presetName: AVAssetExportPresetHighestQuality) else {
-            exporting = false; finish(result: originalURL); return
+            exporting = false
+            NSAlert(error: ScreenCaptureError.recordingFailed).runModal()
+            return
         }
         session.outputURL = out; session.outputFileType = outputProfile.avFileType
         session.videoComposition = comp.videoComposition; session.audioMix = comp.audioMix
         session.timeRange = CMTimeRange(start: CMTime(seconds: trimStart, preferredTimescale: 600),
                                         end: CMTime(seconds: trimEnd, preferredTimescale: 600))
+        activeExportSession = session
+        activeExportURL = out
         nonisolated(unsafe) let exp = session
         exp.exportAsynchronously {
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
+                guard let self else {
+                    try? FileManager.default.removeItem(at: out)
+                    return
+                }
                 self.exporting = false
-                self.finish(result: exp.status == .completed ? out : self.originalURL)
+                self.activeExportSession = nil
+                self.activeExportURL = nil
+                if self.didFinish {
+                    try? FileManager.default.removeItem(at: out)
+                    return
+                }
+                if exp.status == .completed {
+                    self.finish(result: out)
+                } else {
+                    try? FileManager.default.removeItem(at: out)
+                    // Never silently fall back to unedited/unmuted originalURL on export failure.
+                    NSAlert(error: exp.error ?? ScreenCaptureError.recordingFailed).runModal()
+                }
             }
         }
     }
@@ -473,6 +496,12 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
     private func finish(result: URL?) {
         guard !didFinish else { return }
         didFinish = true; pause()
+        if result == nil {
+            activeExportSession?.cancelExport()
+            if let out = activeExportURL { try? FileManager.default.removeItem(at: out) }
+        }
+        activeExportSession = nil
+        activeExportURL = nil
         if let obs = timeObserver { player?.removeTimeObserver(obs); timeObserver = nil }
         player = nil; window?.delegate = nil; window?.orderOut(nil); window = nil
         NSApp.setActivationPolicy(.accessory)
@@ -534,7 +563,7 @@ final class VideoClipEditorController: NSObject, NSWindowDelegate, VideoTimeline
 
     private func applyTransitions(to instructions: [AVMutableVideoCompositionInstruction], joinTimes: [CMTime], fadeDuration: CMTime) -> [AVMutableVideoCompositionInstruction] {
         guard instructions.count > 1 else { return instructions }
-        for (i, jt) in joinTimes.enumerated() where i < joinTransitions.count && joinTransitions[i] == .fadeThroughBlack {
+        for (i, jt) in joinTimes.enumerated() where i < joinTransitions.count && joinTransitions[i] == .fadeThroughBlack && (i + 1) < instructions.count {
             if let prev = instructions[i].layerInstructions.first as? AVMutableVideoCompositionLayerInstruction {
                 let d = min(fadeDuration.seconds, instructions[i].timeRange.duration.seconds / 2)
                 if d > 0 {

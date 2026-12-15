@@ -45,7 +45,7 @@ final class PanoramaController {
     private var captureDisplay: DisplayDescriptor?
 
     private let maxFrames = 400
-    private let maxFrameBytes = 1_200_000_000
+    private var captureColorSpace: CGColorSpace?
 
     init(displayManager: DisplayManager, permissionService: PermissionService, settingsStore: SettingsStore,
          fileAccess: FileAccessService = FileAccessService(),
@@ -109,9 +109,12 @@ final class PanoramaController {
                     updateBanner(captureText(frameCount: acceptedFrames))
                 }
             }
+            captureColorSpace = nil
             while !stopRequested && acceptedFrames < maxFrames {
-                if let img = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg),
-                   let f = Self.makeFrame(from: img) { await appendIfNew(f) }
+                if let img = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) {
+                    if captureColorSpace == nil { captureColorSpace = SharedGPUContext.preferredColorSpace(for: img) }
+                    if let f = Self.makeFrame(from: img, colorSpace: captureColorSpace) { await appendIfNew(f) }
+                }
                 try? await Task.sleep(nanoseconds: 16_000_000)
             }
             if captureCancelled {
@@ -121,7 +124,7 @@ final class PanoramaController {
             }
             if stopRequested && acceptedFrames < maxFrames,
                let img = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg),
-               let f = Self.makeFrame(from: img) { await appendIfNew(f) }
+               let f = Self.makeFrame(from: img, colorSpace: captureColorSpace) { await appendIfNew(f) }
 
             isCapturing = false; borderWindow?.orderOut(nil); borderWindow = nil; onStateChange?(false)
             updateBanner(AppLocalization.string("panorama.stitching.progress", defaultValue: "DoraZoom is stitching the panorama…"))
@@ -166,7 +169,7 @@ final class PanoramaController {
         stitchTask = nil
         progressWindow?.orderOut(nil); progressWindow = nil; progressIndicator = nil
         if stitchCancelled { return AppLocalization.string("panorama.stitching.cancelled", defaultValue: "Panorama stitching cancelled") }
-        guard let stitched, let cgImage = Self.makeCGImage(from: stitched) else {
+        guard let stitched, let cgImage = Self.makeCGImage(from: stitched, colorSpace: captureColorSpace) else {
             NSSound.beep()
             return AppLocalization.string("panorama.stitching.failed", defaultValue: "The panorama could not be stitched")
         }
@@ -285,21 +288,23 @@ final class PanoramaController {
         if let m = escapeLocalMonitor { NSEvent.removeMonitor(m); escapeLocalMonitor = nil }
     }
 
-    static func makeFrame(from image: CGImage) -> PanoramaStitcher.Frame? {
+    static func makeFrame(from image: CGImage, colorSpace: CGColorSpace? = nil) -> PanoramaStitcher.Frame? {
         let w = image.width, h = image.height; guard w > 0, h > 0 else { return nil }
+        let space = colorSpace ?? SharedGPUContext.preferredColorSpace(for: image)
         var px = [UInt8](repeating: 0, count: w * h * 4)
         let ok = px.withUnsafeMutableBytes { buf -> Bool in
             guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
             ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)); return true
         }
         return ok ? PanoramaStitcher.Frame(width: w, height: h, pixels: px) : nil
     }
 
-    static func makeCGImage(from frame: PanoramaStitcher.Frame) -> CGImage? {
+    static func makeCGImage(from frame: PanoramaStitcher.Frame, colorSpace: CGColorSpace? = nil) -> CGImage? {
         guard frame.width > 0, frame.height > 0, let provider = CGDataProvider(data: Data(frame.pixels) as CFData) else { return nil }
+        let space = colorSpace ?? CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
         return CGImage(width: frame.width, height: frame.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: frame.width * 4,
-                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 }

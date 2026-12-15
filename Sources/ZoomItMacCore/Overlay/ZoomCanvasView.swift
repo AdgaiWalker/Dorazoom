@@ -53,8 +53,8 @@ final class ZoomCanvasView: NSView {
     private var pointerViewPoint: CGPoint = .zero
     private var isStroking = false
     private var activeStrokeTool: AnnotationTool?
-    private var isCapturingPrivacyBase = false
     private var liveZoomClickThrough = false
+    private var annotationLayerHasContent = false
     private var liveMouseMonitor: Any?
     private var drawingRightClickMonitor: Any?
     private var drawingGlobalRightClickMonitor: Any?
@@ -244,12 +244,19 @@ final class ZoomCanvasView: NSView {
         syncCursorLayer(source: source)
         CATransaction.commit()
 
-        if annotationsDirty || viewportChanged {
+        let needsAnnotations = annotationController.hasVisibleContent
+            || isSelectingRegion
+            || (interactionMode == .typing && !textEditingSession.isActive)
+        if annotationsDirty || (viewportChanged && (needsAnnotations || annotationLayerHasContent)) {
+            annotationLayerHasContent = needsAnnotations
             annotationLayer.setNeedsDisplay()
         }
     }
 
     private func markAnnotationsDirty() {
+        annotationLayerHasContent = annotationController.hasVisibleContent
+            || isSelectingRegion
+            || (interactionMode == .typing && !textEditingSession.isActive)
         annotationLayer.setNeedsDisplay()
     }
 
@@ -296,8 +303,7 @@ final class ZoomCanvasView: NSView {
     }
 
     private func currentPointerVisual(source: CGRect) -> OverlayPointerVisual {
-        guard !isCapturingPrivacyBase else { return .hidden }
-        return OverlayPointerPresentation.visual(
+        OverlayPointerPresentation.visual(
             interactionMode: interactionMode, isDrawingMode: isDrawingMode, isSelectingRegion: isSelectingRegion,
             activeStrokeTool: activeStrokeTool, currentTool: annotationController.currentTool,
             style: annotationController.currentStyle, canvas: annotationController.canvasBackground,
@@ -309,7 +315,7 @@ final class ZoomCanvasView: NSView {
         let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
         ctx.saveGState()
         ctx.concatenate(viewportController.contentToDestinationTransform(source: source, destinationBounds: bounds))
-        annotationController.render(in: ctx, bounds: bounds, includesPrivacyPreview: !isCapturingPrivacyBase)
+        annotationController.render(in: ctx, bounds: bounds, includesPrivacyPreview: true)
         if interactionMode == .typing && !textEditingSession.isActive, let caret = annotationController.typingCaret() {
             ctx.setStrokeColor(annotationController.currentStyle.color.nsColor.cgColor)
             ctx.setLineWidth(max(1, caret.height * 0.06)); ctx.setLineCap(.butt)
@@ -570,6 +576,10 @@ final class ZoomCanvasView: NSView {
 
     private func exitDrawingMode(restoreCursor: Bool = true) {
         guard isDrawingMode else { return }
+        if isStroking {
+            annotationController.cancelInProgress()
+            onStrokeActivityChanged?(false)
+        }
         isDrawingMode = false; isStroking = false; activeStrokeTool = nil
         stopDrawingRightClickMonitor()
         if restoreCursor, let anchor = latestCursorLocation { warpCursor(toGlobal: anchor) }
@@ -680,6 +690,7 @@ final class ZoomCanvasView: NSView {
 
     func prepareForClose() {
         isExternalHUDHovered = false
+        if isSelectingRegion { cancelRegionSnip() }
         endTextEditingSession(); stopLiveMouseTracking(); stopDrawingRightClickMonitor(); showSystemCursor()
     }
 
@@ -691,6 +702,7 @@ final class ZoomCanvasView: NSView {
             updateLiveZoomInteractivity()
             syncAllLayers(annotationsDirty: false)
         } else {
+            if isSelectingRegion { cancelRegionSnip() }
             stopLiveMouseTracking(); stopDrawingRightClickMonitor(); showSystemCursor()
         }
     }
@@ -737,7 +749,9 @@ final class ZoomCanvasView: NSView {
         if wasHidden { showSystemCursor() }
         ImageExporter.presentSavePanel(for: image)
         if let saved { window?.level = saved }
-        if wasHidden { hideSystemCursor() }
+        if wasHidden && window != nil && !liveZoomClickThrough && !isSelectingRegion && !isExternalHUDHovered {
+            hideSystemCursor()
+        }
     }
 
     /// Renders the exact visible viewport (backdrop + annotations + privacy
@@ -749,7 +763,24 @@ final class ZoomCanvasView: NSView {
         let pixelH = max(1, Int(round(bounds.height * scale)))
         guard bounds.width > 0, bounds.height > 0 else { return nil }
 
-        let backingImage = liveVideoFrame?.makeCGImage() ?? capturedFrame.image
+        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
+        let backingImage: CGImage
+        let alreadyCroppedToSource: Bool
+        if let liveFrame = liveVideoFrame, annotationController.canvasBackground.renderFill == .none {
+            let sx = CGFloat(liveFrame.width) / max(1, capturedFrame.display.frame.width)
+            let sy = CGFloat(liveFrame.height) / max(1, capturedFrame.display.frame.height)
+            let cropPixels = CGRect(x: source.minX * sx, y: source.minY * sy, width: source.width * sx, height: source.height * sy).integral
+            if let cropped = liveFrame.makeCGImage(croppingToTopLeftRect: cropPixels) {
+                backingImage = cropped
+                alreadyCroppedToSource = true
+            } else {
+                backingImage = liveFrame.makeCGImage() ?? capturedFrame.image
+                alreadyCroppedToSource = false
+            }
+        } else {
+            backingImage = liveVideoFrame?.makeCGImage() ?? capturedFrame.image
+            alreadyCroppedToSource = false
+        }
         let colorSpace = SharedGPUContext.preferredColorSpace(for: backingImage)
         guard let ctx = CGContext(
             data: nil,
@@ -762,7 +793,6 @@ final class ZoomCanvasView: NSView {
         ) else { return nil }
 
         ctx.interpolationQuality = smoothImage ? .high : .none
-        let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
         let pixelBounds = CGRect(x: 0, y: 0, width: pixelW, height: pixelH)
 
         switch annotationController.canvasBackground.renderFill {
@@ -772,18 +802,23 @@ final class ZoomCanvasView: NSView {
             ctx.setFillColor(NSColor.black.cgColor); ctx.fill(pixelBounds)
         case .none:
             ctx.setFillColor(NSColor.black.cgColor); ctx.fill(pixelBounds)
-            let sx = CGFloat(backingImage.width) / max(1, capturedFrame.display.frame.width)
-            let sy = CGFloat(backingImage.height) / max(1, capturedFrame.display.frame.height)
-            let scaledSource = CGRect(x: source.minX * sx, y: source.minY * sy, width: source.width * sx, height: source.height * sy)
-            ctx.draw(backingImage.cropping(to: scaledSource) ?? backingImage, in: pixelBounds)
+            if alreadyCroppedToSource {
+                ctx.draw(backingImage, in: pixelBounds)
+            } else {
+                let sx = CGFloat(backingImage.width) / max(1, capturedFrame.display.frame.width)
+                let sy = CGFloat(backingImage.height) / max(1, capturedFrame.display.frame.height)
+                let scaledSource = CGRect(x: source.minX * sx, y: source.minY * sy, width: source.width * sx, height: source.height * sy)
+                ctx.draw(backingImage.cropping(to: scaledSource) ?? backingImage, in: pixelBounds)
+            }
         }
 
-        // Flip to top-left view coordinates for AnnotationController rendering.
+        // Flip to top-left view coordinates for AnnotationController rendering,
+        // including any actively typed native-editor text draft so snapshots never drop it.
         ctx.saveGState()
         ctx.translateBy(x: 0, y: CGFloat(pixelH))
         ctx.scaleBy(x: scale, y: -scale)
         ctx.concatenate(viewportController.contentToDestinationTransform(source: source, destinationBounds: bounds))
-        annotationController.render(in: ctx, bounds: bounds, includesPrivacyPreview: false)
+        annotationController.render(in: ctx, bounds: bounds, includesPrivacyPreview: false, includesNativeTypingDraft: true)
         ctx.restoreGState()
 
         guard let base = ctx.makeImage() else { return nil }
@@ -833,8 +868,21 @@ final class ZoomCanvasView: NSView {
         let annotations = annotationController.annotationSnapshot
         let calloutCount = annotations.filter { $0.tool == .numberedCallout }.count
         let privacyCount = annotations.filter { $0.tool == .blur || $0.tool == .redact }.count
-        MCPHandoffSpool.write(image: img, calloutCount: calloutCount, privacyCount: privacyCount)
-        onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img)))
+        // Encode PNG once and share between pasteboard + background MCP handoff spool.
+        let png = ImageExporter.pngData(for: img)
+        onPasteboardOutput?(.image(changeCount: ImageExporter.copyToPasteboard(img, preencodedPNG: png)))
+        if let png {
+            let w = img.width, h = img.height
+            Task.detached(priority: .utility) {
+                _ = try? MCPHandoffSpool.write(
+                    pngData: png,
+                    width: w,
+                    height: h,
+                    calloutCount: calloutCount,
+                    privacyCount: privacyCount
+                )
+            }
+        }
     }
 
     /// Captures the currently visible overlay image alongside a snapshot transform
@@ -858,6 +906,7 @@ final class ZoomCanvasView: NSView {
     }
 
     func beginRegionSnip(action: SnipAction, onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil, onFinished: @escaping () -> Void) {
+        endTextEditingSession()
         regionAction = action; onRegionSnipFinished = onFinished; onRegionPasteboardOutput = onPasteboardOutput
         regionAnchor = nil; regionRect = .zero; isSelectingRegion = true
         if interactionMode == .liveZoom { updateLiveZoomInteractivity() }

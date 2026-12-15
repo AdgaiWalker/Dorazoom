@@ -104,7 +104,10 @@ enum MultiDisplayTargetingPolicy {
         )
     }
 
+    /// macOS Quartz / ScreenCaptureKit origin (0, 0) is the top-left of the primary
+    /// display (`origin == .zero`), so AppKit -> Quartz conversion uses the primary
+    /// display's height (giving negative Quartz Y on displays stacked above primary).
     private static func desktopTop(_ displayFrames: [CGRect]) -> CGFloat {
-        displayFrames.map(\.maxY).max() ?? 0
+        displayFrames.first(where: { $0.origin == .zero })?.height ?? displayFrames.first?.height ?? 0
     }
 }

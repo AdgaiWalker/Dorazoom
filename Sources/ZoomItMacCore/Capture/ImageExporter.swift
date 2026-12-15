@@ -1,16 +1,49 @@
 import AppKit
+import ImageIO
 import UniformTypeIdentifiers
 
 enum SaveOutcome: Equatable { case saved(URL), failed(FileAccessError) }
 
+/// Provides `.tiff` on demand only when a receiving app explicitly asks for TIFF
+/// instead of `.png`, eliminating eager 30–60 MB TIFF encoding on every screenshot copy.
+private final class LazyImagePasteboardProvider: NSObject, NSPasteboardItemDataProvider {
+    private let image: CGImage
+
+    init(image: CGImage) {
+        self.image = image
+        super.init()
+    }
+
+    func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+        guard type == .tiff else { return }
+        if let tiff = NSBitmapImageRep(cgImage: image).tiffRepresentation {
+            item.setData(tiff, forType: .tiff)
+        }
+    }
+}
+
 @MainActor
 enum ImageExporter {
+    private static let filenameDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HHmmss"
+        return f
+    }()
+
     @discardableResult
-    static func copyToPasteboard(_ image: CGImage) -> Int {
-        let rep = NSBitmapImageRep(cgImage: image), pb = NSPasteboard.general
+    static func copyToPasteboard(_ image: CGImage, preencodedPNG: Data? = nil) -> Int {
+        let pb = NSPasteboard.general
         pb.clearContents()
-        if let png = rep.representation(using: .png, properties: [:]) { pb.setData(png, forType: .png) }
-        if let tiff = rep.tiffRepresentation { pb.setData(tiff, forType: .tiff) }
+        let item = NSPasteboardItem()
+        if let png = preencodedPNG ?? pngData(for: image) {
+            item.setData(png, forType: .png)
+        }
+        // Register lazy TIFF provider so legacy apps requesting TIFF still get full fidelity
+        // without paying the 30–60 MB TIFF encode/copy cost during normal PNG paste flows.
+        let tiffProvider = LazyImagePasteboardProvider(image: image)
+        item.setDataProvider(tiffProvider, forTypes: [.tiff])
+        pb.writeObjects([item])
         return pb.changeCount
     }
 
@@ -88,7 +121,17 @@ enum ImageExporter {
         return url
     }
 
-    static func pngData(for image: CGImage) -> Data? { NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) }
+    /// Encodes a `CGImage` directly to PNG via ImageIO without `NSBitmapImageRep` double-copy,
+    /// preserving embedded wide-gamut ICC profiles (Display P3).
+    static func pngData(for image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(dest, image, nil)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return data as Data
+    }
 
     private static func fail(_ error: FileAccessError, image: CGImage, fileAccess: FileAccessService) -> SaveOutcome {
         presentSaveFailure(error, for: image, fileAccess: fileAccess); return .failed(error)
@@ -130,7 +173,6 @@ enum ImageExporter {
     }
 
     static func suggestedFilename() -> String {
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HHmmss"
-        return "\(AppInfo.productName) \(f.string(from: Date())).png"
+        "\(AppInfo.productName) \(filenameDateFormatter.string(from: Date())).png"
     }
 }

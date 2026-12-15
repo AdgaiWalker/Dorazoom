@@ -56,7 +56,9 @@ final class AppleMultiDisplayTargetingTests: XCTestCase {
             displayFrames: frames
         )
 
-        XCTAssertEqual(screenCapturePoint, CGPoint(x: 400, y: 560))
+        // Display 1 (primary) is (0, 0, 1920, 1080); Display 3 sits above it at y=1080..2160.
+        // In Quartz/ScreenCaptureKit, y = H_primary - y_appkit = 1080 - 1600 = -520.
+        XCTAssertEqual(screenCapturePoint, CGPoint(x: 400, y: -520))
         XCTAssertEqual(
             MultiDisplayTargetingPolicy.appKitPoint(
                 fromScreenCapturePoint: screenCapturePoint,

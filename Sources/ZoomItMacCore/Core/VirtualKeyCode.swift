@@ -22,4 +22,20 @@ enum VirtualKeyCode {
         41: ";", 42: "\\", 43: ",", 44: "/", 45: "n", 46: "m", 47: ".", 48: "\t", 49: " ",
         50: "`", 51: "\u{8}", 53: "\u{1b}", 123: "←", 124: "→", 125: "↓", 126: "↑"
     ]
+
+    /// Formats a macOS virtual key code + raw `NSEvent.ModifierFlags.rawValue`
+    /// bitmask into a canonical Apple HIG shortcut string (e.g. `"⌃1"`, `"⌃⇧4"`).
+    static func formatShortcut(keyCode: Int, rawModifiers: UInt) -> String {
+        var prefix = ""
+        if rawModifiers & (1 << 18) != 0 { prefix += "⌃" }
+        if rawModifiers & (1 << 19) != 0 { prefix += "⌥" }
+        if rawModifiers & (1 << 17) != 0 { prefix += "⇧" }
+        if rawModifiers & (1 << 20) != 0 { prefix += "⌘" }
+        let key = displayNames[keyCode] ?? AppLocalization.format(
+            "settings.shortcuts.unknown_key",
+            defaultValue: "Key %d",
+            keyCode
+        )
+        return prefix + key
+    }
 }

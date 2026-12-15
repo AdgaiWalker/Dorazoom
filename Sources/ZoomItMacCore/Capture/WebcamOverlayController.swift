@@ -84,7 +84,8 @@ private final class DraggableWebcamView: NSView {
 private final class WebcamFrameOutput: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, Never>?
-    private var latestImage: CGImage?
+    private var latestPixelBuffer: CVPixelBuffer?
+    private var cachedImage: CGImage?
     private var isReady = false
 
     func waitForFirstFrame(timeoutNanoseconds: UInt64) async -> Bool {
@@ -108,13 +109,34 @@ private final class WebcamFrameOutput: NSObject, AVCaptureVideoDataOutputSampleB
         lock.unlock(); cont?.resume()
     }
 
-    func latestFrame() -> CGImage? { lock.lock(); defer { lock.unlock() }; return latestImage }
+    /// Lazily materializes a Display P3-preserving `CGImage` only when recording
+    /// actually samples a webcam frame, eliminating 30fps continuous GPU→CPU readbacks.
+    func latestFrame() -> CGImage? {
+        lock.lock()
+        if let cached = cachedImage {
+            lock.unlock()
+            return cached
+        }
+        let pb = latestPixelBuffer
+        lock.unlock()
+        guard let pb else { return nil }
+        let ci = CIImage(cvPixelBuffer: pb)
+        let img = SharedGPUContext.renderCGImage(ci, from: ci.extent, colorSpace: SharedGPUContext.preferredColorSpace(for: ci))
+        lock.lock()
+        if latestPixelBuffer === pb {
+            cachedImage = img
+        }
+        lock.unlock()
+        return img
+    }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard sampleBuffer.isValid, let pb = sampleBuffer.imageBuffer else { return }
-        let ci = CIImage(cvPixelBuffer: pb)
-        let img = SharedGPUContext.renderCGImage(ci, from: ci.extent, colorSpace: SharedGPUContext.preferredColorSpace(for: ci))
-        lock.lock(); latestImage = img; lock.unlock(); resolve()
+        lock.lock()
+        latestPixelBuffer = pb
+        cachedImage = nil
+        lock.unlock()
+        resolve()
     }
 }
 

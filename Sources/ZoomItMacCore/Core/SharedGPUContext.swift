@@ -30,19 +30,22 @@ enum SharedGPUContext {
     }()
 
     /// Preserves the source image's wide-gamut color space (such as Display P3)
-    /// when creating bitmap contexts instead of collapsing to DeviceRGB.
-    static func preferredColorSpace(for source: CGImage) -> CGColorSpace {
-        if let space = source.colorSpace, space.model == .rgb {
+    /// when creating 8-bit bitmap contexts, while guarding against extended-range
+    /// HDR/XDR color spaces (`extendedDisplayP3`, `itur_2100_PQ`) that CoreGraphics
+    /// rejects for 8-bit `CGContext` creation.
+    static func preferredColorSpace(for space: CGColorSpace?) -> CGColorSpace {
+        if let space, space.model == .rgb, !CGColorSpaceUsesExtendedRange(space), space.supportsOutput {
             return space
         }
         return CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
     }
 
+    static func preferredColorSpace(for source: CGImage) -> CGColorSpace {
+        preferredColorSpace(for: source.colorSpace)
+    }
+
     static func preferredColorSpace(for source: CIImage) -> CGColorSpace {
-        if let space = source.colorSpace, space.model == .rgb {
-            return space
-        }
-        return CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+        preferredColorSpace(for: source.colorSpace)
     }
 
     /// Renders a `CIImage` explicitly tagged with `colorSpace` (enforced by L16 so

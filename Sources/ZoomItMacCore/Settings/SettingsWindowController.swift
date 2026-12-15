@@ -216,12 +216,22 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         let cell = tableView.makeView(withIdentifier: id, owner: nil) as? NSTableCellView ?? NSTableCellView()
         cell.identifier = id
         if cell.textField == nil {
+            let icon = NSImageView()
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            icon.imageScaling = .scaleProportionallyDown
+            icon.contentTintColor = .secondaryLabelColor
             let label = NSTextField(labelWithString: "")
             label.translatesAutoresizingMaskIntoConstraints = false
+            cell.addSubview(icon)
             cell.addSubview(label)
+            cell.imageView = icon
             cell.textField = label
             NSLayoutConstraint.activate([
-                label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 12),
+                icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 10),
+                icon.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+                icon.widthAnchor.constraint(equalToConstant: 16),
+                icon.heightAnchor.constraint(equalToConstant: 16),
+                label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
                 label.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -8),
                 label.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
             ])
@@ -1019,11 +1029,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     // MARK: - Key formatting
 
     static func describe(keyCode: Int, modifiers: NSEvent.ModifierFlags) -> String {
-        var r = ""
-        if modifiers.contains(.control) { r += "⌃" }
-        if modifiers.contains(.option) { r += "⌥" }
-        if modifiers.contains(.shift) { r += "⇧" }
-        if modifiers.contains(.command) { r += "⌘" }
-        return r + (VirtualKeyCode.displayNames[keyCode] ?? AppLocalization.format("settings.shortcuts.unknown_key", defaultValue: "Key %d", keyCode))
+        VirtualKeyCode.formatShortcut(keyCode: keyCode, rawModifiers: modifiers.rawValue)
     }
 }

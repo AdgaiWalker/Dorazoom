@@ -28,7 +28,7 @@ public enum PanoramaStitcher {
     }
 
     enum Axis: Sendable { case vertical, horizontal }
-    struct Shift: Sendable { let dx: Int; let dy: Int; let axis: Axis; let score: Double }
+    struct Shift: Sendable { let dx: Int; let dy: Int; let axis: Axis }
 
     // MARK: - Duplicate filter & luma
 
@@ -474,25 +474,34 @@ public enum PanoramaStitcher {
                 let pProf = stripeProfiles(prev, w, h, y0: y0, y1: y1, axis: axis)
                 let cProf = stripeProfiles(cur, w, h, y0: y0, y1: y1, axis: axis)
                 for s in fftTopShifts(prev: pProf, cur: cProf, lo: lo, hi: hi, minOverlap: max(16, (pProf.first?.count ?? 0) / 4), topK: 8) { candidates.insert(s) }
-                let (pC, cC) = getCoarse()
-                let cTop = ignoreTopRows / coarseScale, cBot = ignoredBot / coarseScale
-                var cScored: [(Int, Double)] = []
-                for s in (lo / coarseScale)...(hi / coarseScale) where s != 0 {
-                    let dx = axis == .horizontal ? s : 0, dy = axis == .vertical ? s : 0
-                    let x0 = max(1, -dx), x1 = min(pC.w - 1, pC.w - dx)
-                    let cy0 = max(max(max(1, -dy), cTop), cTop - dy), cy1 = min(min(min(pC.h - 1, pC.h - dy), pC.h - cBot), pC.h - cBot - dy)
-                    guard x1 - x0 >= max(4, pC.w / 4), cy1 - cy0 >= max(4, pC.h / 4) else { continue }
-                    var tot = 0, cnt = 0
-                    for y in Swift.stride(from: cy0, to: cy1, by: 2) {
-                        let cr = y * pC.w, pr = (y + dy) * pC.w
-                        for x in Swift.stride(from: x0, to: x1, by: 2) {
-                            if pC.edge[pr + x + dx] >= 6 || cC.edge[cr + x] >= 6 { tot += abs(Int(cC.luma[cr + x]) - Int(pC.luma[pr + x + dx])); cnt += 1 }
-                        }
-                    }
-                    if cnt >= 10 { cScored.append((max(lo, min(hi, s * coarseScale)), Double(tot) / Double(cnt))) }
-                }
-                for (s, _) in cScored.sorted(by: { $0.1 < $1.1 }).prefix(5) where s != 0 { candidates.insert(s) }
                 if let center, center != 0, center >= lo, center <= hi { candidates.insert(center) }
+
+                // Only build the coarse pyramid when FFT + predicted center do not already
+                // produce a crisp match, avoiding 2x full-frame vImageScale_Planar8 per frame.
+                let fftBestScore = candidates.compactMap { s in
+                    maskedMAD(prev: prev, cur: cur, w: w, h: h, dx: axis == .horizontal ? s : 0, dy: axis == .vertical ? s : 0,
+                              step: verifyStep, useMask: true, ignoreTop: ignoreTopRows, ignoreBot: ignoredBot)
+                }.min()
+                if fftBestScore == nil || fftBestScore! > 10.0 {
+                    let (pC, cC) = getCoarse()
+                    let cTop = ignoreTopRows / coarseScale, cBot = ignoredBot / coarseScale
+                    var cScored: [(Int, Double)] = []
+                    for s in (lo / coarseScale)...(hi / coarseScale) where s != 0 {
+                        let dx = axis == .horizontal ? s : 0, dy = axis == .vertical ? s : 0
+                        let x0 = max(1, -dx), x1 = min(pC.w - 1, pC.w - dx)
+                        let cy0 = max(max(max(1, -dy), cTop), cTop - dy), cy1 = min(min(min(pC.h - 1, pC.h - dy), pC.h - cBot), pC.h - cBot - dy)
+                        guard x1 - x0 >= max(4, pC.w / 4), cy1 - cy0 >= max(4, pC.h / 4) else { continue }
+                        var tot = 0, cnt = 0
+                        for y in Swift.stride(from: cy0, to: cy1, by: 2) {
+                            let cr = y * pC.w, pr = (y + dy) * pC.w
+                            for x in Swift.stride(from: x0, to: x1, by: 2) {
+                                if pC.edge[pr + x + dx] >= 6 || cC.edge[cr + x] >= 6 { tot += abs(Int(cC.luma[cr + x]) - Int(pC.luma[pr + x + dx])); cnt += 1 }
+                            }
+                        }
+                        if cnt >= 10 { cScored.append((max(lo, min(hi, s * coarseScale)), Double(tot) / Double(cnt))) }
+                    }
+                    for (s, _) in cScored.sorted(by: { $0.1 < $1.1 }).prefix(5) where s != 0 { candidates.insert(s) }
+                }
             }
 
             func eval(useMask: Bool) -> (Int, Double)? {
@@ -583,11 +592,20 @@ public enum PanoramaStitcher {
         return last + 1 >= 12 && last + 1 < maxBand ? min(maxBand, last + 5) : 0
     }
 
-    static func findShift(prevLuma: [UInt8], curLuma: [UInt8], w: Int, h: Int, expected: (dx: Int, dy: Int)?, axis: Axis?) -> Shift? {
+    static func findShift(
+        prevLuma: [UInt8],
+        curLuma: [UInt8],
+        w: Int,
+        h: Int,
+        expected: (dx: Int, dy: Int)?,
+        axis: Axis?,
+        knownIgnoreTop: Int? = nil,
+        knownIgnoreBottom: Int? = nil
+    ) -> Shift? {
         guard prevLuma.count == curLuma.count, prevLuma.count == w * h, w > 0, h > 0 else { return nil }
         let scale = min(w, h) >= 240 ? 4 : 2
-        let ignoredTop = stationaryTopRows(prevLuma, curLuma, w, h)
-        let ignoredBot = stationaryBottomRows(prevLuma, curLuma, w, h)
+        let ignoredTop = knownIgnoreTop ?? stationaryTopRows(prevLuma, curLuma, w, h)
+        let ignoredBot = knownIgnoreBottom ?? stationaryBottomRows(prevLuma, curLuma, w, h)
         let minProgress = max(1, min(max(1, w / scale), max(1, h / scale)) / 30)
         let stationary = sad(prev: prevLuma, cur: curLuma, w: w, h: h, dx: 0, dy: 0, step: max(scale, min(w, h) / 90),
                              ignoreTopRows: ignoredTop, ignoreBottomRows: ignoredBot).score
@@ -605,11 +623,28 @@ public enum PanoramaStitcher {
                 (stationary <= 1 ? ref.score + 0.25 < stationary : (ref.score + 1 < stationary && ref.score * 100 < stationary * 92))
                 || coherentShiftSupport(prev: prevLuma, cur: curLuma, w: w, h: h, dx: ref.dx, dy: ref.dy, ignoreTopRows: ignoredTop, ignoreBottomRows: ignoredBot)
             )
-            return ok ? Shift(dx: ref.dx, dy: ref.dy, axis: a, score: 1.0) : nil
+            return ok ? Shift(dx: ref.dx, dy: ref.dy, axis: a) : nil
         }
 
         if let axis {
             let expP = axis == .vertical ? (expected?.dy ?? 0) : (expected?.dx ?? 0)
+            // Predictive velocity fast path: when scrolling smoothly at steady speed,
+            // verify the predicted shift first to avoid running FFT + coarse pyramid.
+            if abs(expP) >= max(minProgress * scale, 4) {
+                let isV = axis == .vertical
+                let pred = sad(
+                    prev: prevLuma, cur: curLuma, w: w, h: h,
+                    dx: isV ? 0 : expP, dy: isV ? expP : 0,
+                    step: max(scale, min(w, h) / 90),
+                    ignoreTopRows: isV ? ignoredTop : 0,
+                    ignoreBottomRows: isV ? ignoredBot : 0
+                )
+                if pred.overlap >= 200 && pred.score <= 6.0 && pred.score * 4 < stationary {
+                    if let locked = finish(axis, raw: expP) {
+                        return locked
+                    }
+                }
+            }
             let rad = max(minProgress * scale * 3, abs(expP) / 2 + scale * 4)
             func usable(_ s: Int) -> Bool {
                 abs(s) >= max(minProgress, 2) && abs(s) > max(minProgress * scale, abs(expP) / 2) && (expP == 0 || (s > 0) == (expP > 0))
@@ -656,7 +691,7 @@ public enum PanoramaStitcher {
                 let maxTot = (axis == .horizontal ? w : h) - minProgress
                 if (expP == 0 || adjP == 0 || (expP > 0) == (adjP > 0)) && abs(adjP) >= max(4, minProgress / 2) && abs(adjP) <= min(maxTot, max(abs(expP) * 2, minProgress * 6)) {
                     let rec = max(-maxTot, min(maxTot, adjP * max(1, i - indices.last!)))
-                    shift = axis == .horizontal ? Shift(dx: rec, dy: 0, axis: .horizontal, score: adj.score) : Shift(dx: 0, dy: rec, axis: .vertical, score: adj.score)
+                    shift = axis == .horizontal ? Shift(dx: rec, dy: 0, axis: .horizontal) : Shift(dx: 0, dy: rec, axis: .vertical)
                     expOverride = (adj.dx, adj.dy)
                 }
             }
@@ -753,26 +788,52 @@ public enum PanoramaStitcher {
         return Frame(width: canvasW, height: canvasH, pixels: canvas)
     }
 
+    /// Row-major unwritten-pixel repair: preserves spatial locality and avoids
+    /// column-major L1/TLB thrashing on large panoramas.
     private static func repairUnwritten(dst: inout [UInt8], written: inout [Bool], dstW: Int, dstH: Int) {
-        for x in 0..<dstW {
-            var y = 0
-            while y < dstH {
-                if written[y * dstW + x] { y += 1; continue }
-                let runStart = y; while y < dstH && !written[y * dstW + x] { y += 1 }
-                let runEnd = y - 1
-                var aY = runStart - 1; while aY >= 0 && !written[aY * dstW + x] { aY -= 1 }
-                var bY = runEnd + 1; while bY < dstH && !written[bY * dstW + x] { bY += 1 }
-                guard aY >= 0 || bY < dstH else { continue }
-                for fy in runStart...runEnd {
-                    let fp = fy * dstW + x, fc = fp * 4
-                    if aY >= 0 && bY < dstH && bY > aY {
-                        let num = fy - aY, den = bY - aY, ac = (aY * dstW + x) * 4, bc = (bY * dstW + x) * 4
-                        for c in 0..<3 { dst[fc + c] = UInt8((Int(dst[ac + c]) * (den - num) + Int(dst[bc + c]) * num) / max(1, den)) }
-                    } else {
-                        let sc = ((aY >= 0 ? aY : bY) * dstW + x) * 4
-                        dst[fc] = dst[sc]; dst[fc + 1] = dst[sc + 1]; dst[fc + 2] = dst[sc + 2]
+        guard dstW > 0, dstH > 0 else { return }
+        var aboveY = [Int](repeating: -1, count: dstW)
+        var nextBelowY = [Int](repeating: -1, count: dstW)
+        var belowScannedTo = [Int](repeating: 0, count: dstW)
+
+        dst.withUnsafeMutableBufferPointer { dp in
+            written.withUnsafeMutableBufferPointer { wp in
+                guard let db = dp.baseAddress, let wb = wp.baseAddress else { return }
+                for y in 0..<dstH {
+                    let rowBase = y * dstW
+                    for x in 0..<dstW {
+                        let idx = rowBase + x
+                        if wb[idx] {
+                            aboveY[x] = y
+                            continue
+                        }
+                        let aY = aboveY[x]
+                        var bY = nextBelowY[x]
+                        if bY <= y {
+                            var scan = max(y + 1, belowScannedTo[x])
+                            bY = -1
+                            while scan < dstH {
+                                if wb[scan * dstW + x] { bY = scan; break }
+                                scan += 1
+                            }
+                            belowScannedTo[x] = scan
+                            nextBelowY[x] = bY
+                        }
+                        guard aY >= 0 || bY >= 0 else { continue }
+                        let fc = idx * 4
+                        if aY >= 0 && bY >= 0 && bY > aY {
+                            let num = y - aY, den = bY - aY
+                            let ac = (aY * dstW + x) * 4, bc = (bY * dstW + x) * 4
+                            db[fc] = UInt8((Int(db[ac]) * (den - num) + Int(db[bc]) * num) / den)
+                            db[fc + 1] = UInt8((Int(db[ac + 1]) * (den - num) + Int(db[bc + 1]) * num) / den)
+                            db[fc + 2] = UInt8((Int(db[ac + 2]) * (den - num) + Int(db[bc + 2]) * num) / den)
+                        } else {
+                            let sc = ((aY >= 0 ? aY : bY) * dstW + x) * 4
+                            db[fc] = db[sc]; db[fc + 1] = db[sc + 1]; db[fc + 2] = db[sc + 2]
+                        }
+                        db[fc + 3] = 255
+                        wb[idx] = true
                     }
-                    dst[fc + 3] = 255; written[fp] = true
                 }
             }
         }
@@ -780,8 +841,8 @@ public enum PanoramaStitcher {
 
     /// Streaming incremental stitcher that aligns incoming frames during scroll
     /// capture, caches per-frame luma (avoiding duplicate luma computation), and
-    /// immediately appends new downward vertical strips while discarding raw
-    /// frames — reducing peak RAM by 10-30x and finish latency to near 0ms.
+    /// immediately appends new downward vertical strips in chunked buffers while
+    /// discarding raw frames — eliminating O(N²) array reallocations and 2× warm-up work.
     public actor StreamingSession {
         private var width = 0
         private var height = 0
@@ -794,7 +855,7 @@ public enum PanoramaStitcher {
         private var streamingVertical = false
         private var fallbackFrames: [Frame] = []
         private var fallbackLumas: [[UInt8]] = []
-        private var verticalCanvas: [UInt8] = []
+        private var verticalChunks: [[UInt8]] = []
         private var verticalHeight = 0
         private var headerH = 0
         private var footerH = 0
@@ -859,7 +920,16 @@ public enum PanoramaStitcher {
             // Active streaming downward-vertical mode: align against refLuma,
             // append only the new bottom strip, and drop raw frame immediately.
             let minProgress = max(8, min(width, height) / 30)
-            guard let shift = PanoramaStitcher.findShift(prevLuma: refLuma, curLuma: curLuma, w: width, h: height, expected: expected, axis: .vertical),
+            guard let shift = PanoramaStitcher.findShift(
+                prevLuma: refLuma,
+                curLuma: curLuma,
+                w: width,
+                h: height,
+                expected: expected,
+                axis: .vertical,
+                knownIgnoreTop: headerH,
+                knownIgnoreBottom: footerH
+            ),
                   shift.axis == .vertical, shift.dy >= minProgress else {
                 return true
             }
@@ -879,7 +949,6 @@ public enum PanoramaStitcher {
             let minProgress = max(8, min(w, h) / 30)
             let lumas = fallbackLumas.count == fallbackFrames.count ? fallbackLumas : fallbackFrames.map { PanoramaStitcher.luma($0) }
             var steps: [(x: Int, y: Int)] = [(0, 0)]
-            var origins: [(x: Int, y: Int)] = [(0, 0)]
             var exp: (dx: Int, dy: Int)?
             for i in 1..<fallbackFrames.count {
                 guard let s = PanoramaStitcher.findShift(prevLuma: lumas[i - 1], curLuma: lumas[i], w: w, h: h, expected: exp, axis: i > 1 ? .vertical : nil),
@@ -889,23 +958,28 @@ public enum PanoramaStitcher {
                     return
                 }
                 steps.append((0, s.dy))
-                origins.append((0, origins.last!.y + s.dy))
                 exp = (0, s.dy)
             }
             let indices = Array(0..<fallbackFrames.count)
             headerH = PanoramaStitcher.fixedEdgeHeight(frames: fallbackFrames, indices: indices, steps: steps, axis: .vertical, w: w, h: h, fromBottom: false)
             footerH = PanoramaStitcher.fixedEdgeHeight(frames: fallbackFrames, indices: indices, steps: steps, axis: .vertical, w: w, h: h, fromBottom: true)
-            guard let seed = PanoramaStitcher.stitch(frames: fallbackFrames) else {
-                fallbackLumas.removeAll(keepingCapacity: false)
-                useFallbackOnly = true
-                return
-            }
-            // Trim trailing footer rows from the seed canvas so subsequent strips
-            // append seamlessly; we re-attach the final frame's footer on finish().
+
+            // Compose the warm-up seed directly from already-computed shifts without
+            // re-running PanoramaStitcher.stitch() (eliminates 2× warm-up CPU work).
             let rowBytes = w * 4
-            let keepH = max(1, seed.height - footerH)
-            verticalCanvas = Array(seed.pixels.prefix(keepH * rowBytes))
-            verticalHeight = keepH
+            let contentEnd = max(1, h - footerH)
+            verticalChunks.removeAll(keepingCapacity: true)
+            verticalHeight = 0
+
+            // First frame contributes rows [0 ..< contentEnd].
+            var firstChunk = [UInt8](repeating: 0, count: contentEnd * rowBytes)
+            copyOpaqueRows(from: fallbackFrames[0].pixels, startRow: 0, rowCount: contentEnd, width: w, into: &firstChunk)
+            verticalChunks.append(firstChunk)
+            verticalHeight = contentEnd
+
+            for i in 1..<fallbackFrames.count {
+                appendVerticalStrip(from: fallbackFrames[i], dy: steps[i].y)
+            }
             if footerH > 0, let last = fallbackFrames.last {
                 lastFooterPixels = Array(last.pixels.suffix(footerH * rowBytes))
             }
@@ -917,26 +991,31 @@ public enum PanoramaStitcher {
             streamingVertical = true
         }
 
-        private func appendVerticalStrip(from frame: Frame, dy: Int) {
-            let w = width, h = height, rowBytes = w * 4
-            let contentEnd = h - footerH
-            let stripStart = max(headerH, contentEnd - dy)
-            guard stripStart < contentEnd else { return }
-            let stripRows = contentEnd - stripStart
-            let oldSize = verticalCanvas.count
-            verticalCanvas.append(contentsOf: repeatElement(0, count: stripRows * rowBytes))
-            frame.pixels.withUnsafeBufferPointer { ps in
-                verticalCanvas.withUnsafeMutableBufferPointer { pd in
-                    let sb = ps.baseAddress!, db = pd.baseAddress!
-                    for r in 0..<stripRows {
-                        let dstRow = db.advanced(by: oldSize + r * rowBytes)
-                        dstRow.update(from: sb.advanced(by: (stripStart + r) * rowBytes), count: rowBytes)
+        private func copyOpaqueRows(from src: [UInt8], startRow: Int, rowCount: Int, width w: Int, into dst: inout [UInt8]) {
+            let rowBytes = w * 4
+            src.withUnsafeBufferPointer { ps in
+                dst.withUnsafeMutableBufferPointer { pd in
+                    guard let sb = ps.baseAddress, let db = pd.baseAddress else { return }
+                    for r in 0..<rowCount {
+                        let dstRow = db.advanced(by: r * rowBytes)
+                        dstRow.update(from: sb.advanced(by: (startRow + r) * rowBytes), count: rowBytes)
                         dstRow.withMemoryRebound(to: UInt32.self, capacity: w) { ptr in
                             for x in 0..<w { ptr[x] |= 0xFF00_0000 }
                         }
                     }
                 }
             }
+        }
+
+        private func appendVerticalStrip(from frame: Frame, dy: Int) {
+            let w = width, h = height, rowBytes = w * 4
+            let contentEnd = h - footerH
+            let stripStart = max(headerH, contentEnd - dy)
+            guard stripStart < contentEnd else { return }
+            let stripRows = contentEnd - stripStart
+            var chunk = [UInt8](repeating: 0, count: stripRows * rowBytes)
+            copyOpaqueRows(from: frame.pixels, startRow: stripStart, rowCount: stripRows, width: w, into: &chunk)
+            verticalChunks.append(chunk)
             verticalHeight += stripRows
             if footerH > 0 {
                 lastFooterPixels = Array(frame.pixels.suffix(footerH * rowBytes))
@@ -945,11 +1024,27 @@ public enum PanoramaStitcher {
 
         public func finish(progress: ((Int) -> Void)? = nil, isCancelled: (() -> Bool)? = nil) -> Frame? {
             if streamingVertical {
-                var finalPixels = verticalCanvas
-                var finalH = verticalHeight
-                if footerH > 0 && !lastFooterPixels.isEmpty {
-                    finalPixels.append(contentsOf: lastFooterPixels)
-                    finalH += footerH
+                let rowBytes = width * 4
+                let includeFooter = footerH > 0 && !lastFooterPixels.isEmpty
+                let finalH = verticalHeight + (includeFooter ? footerH : 0)
+                let totalBytes = finalH * rowBytes
+                var finalPixels = [UInt8](repeating: 0, count: totalBytes)
+                finalPixels.withUnsafeMutableBufferPointer { dst in
+                    guard let db = dst.baseAddress else { return }
+                    var offset = 0
+                    for chunk in verticalChunks {
+                        chunk.withUnsafeBufferPointer { src in
+                            guard let sb = src.baseAddress, offset + chunk.count <= totalBytes else { return }
+                            db.advanced(by: offset).update(from: sb, count: chunk.count)
+                            offset += chunk.count
+                        }
+                    }
+                    if includeFooter {
+                        lastFooterPixels.withUnsafeBufferPointer { src in
+                            guard let sb = src.baseAddress, offset + lastFooterPixels.count <= totalBytes else { return }
+                            db.advanced(by: offset).update(from: sb, count: lastFooterPixels.count)
+                        }
+                    }
                 }
                 progress?(100)
                 return Frame(width: width, height: finalH, pixels: finalPixels)

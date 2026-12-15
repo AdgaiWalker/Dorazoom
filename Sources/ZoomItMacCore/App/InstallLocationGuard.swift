@@ -173,12 +173,19 @@ enum InstallLocationGuard {
             return false
         }
 
+        // Release the SingleInstance flock BEFORE spawning the moved app so the new instance
+        // does not hit EWOULDBLOCK and self-terminate alongside the exiting old instance.
+        SingleInstance.release()
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.activates = true
         cfg.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: destinationURL, configuration: cfg) { _, _ in
+        NSWorkspace.shared.openApplication(at: destinationURL, configuration: cfg) { _, error in
             Task { @MainActor in
-                NSApplication.shared.terminate(nil)
+                if error == nil {
+                    NSApplication.shared.terminate(nil)
+                } else {
+                    _ = SingleInstance.claimOrActivateExisting()
+                }
             }
         }
         return true

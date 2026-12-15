@@ -44,13 +44,13 @@ final class FileRecordingRecoveryStore: RecordingRecoveryStoring {
 }
 
 @MainActor
-final class RecordingRecoveryCoordinator {
+final class RecordingRecoveryCoordinator: NSObject, NSWindowDelegate {
     private let store: RecordingRecoveryStoring
     private var pending: [RecordingRecoveryManifest] = []
     private var window: NSWindow?
     private var currentManifest: RecordingRecoveryManifest?
 
-    init(store: RecordingRecoveryStoring) { self.store = store }
+    init(store: RecordingRecoveryStoring) { self.store = store; super.init() }
 
     func presentPendingIfNeeded() { pending = (try? store.loadAll()) ?? []; presentNext() }
 
@@ -66,7 +66,7 @@ final class RecordingRecoveryCoordinator {
     private func presentWindow(manifest: RecordingRecoveryManifest, isFinalized: Bool) {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 190), styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = AppLocalization.string("recording.recovery.window.title", defaultValue: "Recover an Unfinished Recording")
-        w.level = .normal; w.isReleasedWhenClosed = false
+        w.level = .normal; w.isReleasedWhenClosed = false; w.delegate = self
         let msg = NSTextField(labelWithString: isFinalized
             ? AppLocalization.string("recording.recovery.message.finalized", defaultValue: "DoraZoom found a completed recording that has not been exported.")
             : AppLocalization.string("recording.recovery.message.fragmented", defaultValue: "DoraZoom found a fragmented MOV that may be recoverable through its last written fragment."))
@@ -92,14 +92,21 @@ final class RecordingRecoveryCoordinator {
             guard p.runModal() == .OK, let dest = p.url else { return }
             do {
                 try SafeFileExport.placeFile(from: tempURL, to: dest, preserveSource: false)
-                try store.remove(id: m.id)
-                completeCurrent()
-                return
             } catch {
                 if SafeFileExport.presentRecordingSaveFailureAlert(error: error, temporaryURL: tempURL) != .chooseAnotherLocation {
                     return
                 }
+                continue
             }
+            try? store.remove(id: m.id)
+            completeCurrent()
+            return
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if currentManifest != nil {
+            completeCurrent()
         }
     }
 
@@ -109,6 +116,7 @@ final class RecordingRecoveryCoordinator {
     }
 
     private func completeCurrent() {
+        window?.delegate = nil
         window?.orderOut(nil); window = nil; currentManifest = nil
         if !pending.isEmpty { pending.removeFirst() }
         presentNext()

@@ -277,7 +277,6 @@ final class ApplePermissionCenterTests: XCTestCase {
         var resolvedCount = 0
         let guide = PermissionDragGuidePanelController(
             planProvider: { PermissionCenterModel.plan(for: input) },
-            onReopenSystemSettings: { _ in },
             onRestartApp: {},
             onPermissionResolved: { resolvedCount += 1 },
             appBundleURLProvider: { URL(fileURLWithPath: "/Applications/DoraZoom.app") }
@@ -320,7 +319,6 @@ final class ApplePermissionCenterTests: XCTestCase {
         )
         let guide = PermissionDragGuidePanelController(
             planProvider: { PermissionCenterModel.plan(for: input) },
-            onReopenSystemSettings: { _ in },
             onRestartApp: {},
             appBundleURLProvider: { URL(fileURLWithPath: "/Applications/DoraZoom.app") }
         )

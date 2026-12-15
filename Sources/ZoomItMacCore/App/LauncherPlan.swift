@@ -75,17 +75,7 @@ enum LauncherStartupPolicy {
 enum ShortcutBadgeFormatter {
     static func format(keyCode: Int, rawModifiers: UInt) -> String? {
         guard !(keyCode == 0 && rawModifiers == 0) else { return nil }
-        var prefix = ""
-        if rawModifiers & (1 << 18) != 0 { prefix += "⌃" }
-        if rawModifiers & (1 << 19) != 0 { prefix += "⌥" }
-        if rawModifiers & (1 << 17) != 0 { prefix += "⇧" }
-        if rawModifiers & (1 << 20) != 0 { prefix += "⌘" }
-        let key = keyNames[keyCode] ?? AppLocalization.format(
-            "settings.shortcuts.unknown_key",
-            defaultValue: "Key %d",
-            keyCode
-        )
-        return prefix + key
+        return VirtualKeyCode.formatShortcut(keyCode: keyCode, rawModifiers: rawModifiers)
     }
 
     static var keyNames: [Int: String] { VirtualKeyCode.displayNames }

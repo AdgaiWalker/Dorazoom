@@ -23,7 +23,6 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
     ]
 
     private let planProvider: () -> PermissionCenterPlan
-    private let onReopenSystemSettings: (PermissionCenterKind) -> Void
     private let onRestartApp: () -> Void
     private let onPermissionResolved: () -> Void
     private let appBundleURLProvider: () -> URL
@@ -37,9 +36,11 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
     private(set) var pendingRequestKind: PermissionCenterKind?
     private(set) var didDropAppIntoSettings = false
 
-    private var pollTimer: Timer?
-    private var pendingRequestTimeoutWorkItem: DispatchWorkItem?
-    private var workspaceObserver: NSObjectProtocol?
+    private nonisolated(unsafe) var pollTimer: Timer?
+    private nonisolated(unsafe) var pendingRequestTimeoutWorkItem: DispatchWorkItem?
+    private nonisolated(unsafe) var autoCloseWorkItem: DispatchWorkItem?
+    private nonisolated(unsafe) var reanchorWorkItems: [DispatchWorkItem] = []
+    private nonisolated(unsafe) var workspaceObserver: NSObjectProtocol?
     private var lastAnchoredSettingsFrame: NSRect?
     private var userManuallyMovedPanel = false
     private var isProgrammaticallyPositioning = false
@@ -73,7 +74,6 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
 
     init(
         planProvider: @escaping () -> PermissionCenterPlan,
-        onReopenSystemSettings: @escaping (PermissionCenterKind) -> Void,
         onRestartApp: @escaping () -> Void,
         onPermissionResolved: @escaping () -> Void = {},
         appBundleURLProvider: @escaping () -> URL = { Bundle.main.bundleURL },
@@ -82,7 +82,6 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         onRevealAppInFinder: @escaping (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     ) {
         self.planProvider = planProvider
-        self.onReopenSystemSettings = onReopenSystemSettings
         self.onRestartApp = onRestartApp
         self.onPermissionResolved = onPermissionResolved
         self.appBundleURLProvider = appBundleURLProvider
@@ -113,6 +112,10 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         pendingRequestKind = nil
         pendingRequestTimeoutWorkItem?.cancel()
         pendingRequestTimeoutWorkItem = nil
+        autoCloseWorkItem?.cancel()
+        autoCloseWorkItem = nil
+        reanchorWorkItems.forEach { $0.cancel() }
+        reanchorWorkItems.removeAll()
         activeKind = kind
         lastAnchoredSettingsFrame = nil
         userManuallyMovedPanel = false
@@ -128,10 +131,14 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         startPolling()
 
         for delay in [0.35, 0.85] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, let panel = self.panel, !self.isHiddenForUnrelatedApp else { return }
-                self.anchorPanelToSystemSettings(panel, force: false)
+            let item = DispatchWorkItem { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, let panel = self.panel, !self.isHiddenForUnrelatedApp, !self.userManuallyMovedPanel else { return }
+                    self.anchorPanelToSystemSettings(panel, force: false)
+                }
             }
+            reanchorWorkItems.append(item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
         }
     }
 
@@ -151,10 +158,15 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         if state == .ready {
             stopPolling()
             onPermissionResolved()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
-                guard let self, self.displayedState == .ready else { return }
-                self.close()
+            autoCloseWorkItem?.cancel()
+            let closeWork = DispatchWorkItem { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, self.displayedState == .ready else { return }
+                    self.close()
+                }
             }
+            autoCloseWorkItem = closeWork
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4, execute: closeWork)
         } else if state == .restartRequired {
             onPermissionResolved()
         }
@@ -199,9 +211,23 @@ final class PermissionDragGuidePanelController: NSObject, NSWindowDelegate {
         pendingRequestKind = nil
         pendingRequestTimeoutWorkItem?.cancel()
         pendingRequestTimeoutWorkItem = nil
+        autoCloseWorkItem?.cancel()
+        autoCloseWorkItem = nil
+        reanchorWorkItems.forEach { $0.cancel() }
+        reanchorWorkItems.removeAll()
         didDropAppIntoSettings = false
         removeWorkspaceObserver()
         panel?.close()
+    }
+
+    deinit {
+        pollTimer?.invalidate()
+        pendingRequestTimeoutWorkItem?.cancel()
+        autoCloseWorkItem?.cancel()
+        reanchorWorkItems.forEach { $0.cancel() }
+        if let workspaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver)
+        }
     }
 
     func windowDidMove(_ notification: Notification) {
@@ -478,6 +504,14 @@ private final class NativeAppDragSourceView: NSView, NSDraggingSource {
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .openHand)
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil, didPushClosedHand {
+            NSCursor.pop()
+            didPushClosedHand = false
+        }
     }
 
     override func mouseEntered(with event: NSEvent) { isHovered = true }

@@ -128,8 +128,7 @@ final class SnipController {
     private var cursorLease: CrosshairCursorLease?
     private var previousRegionMemory = PreviousRegionSnipMemory()
     private var windowTargetSelectionController: WindowTargetSelectionController?
-    private var previousFrontmostApp: NSRunningApplication?
-    private var stashedBackgroundWindows: [NSWindow] = []
+    private let backgroundWindowStasher = BackgroundWindowStasher()
 
     init(captureService: ScreenCaptureService, displayManager: DisplayManager, permissionService: PermissionService,
          settingsStore: SettingsStore, fileAccess: FileAccessService = FileAccessService(),
@@ -214,32 +213,10 @@ final class SnipController {
         w.backgroundColor = .clear; w.isOpaque = false; w.isReleasedWhenClosed = false
         let view = SnipSelectionView(frame: CGRect(origin: .zero, size: frame.display.frame.size), image: frame.image)
         view.onComplete = { [weak self] in self?.handleSelection($0) }
-        stashBackgroundWindowsIfInactive(excluding: w)
+        backgroundWindowStasher.stashIfInactive(excluding: w)
         w.contentView = view; w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); w.makeFirstResponder(view)
         let lease = CrosshairCursorLease(window: w, purpose: action.pointerPurpose); lease.activate()
         cursorLease = lease; window = w
-    }
-
-    private func stashBackgroundWindowsIfInactive(excluding overlay: NSWindow) {
-        let front = NSWorkspace.shared.frontmostApplication
-        guard front?.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
-            previousFrontmostApp = nil
-            stashedBackgroundWindows = []
-            return
-        }
-        previousFrontmostApp = front
-        let background = NSApp.windows.filter { $0 !== overlay && $0.isVisible && $0.level == .normal }
-        stashedBackgroundWindows = background
-        for win in background { win.orderOut(nil) }
-    }
-
-    private func restorePreviousAppAndBackgroundWindows() {
-        let windows = stashedBackgroundWindows
-        stashedBackgroundWindows = []
-        let prevApp = previousFrontmostApp
-        previousFrontmostApp = nil
-        for win in windows { win.orderBack(nil) }
-        prevApp?.activate()
     }
 
     private func handleSelection(_ rect: CGRect?) {
@@ -270,7 +247,7 @@ final class SnipController {
 
     private func finish() {
         capturedFrame = nil
-        restorePreviousAppAndBackgroundWindows()
+        backgroundWindowStasher.restore()
         let cb = onFinished
         onFinished = nil
         cb?()

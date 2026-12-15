@@ -51,6 +51,8 @@ final class ModeCoordinator {
     }
     private var modeBeforeTyping: AppMode = .staticZoom
     private var isActivatingOverlay = false
+    private var isActivatingBreakTimer = false
+    private var overlaySessionID: UInt64 = 0
     private var isExiting = false
     private var isAutoRedacting = false
     private var isSharingLink = false
@@ -188,10 +190,11 @@ final class ModeCoordinator {
         guard mode == .staticZoom || mode == .drawOnly || mode == .liveZoom, !isExiting, !isAutoRedacting else { return }
         guard let scanTarget = overlayController.captureImageForSecretScan() else { return }
         isAutoRedacting = true
+        let expectedSession = overlaySessionID
         Task { @MainActor [weak self] in
             defer { self?.isAutoRedacting = false }
             let viewRects = await SecretRedactionScanner.scanImage(scanTarget.image, contentSize: scanTarget.viewportSize)
-            guard let self, self.mode != .idle, !self.isExiting else { return }
+            guard let self, self.overlaySessionID == expectedSession, self.mode != .idle, !self.isExiting else { return }
             let contentRects = viewRects.map(scanTarget.mapViewRectToContent)
             let applied = self.annotationController.applyBatchRedactions(contentRects, tool: .redact)
             if applied > 0 {
@@ -226,13 +229,15 @@ final class ModeCoordinator {
 
         let uploader = shareLinkUploader
         let lang = Locale.preferredLanguages.first
+        let expectedSession = overlaySessionID
         Task { @MainActor [weak self] in
             defer { self?.isSharingLink = false }
             do {
                 let result = try await uploader.upload(pngData: pngData, source: "macos", lang: lang)
                 guard let self else { return }
                 _ = self.copyStringToPasteboard(result.url.absoluteString)
-                if self.mode == .staticZoom || self.mode == .drawOnly || self.mode == .liveZoom, !self.isExiting {
+                if self.overlaySessionID == expectedSession,
+                   self.mode == .staticZoom || self.mode == .drawOnly || self.mode == .liveZoom, !self.isExiting {
                     self.animateExit()
                 }
                 self.feedbackAdapter.present(.completed(.shareLinkCopied))
@@ -246,7 +251,7 @@ final class ModeCoordinator {
     }
 
     private func activateOverlay(target: AppMode) {
-        guard !isActivatingOverlay else { return }
+        guard !isActivatingOverlay, !isActivatingBreakTimer else { return }
         guard mode == .idle else { animateExit(); return }
         guard ScreenRecordingPrompt.ensureGranted(permissionService, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
                                                   permissionArbiter: screenRecordingPermissionArbiter) else { return }
@@ -264,7 +269,8 @@ final class ModeCoordinator {
             defer { isActivatingOverlay = false }
             do {
                 let frame = try await captureDisplayForOverlay(display)
-                guard mode == .idle, !isExiting else { return }
+                guard mode == .idle, !isExiting, !isSnipping else { return }
+                overlaySessionID &+= 1
                 let s = settingsStore.load()
                 let isDrawOnly = target == .drawOnly
                 viewportController.configure(for: frame, initialZoom: isDrawOnly ? 1 : s.defaultZoomFactor)
@@ -291,7 +297,8 @@ final class ModeCoordinator {
                             self.overlayController.updateLiveFrame(liveFrame)
                         },
                         onStreamStopped: { [weak self] error in
-                            guard let self, self.mode == .liveZoom else { return }
+                            guard let self,
+                                  self.mode == .liveZoom || (self.mode == .typing && self.modeBeforeTyping == .liveZoom) else { return }
                             self.exitActiveMode()
                             if let error {
                                 self.feedbackAdapter.present(.error(error.localizedDescription))
@@ -301,7 +308,8 @@ final class ModeCoordinator {
                     liveCaptureSession = session
                     let excluded = [overlayController.overlayWindowNumber, recordingController.webcamWindowNumberForScreenCaptureExclusion].compactMap { $0 }
                     try await session.start(display: display, excludingWindowNumbers: excluded)
-                    guard mode == .liveZoom, !isExiting else {
+                    guard mode == .liveZoom || (mode == .typing && modeBeforeTyping == .liveZoom), !isExiting else {
+                        await session.stop()
                         stopLiveCapture()
                         return
                     }
@@ -369,12 +377,13 @@ final class ModeCoordinator {
     }
 
     private func exitActiveMode() {
+        overlaySessionID &+= 1
         if mode == .breakTimer { breakTimerController.close(); mode = .idle; isExiting = false; return }
         stopLiveCapture(); overlayController.close(); annotationController.reset(); mode = .idle; isExiting = false
     }
 
     private func startSnip(action: SnipAction) {
-        guard !isSnipping else { NSSound.beep(); return }
+        guard !isSnipping, !isActivatingOverlay, !isActivatingBreakTimer else { NSSound.beep(); return }
         switch action {
         case .copyImage: feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToClipboard)))
         case .saveImage: feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToFile)))
@@ -424,15 +433,23 @@ final class ModeCoordinator {
 
     private func togglePanorama(save: Bool) {
         feedbackAdapter.present(.modeEntered(.panorama(save: save)))
-        panoramaController.onWillShowSaveDialog = { [weak self] in if let self, self.mode != .idle { self.exitActiveMode() } }
+        panoramaController.onWillShowSaveDialog = { [weak self] in
+            if let self, self.mode != .idle {
+                self.overlayController.prepareForPresentedWindow()
+                self.exitActiveMode()
+            }
+        }
         panoramaController.toggle(save: save) { _ in }
     }
 
     private func toggleBreakTimer() {
         if mode == .breakTimer { breakTimerController.close(); mode = .idle; isExiting = false; return }
+        guard !isActivatingBreakTimer, !isActivatingOverlay, !isSnipping else { return }
         guard mode == .idle else { animateExit(); return }
+        isActivatingBreakTimer = true
         feedbackAdapter.present(.modeEntered(.timer))
         Task { @MainActor in
+            defer { isActivatingBreakTimer = false }
             do { try await breakTimerController.begin(settings: settingsStore.load()) { [weak self] in self?.mode = .idle }; mode = .breakTimer }
             catch { feedbackAdapter.present(.error(error.localizedDescription)) }
         }

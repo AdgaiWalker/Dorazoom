@@ -102,7 +102,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let dragGuide = PermissionDragGuidePanelController(
             planProvider: { permissionAdapter.plan() },
-            onReopenSystemSettings: { permissionAdapter.perform($0, action: .openSystemSettings) },
             onRestartApp: { permissionAdapter.perform(.screenCapture, action: .restartApp) },
             onPermissionResolved: { [weak self] in
                 permissionCenterCoordinator?.applicationBecameActive()

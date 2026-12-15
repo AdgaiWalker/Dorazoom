@@ -3,11 +3,6 @@ import CoreMedia
 import IOSurface
 @preconcurrency import ScreenCaptureKit
 
-/// A CGImage that is safe to hand across concurrency domains.
-struct SendableCGImage: @unchecked Sendable {
-    let image: CGImage
-}
-
 /// Zero-copy live video frame backed directly by the ScreenCaptureKit GPU
 /// `IOSurface`. Preview layers bind `surface` directly to `CALayer.contents`
 /// with zero GPU→CPU readback; `makeCGImage()` materializes a `CGImage` lazily
@@ -24,10 +19,29 @@ struct LiveVideoFrame: @unchecked Sendable {
         self.surface = ioSurface
     }
 
-    func makeCGImage() -> CGImage? {
+    var width: Int { CVPixelBufferGetWidth(pixelBuffer) }
+    var height: Int { CVPixelBufferGetHeight(pixelBuffer) }
+
+    /// Materializes a Display P3-preserving `CGImage`, optionally cropping to a
+    /// top-left-origin pixel rectangle (`y = 0` at top of frame).
+    func makeCGImage(croppingToTopLeftRect pixelRect: CGRect? = nil) -> CGImage? {
         let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
         let colorSpace = SharedGPUContext.preferredColorSpace(for: ciImage)
-        return SharedGPUContext.renderCGImage(ciImage, from: ciImage.extent, colorSpace: colorSpace)
+        let extent: CGRect
+        if let pixelRect {
+            let flipped = CGRect(
+                x: pixelRect.minX,
+                y: ciImage.extent.height - pixelRect.maxY,
+                width: pixelRect.width,
+                height: pixelRect.height
+            )
+            let clipped = flipped.intersection(ciImage.extent).integral
+            guard !clipped.isNull, !clipped.isEmpty else { return nil }
+            extent = clipped
+        } else {
+            extent = ciImage.extent
+        }
+        return SharedGPUContext.renderCGImage(ciImage, from: extent, colorSpace: colorSpace)
     }
 }
 
@@ -73,6 +87,7 @@ final class LatestFrameSlot<Value: Sendable>: @unchecked Sendable {
 /// revocations never freeze the overlay silently.
 final class LiveCaptureSession: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private var stream: SCStream?
+    private var isStopped = false
     private let sampleQueue = DispatchQueue(label: "com.zoomitmac.livecapture", qos: .userInteractive)
     private let frameSlot = LatestFrameSlot<LiveVideoFrame>()
     private let frameHandler: @MainActor (LiveVideoFrame) -> Void
@@ -89,7 +104,9 @@ final class LiveCaptureSession: NSObject, SCStreamOutput, SCStreamDelegate, @unc
 
     @MainActor
     func start(display: DisplayDescriptor, excludingWindowNumbers: [Int] = []) async throws {
+        isStopped = false
         let content = try await DisplayCaptureEngine.shared.shareableContent(excludingDesktopWindows: false)
+        if isStopped { return }
         guard let captureDisplay = content.displays.first(where: { $0.displayID == display.id }) else {
             throw ScreenCaptureError.displayNotFound
         }
@@ -103,16 +120,22 @@ final class LiveCaptureSession: NSObject, SCStreamOutput, SCStreamDelegate, @unc
         configuration.height = Int(display.frame.height * display.scaleFactor)
         configuration.showsCursor = false
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
-        configuration.queueDepth = 3
+        configuration.queueDepth = 4
         configuration.minimumFrameInterval = CMTime(value: 1, timescale: 60)
 
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
         try await stream.startCapture()
+        if isStopped {
+            try? await stream.stopCapture()
+            return
+        }
         self.stream = stream
     }
 
+    @MainActor
     func stop() async {
+        isStopped = true
         frameSlot.clear()
         guard let stream else { return }
         self.stream = nil

@@ -17,24 +17,57 @@ final class AnnotationController {
     var typingRightAligned = false
     var typingFontName = ""
 
-    private var annotations: [Annotation] = [] { didSet { cachedRenderPlan = nil } }
+    private var annotations: [Annotation] = [] { didSet { invalidateCommittedCache() } }
     private var undoGroupSizes: [Int] = []
     private var inProgress: Annotation? { didSet { cachedRenderPlan = nil } }
-    private var textAnnotationIndex: Int? { didSet { cachedRenderPlan = nil } }
+    private var textAnnotationIndex: Int? { didSet { invalidateCommittedCache() } }
     private var clearedSnapshot: ClearedCanvasSnapshot?
     private var insertionPoint = CGPoint(x: 120, y: 120)
     private var nextCalloutNumber = 1
+    private var cachedCommittedOps: [AnnotationRenderOperation]?
     private var cachedRenderPlan: [AnnotationRenderOperation]?
-    var isTypingDraftPresentedByNativeEditor = false { didSet { cachedRenderPlan = nil } }
+    private var cachedSmoothPaths: [Int: CGPath] = [:]
+    var isTypingDraftPresentedByNativeEditor = false { didSet { invalidateCommittedCache() } }
 
     var annotationSnapshot: [Annotation] { annotations }
     var inProgressSnapshot: Annotation? { inProgress }
     var canUndo: Bool { !annotations.isEmpty || clearedSnapshot != nil }
+    var hasVisibleContent: Bool { !annotations.isEmpty || inProgress != nil }
+
+    private func invalidateCommittedCache() {
+        cachedCommittedOps = nil
+        cachedRenderPlan = nil
+        cachedSmoothPaths.removeAll(keepingCapacity: true)
+    }
+
+    private func committedOperations(excludingNativeDraft: Bool) -> [AnnotationRenderOperation] {
+        let shouldExclude = excludingNativeDraft
+            && isTypingDraftPresentedByNativeEditor
+            && textAnnotationIndex.map { annotations.indices.contains($0) } == true
+        if excludingNativeDraft, let cachedCommittedOps {
+            return cachedCommittedOps
+        }
+        let source: [Annotation] = shouldExclude
+            ? annotations.enumerated().compactMap { $0.offset == textAnnotationIndex ? nil : $0.element }
+            : annotations
+        let ops = AnnotationRenderPlan.operations(for: source)
+        if excludingNativeDraft {
+            cachedCommittedOps = ops
+        }
+        return ops
+    }
 
     var renderPlanSnapshot: [AnnotationRenderOperation] {
         if let cachedRenderPlan { return cachedRenderPlan }
-        let plan = AnnotationRenderPlan.operations(for: allAnnotationsForRendering)
-        cachedRenderPlan = plan; return plan
+        let committed = committedOperations(excludingNativeDraft: true)
+        let plan: [AnnotationRenderOperation]
+        if let inProgress {
+            plan = committed + AnnotationRenderPlan.operations(for: [inProgress])
+        } else {
+            plan = committed
+        }
+        cachedRenderPlan = plan
+        return plan
     }
 
     var privacyRenderPlanSnapshot: [AnnotationRenderOperation] { renderPlanSnapshot.filter(\.isPrivacy) }
@@ -196,25 +229,73 @@ final class AnnotationController {
         textAnnotationIndex = annotations.indices.last
     }
 
-    private var allAnnotationsForRendering: [Annotation] {
-        let committed = (isTypingDraftPresentedByNativeEditor && textAnnotationIndex.map { annotations.indices.contains($0) } == true)
-            ? annotations.enumerated().compactMap { $0.offset == textAnnotationIndex ? nil : $0.element }
-            : annotations
-        return committed + (inProgress.map { [$0] } ?? [])
-    }
+    func render(in context: CGContext, bounds: CGRect, includesPrivacyPreview: Bool, includesNativeTypingDraft: Bool = false) {
+        let committedOps = committedOperations(excludingNativeDraft: !includesNativeTypingDraft)
+        let inProgressOps = inProgress.map { AnnotationRenderPlan.operations(for: [$0]) } ?? []
+        let allOps = committedOps + inProgressOps
 
-    func render(in context: CGContext, bounds: CGRect, includesPrivacyPreview: Bool) {
-        let ops = renderPlanSnapshot.filter { includesPrivacyPreview || !$0.isPrivacy }
-        let highlights = ops.filter(\.isHighlight)
-        if !highlights.isEmpty {
-            context.saveGState(); context.setAlpha(AnnotationStyle.highlightAlpha); context.beginTransparencyLayer(auxiliaryInfo: nil)
-            for op in highlights { render(op, in: context, forceOpaque: true) }
-            context.endTransparencyLayer(); context.restoreGState()
+        var highlightIndices: [Int] = []
+        var highlightBounds = CGRect.null
+        var nonHighlightIndices: [Int] = []
+        nonHighlightIndices.reserveCapacity(allOps.count)
+
+        for (index, op) in allOps.enumerated() {
+            if !includesPrivacyPreview && op.isPrivacy { continue }
+            if op.isHighlight {
+                highlightIndices.append(index)
+                let opBounds = Self.boundingRect(for: op)
+                if !opBounds.isNull {
+                    highlightBounds = highlightBounds.union(opBounds)
+                }
+            } else {
+                nonHighlightIndices.append(index)
+            }
         }
-        for op in ops where !op.isHighlight { render(op, in: context) }
+
+        if !highlightIndices.isEmpty {
+            context.saveGState()
+            context.setAlpha(AnnotationStyle.highlightAlpha)
+            if !highlightBounds.isNull && highlightBounds.width > 0 && highlightBounds.height > 0 {
+                context.beginTransparencyLayer(in: highlightBounds, auxiliaryInfo: nil)
+            } else {
+                context.beginTransparencyLayer(auxiliaryInfo: nil)
+            }
+            for idx in highlightIndices {
+                render(allOps[idx], opIndex: idx, committedCount: committedOps.count, in: context, forceOpaque: true)
+            }
+            context.endTransparencyLayer()
+            context.restoreGState()
+        }
+        for idx in nonHighlightIndices {
+            render(allOps[idx], opIndex: idx, committedCount: committedOps.count, in: context)
+        }
     }
 
-    private func render(_ op: AnnotationRenderOperation, in ctx: CGContext, forceOpaque: Bool = false) {
+    private static func boundingRect(for op: AnnotationRenderOperation) -> CGRect {
+        guard let first = op.points.first else { return .null }
+        var minX = first.x, maxX = first.x, minY = first.y, maxY = first.y
+        for p in op.points.dropFirst() {
+            if p.x < minX { minX = p.x }
+            if p.x > maxX { maxX = p.x }
+            if p.y < minY { minY = p.y }
+            if p.y > maxY { maxY = p.y }
+        }
+        let pad = max(4, op.style.rootWidth * 1.5 + 8)
+        return CGRect(x: minX - pad, y: minY - pad, width: (maxX - minX) + pad * 2, height: (maxY - minY) + pad * 2)
+    }
+
+    private func smoothPath(for op: AnnotationRenderOperation, opIndex: Int, committedCount: Int) -> CGPath {
+        if opIndex < committedCount, let cached = cachedSmoothPaths[opIndex] {
+            return cached
+        }
+        let path = StrokePathBuilder.smoothPath(for: op.points)
+        if opIndex < committedCount {
+            cachedSmoothPaths[opIndex] = path
+        }
+        return path
+    }
+
+    private func render(_ op: AnnotationRenderOperation, opIndex: Int, committedCount: Int, in ctx: CGContext, forceOpaque: Bool = false) {
         guard let first = op.points.first else { return }
         let color = op.style.color.nsColor.withAlphaComponent(forceOpaque ? 1 : op.style.alpha)
         ctx.setStrokeColor(color.cgColor); ctx.setFillColor(color.cgColor)
@@ -236,7 +317,7 @@ final class AnnotationController {
                 ctx.setFillColor(previewColor.cgColor)
                 ctx.fillEllipse(in: CGRect(x: first.x - r, y: first.y - r, width: op.style.rootWidth, height: op.style.rootWidth))
             } else {
-                let path = StrokePathBuilder.smoothPath(for: op.points)
+                let path = smoothPath(for: op, opIndex: opIndex, committedCount: committedCount)
                 if isSolidPen {
                     strokeWithOpticalHalo(path: path, width: op.style.rootWidth, color: op.style.color, strokeColor: previewColor, in: ctx)
                 } else {
@@ -310,6 +391,8 @@ final class AnnotationController {
         }
     }
 
+    /// Draws a crisp optical contrast halo + primary stroke in 2 fast CoreGraphics
+    /// passes without invoking the expensive CPU Gaussian shadow rasterizer.
     private func strokeWithOpticalHalo(
         path: CGPath,
         width: CGFloat,
@@ -317,19 +400,15 @@ final class AnnotationController {
         strokeColor: NSColor,
         in ctx: CGContext
     ) {
+        let haloWidth = width + max(2.2, width * 0.34)
         ctx.saveGState()
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
-        ctx.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 3.0, color: NSColor.black.withAlphaComponent(0.22).cgColor)
         ctx.setStrokeColor(Self.opticalHaloColor(for: color).cgColor)
-        ctx.setLineWidth(width + max(2.0, width * 0.32))
+        ctx.setLineWidth(haloWidth)
         ctx.addPath(path)
         ctx.strokePath()
-        ctx.restoreGState()
 
-        ctx.saveGState()
-        ctx.setLineCap(.round)
-        ctx.setLineJoin(.round)
         ctx.setStrokeColor(strokeColor.cgColor)
         ctx.setLineWidth(width)
         ctx.addPath(path)
@@ -406,20 +485,23 @@ final class AnnotationController {
         let head = CGMutablePath()
         head.move(to: tip); head.addLine(to: left); head.addLine(to: mid); head.addLine(to: right); head.closeSubpath()
 
-        // Optical halo + subtle elevation shadow under both shaft and head
+        // Dual-tier optical halo without CPU Gaussian shadow pass
         ctx.saveGState()
         ctx.setLineCap(.round); ctx.setLineJoin(.round)
-        ctx.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 3.5, color: NSColor.black.withAlphaComponent(0.26).cgColor)
-        ctx.setStrokeColor(Self.opticalHaloColor(for: annotationColor).cgColor)
-        ctx.setLineWidth(width + max(2.0, width * 0.32))
+        let haloDelta = max(2.0, width * 0.32)
+        ctx.setStrokeColor(NSColor.black.withAlphaComponent(0.12).cgColor)
+        ctx.setLineWidth(width + haloDelta + 3.0)
         ctx.addPath(shaft); ctx.strokePath()
-        ctx.setLineWidth(max(2.0, width * 0.32))
+        ctx.setLineWidth(haloDelta + 3.0)
         ctx.addPath(head); ctx.strokePath()
-        ctx.restoreGState()
+
+        ctx.setStrokeColor(Self.opticalHaloColor(for: annotationColor).cgColor)
+        ctx.setLineWidth(width + haloDelta)
+        ctx.addPath(shaft); ctx.strokePath()
+        ctx.setLineWidth(haloDelta)
+        ctx.addPath(head); ctx.strokePath()
 
         // Crisp primary shaft + filled head
-        ctx.saveGState()
-        ctx.setLineCap(.round); ctx.setLineJoin(.round)
         ctx.setStrokeColor(color.cgColor); ctx.setLineWidth(width)
         ctx.addPath(shaft); ctx.strokePath()
         ctx.setFillColor(color.cgColor)

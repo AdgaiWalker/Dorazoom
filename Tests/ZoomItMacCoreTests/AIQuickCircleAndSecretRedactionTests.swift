@@ -324,4 +324,31 @@ final class AIQuickCircleAndSecretRedactionTests: XCTestCase {
             }
         }
     }
+
+    func testOverlappingSecretSpansMergeFailClosedWithoutDroppingTrailingSecret() {
+        // Password assignment overlaps an email address inside the credential value;
+        // fail-closed span merging must cover the full union rather than dropping the tail.
+        let line = "password=user.13800138000@example.com"
+        let obs = RecognizedTextBox(text: line, boundingBox: CGRect(x: 0, y: 0, width: 400, height: 20))
+        let matches = SecretRedactionScanner.detectSecrets(in: [obs])
+        XCTAssertEqual(matches.count, 1)
+        XCTAssertEqual(matches[0].matchedText, "user.13800138000@example.com")
+    }
+
+    func testSharedGPUContextPreferredColorSpaceRejectsExtendedRangeHDRAndKeeps8BitDisplayP3() throws {
+        let extendedP3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.extendedDisplayP3))
+        let resolved = SharedGPUContext.preferredColorSpace(for: extendedP3)
+        XCTAssertFalse(CGColorSpaceUsesExtendedRange(resolved), "8-bit CGContext cannot use extended-range HDR color spaces")
+        XCTAssertEqual(resolved.name, CGColorSpace.displayP3)
+        let ctx = CGContext(
+            data: nil,
+            width: 32,
+            height: 32,
+            bitsPerComponent: 8,
+            bytesPerRow: 32 * 4,
+            space: resolved,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+        XCTAssertNotNil(ctx, "Resolved preferredColorSpace must always construct a valid 8-bit CGContext")
+    }
 }
