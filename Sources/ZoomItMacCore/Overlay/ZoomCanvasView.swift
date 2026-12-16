@@ -689,7 +689,12 @@ final class ZoomCanvasView: NSView {
         }
     }
 
+    func commitActiveTextEditingIfNeeded() {
+        endTextEditingSession()
+    }
+
     func triggerCopyToAIAndExit() {
+        commitActiveTextEditingIfNeeded()
         if !annotationController.annotationSnapshot.isEmpty {
             copySmartCroppedContextToPasteboard()
         } else if let img = captureViewportImage() {
@@ -876,7 +881,8 @@ final class ZoomCanvasView: NSView {
     /// Captures the P3-preserving smart-cropped annotated image, or the full viewport
     /// image when no annotations are present, for 1-click viral share links (`⌘⇧L`).
     func captureShareImage() -> CGImage? {
-        annotationController.annotationSnapshot.isEmpty
+        commitActiveTextEditingIfNeeded()
+        return annotationController.annotationSnapshot.isEmpty
             ? captureViewportImage()
             : captureSmartCroppedViewportImage()
     }
@@ -942,6 +948,7 @@ final class ZoomCanvasView: NSView {
     }
 
     private func emitContextSnapshot(intent: String, artifactRef: String? = nil) {
+        commitActiveTextEditingIfNeeded()
         didEmitContextInSession = true
         guard let cleanContext = captureCleanViewportImageForContext(),
               let onContextCapture = onContextArtifactCaptured else { return }
@@ -959,6 +966,7 @@ final class ZoomCanvasView: NSView {
     }
 
     private func copySmartCroppedContextToPasteboard() {
+        commitActiveTextEditingIfNeeded()
         guard let img = captureSmartCroppedViewportImage() else { return }
         didEmitContextInSession = true
         let annotations = annotationController.annotationSnapshot

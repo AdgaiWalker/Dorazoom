@@ -22,7 +22,9 @@ final class ModeCoordinator {
         settingsStore: settingsStore, fileAccess: fileAccess, permissionRelaunchCoordinator: permissionRelaunchCoordinator,
         screenRecordingPermissionArbiter: screenRecordingPermissionArbiter, windowCaptureService: windowCaptureService,
         onPasteboardOutput: { [weak self] in self?.handleSnipPasteboardOutput($0) },
-        onSnipCaptured: { [weak self] image, action in self?.recordSnipPersonalContext(image: image, action: action) }
+        onSnipCaptured: { [weak self] image, action, targetPID in
+            self?.recordSnipPersonalContext(image: image, action: action, targetProcessID: targetPID)
+        }
     )
     private lazy var recordingController = RecordingController(
         captureService: captureService, windowCaptureService: windowCaptureService, displayManager: displayManager, permissionService: permissionService,
@@ -421,6 +423,7 @@ final class ModeCoordinator {
 
     private func animateExit() {
         guard mode != .idle, !isExiting else { return }
+        overlayController.commitActiveTextEditingIfNeeded()
         if !didRecordContextInCurrentOverlaySession,
            !overlayController.hasEmittedContextInSession,
            !annotationController.annotationSnapshot.isEmpty,
@@ -539,6 +542,10 @@ final class ModeCoordinator {
         if let front = NSWorkspace.shared.frontmostApplication {
             updateLastExternalScene(from: front)
         }
+        if lastExternalScene == nil, let fallback = PersonalContextStore.frontmostExternalScene() {
+            lastExternalPID = fallback.pid
+            lastExternalScene = fallback.scene
+        }
         workspaceActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
@@ -574,16 +581,36 @@ final class ModeCoordinator {
         if let front = NSWorkspace.shared.frontmostApplication {
             updateLastExternalScene(from: front)
         }
-        if let pid = lastExternalPID,
-           let freshTitle = PersonalContextStore.frontmostWindowTitle(forProcessID: pid) {
+        if lastExternalScene == nil, let fallback = PersonalContextStore.frontmostExternalScene() {
+            lastExternalPID = fallback.pid
+            lastExternalScene = fallback.scene
+        } else if let pid = lastExternalPID,
+                  let freshTitle = PersonalContextStore.frontmostWindowTitle(forProcessID: pid) {
             lastExternalScene?.windowTitle = freshTitle
         }
         activeContextScene = lastExternalScene
     }
 
-    private func recordSnipPersonalContext(image: CGImage, action: SnipAction) {
+    private func recordSnipPersonalContext(
+        image: CGImage,
+        action: SnipAction,
+        targetProcessID: pid_t? = nil
+    ) {
         guard settingsStore.load().rememberAppHabits else { return }
-        let scene = activeContextScene ?? lastExternalScene ?? PersonalContextScene(appID: "unknown", appName: "Unknown")
+        let resolvedScene: PersonalContextScene
+        if let pid = targetProcessID,
+           let app = NSRunningApplication(processIdentifier: pid),
+           let bundleID = app.bundleIdentifier,
+           !bundleID.isEmpty {
+            resolvedScene = PersonalContextScene(
+                appID: bundleID,
+                appName: app.localizedName ?? bundleID,
+                windowTitle: PersonalContextStore.frontmostWindowTitle(forProcessID: pid)
+            )
+        } else {
+            resolvedScene = activeContextScene ?? lastExternalScene ?? PersonalContextScene(appID: "unknown", appName: "Unknown")
+        }
+        let scene = resolvedScene
         guard !PersonalContextStore.isBlacklisted(bundleID: scene.appID) else { return }
         let tStart = sessionStartDate ?? Date()
         let tEnd = Date()

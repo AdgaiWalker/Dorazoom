@@ -24,6 +24,7 @@ struct WindowSnipRequestPlan: Equatable, Sendable {
     var pixelWidth: Int
     var pixelHeight: Int
     var outputOperations: [SnipExportOperation]
+    var ownerProcessID: Int32 = 0
 }
 
 enum WindowSnipSessionState: Equatable, Sendable {
@@ -57,7 +58,8 @@ struct WindowSnipSession: Equatable, Sendable {
             includeShadow: includeShadow,
             pixelWidth: max(1, Int(target.frame.width * target.scaleFactor)),
             pixelHeight: max(1, Int(target.frame.height * target.scaleFactor)),
-            outputOperations: [.pasteboardImage]
+            outputOperations: [.pasteboardImage],
+            ownerProcessID: target.ownerProcessID
         )
     }
 

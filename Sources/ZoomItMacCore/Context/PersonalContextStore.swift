@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Darwin
 import Foundation
@@ -129,6 +130,55 @@ enum PersonalContextStore {
             if !trimmed.isEmpty {
                 return String(trimmed.prefix(140))
             }
+        }
+        return nil
+    }
+
+    /// Cold-start fallback when no external app activation has been observed yet:
+    /// finds the frontmost visible standard window belonging to another app.
+    /// Deliberately does NOT filter out blacklisted password managers so callers
+    /// fail-closed instead of misattributing to a background window.
+    static func frontmostExternalScene(
+        excludingProcessID ownPID: pid_t = ProcessInfo.processInfo.processIdentifier
+    ) -> (pid: pid_t, scene: PersonalContextScene)? {
+        guard !AppPresentation.isSilentTestMode else { return nil }
+        guard let list = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else {
+            return nil
+        }
+        let ownBundleID = Bundle.main.bundleIdentifier
+        let systemShellIDs: Set<String> = [
+            "com.apple.WindowManager",
+            "com.apple.dock",
+            "com.apple.controlcenter",
+            "com.apple.notificationcenterui"
+        ]
+        for info in list {
+            guard let pid = info[kCGWindowOwnerPID as String] as? Int32,
+                  pid > 0, pid != ownPID,
+                  (info[kCGWindowLayer as String] as? Int ?? -1) == 0,
+                  (info[kCGWindowAlpha as String] as? Double ?? 1.0) > 0,
+                  let app = NSRunningApplication(processIdentifier: pid),
+                  let bundleID = app.bundleIdentifier,
+                  !bundleID.isEmpty,
+                  bundleID != ownBundleID,
+                  bundleID != "com.duola.dorazoom",
+                  !systemShellIDs.contains(bundleID) else {
+                continue
+            }
+            let rawTitle = (info[kCGWindowName as String] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let title = (rawTitle?.isEmpty == false) ? String(rawTitle!.prefix(140)) : nil
+            return (
+                pid,
+                PersonalContextScene(
+                    appID: bundleID,
+                    appName: app.localizedName ?? bundleID,
+                    windowTitle: title
+                )
+            )
         }
         return nil
     }

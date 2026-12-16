@@ -198,6 +198,10 @@ final class OverlayWindowController {
 
     var hasEmittedContextInSession: Bool { canvasView?.didEmitContextInSession ?? false }
 
+    func commitActiveTextEditingIfNeeded() {
+        canvasView?.commitActiveTextEditingIfNeeded()
+    }
+
     func captureCleanImageForContext() -> (image: CGImage, annotations: [Annotation], viewportSize: CGSize)? {
         canvasView?.captureCleanViewportImageForContext()
     }

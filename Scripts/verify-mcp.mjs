@@ -519,7 +519,54 @@ async function main() {
     assert.equal(postClearData.count, 0);
     pass("dorazoom_clear_captures empties spool and reports removed count");
 
-    // 13. dorazoom_get_timeline: empty state, populated query + defensive redaction, and audit.jsonl 0600 logging.
+    // 13. Verify --help CLI & Chrome extension POST /handoff -> ~/.personal-context/events.jsonl mirroring.
+    const helpRes = spawnSync(process.execPath, [MCP_SCRIPT, "--help"], { encoding: "utf8" });
+    assert.equal(helpRes.status, 0, "--help must exit 0");
+    assert.ok((helpRes.stdout || "").includes("dorazoom_get_timeline"), "--help output missing dorazoom_get_timeline");
+
+    const mirroredEventsPath = path.join(contextDir, "events.jsonl");
+    assert.ok(fs.existsSync(mirroredEventsPath), "POST /handoff did not mirror extension capture to events.jsonl");
+    assert.equal(fs.statSync(mirroredEventsPath).mode & 0o777, 0o600, "Mirrored events.jsonl must have 0o600 permissions");
+    const extTimelineRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_timeline",
+      arguments: { since_hours: 24, app_id: "extension", limit: 10 },
+    });
+    const extTimelineText = extTimelineRes.result?.content?.[0]?.text || "";
+    assert.ok(extTimelineText.includes("Fix hero button contrast and alignment"), "Mirrored extension note missing in timeline");
+    assert.ok(extTimelineText.includes("https://app.example.com/pricing"), "Mirrored extension URL missing in timeline");
+    assert.ok(extTimelineText.includes("CTA text contrast too low"), "Mirrored extension callout missing in timeline");
+
+    // Verify macOS source does NOT double-write to events.jsonl, while extension secrets ARE redacted before disk write.
+    const countBeforeMacos = fs.readFileSync(mirroredEventsPath, "utf8").trim().split("\n").length;
+    const macosPost = await fetch(`http://127.0.0.1:${port}/handoff`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageBase64: TINY_PNG_BASE64, source: "macos", note: "Native drop" }),
+    });
+    assert.equal(macosPost.status, 201);
+    assert.equal(
+      fs.readFileSync(mirroredEventsPath, "utf8").trim().split("\n").length,
+      countBeforeMacos,
+      "source='macos' must not double-write into events.jsonl"
+    );
+    const extSecretPost = await fetch(`http://127.0.0.1:${port}/handoff`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "chrome-extension://test-ext" },
+      body: JSON.stringify({
+        imageBase64: TINY_PNG_BASE64,
+        source: "extension",
+        title: "Secrets Page",
+        note: "Leak check sk-live-secret1234567890abcdef1234",
+      }),
+    });
+    assert.equal(extSecretPost.status, 201);
+    const rawMirrored = fs.readFileSync(mirroredEventsPath, "utf8");
+    assert.ok(!rawMirrored.includes("sk-live-secret1234567890abcdef1234"), "Extension handoff leaked raw API key to events.jsonl!");
+    pass("POST /handoff mirrors redacted extension events to 0600 events.jsonl without duplicating macOS source");
+
+    // 14. dorazoom_get_timeline: empty state, populated query + defensive redaction, zero-oracle guard, and audit.jsonl 0600 logging.
+    fs.rmSync(mirroredEventsPath, { force: true });
+    fs.rmSync(path.join(contextDir, "audit.jsonl"), { force: true });
     const emptyTimeline = await primaryClient.request("tools/call", {
       name: "dorazoom_get_timeline",
       arguments: { since_hours: 24 },

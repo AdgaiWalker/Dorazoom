@@ -120,7 +120,7 @@ final class SnipController {
     private let screenRecordingPermissionArbiter: PermissionFlowArbiter
     private let windowCaptureService: WindowCaptureService
     private let onPasteboardOutput: ((SnipPasteboardOutput) -> Void)?
-    private let onSnipCaptured: ((_ image: CGImage, _ action: SnipAction) -> Void)?
+    private let onSnipCaptured: ((_ image: CGImage, _ action: SnipAction, _ targetProcessID: pid_t?) -> Void)?
 
     private var window: NSWindow?
     private var capturedFrame: CapturedFrame?
@@ -137,7 +137,7 @@ final class SnipController {
          screenRecordingPermissionArbiter: PermissionFlowArbiter = PermissionFlowArbiter(),
          windowCaptureService: WindowCaptureService,
          onPasteboardOutput: ((SnipPasteboardOutput) -> Void)? = nil,
-         onSnipCaptured: ((_ image: CGImage, _ action: SnipAction) -> Void)? = nil) {
+         onSnipCaptured: ((_ image: CGImage, _ action: SnipAction, _ targetProcessID: pid_t?) -> Void)? = nil) {
         self.captureService = captureService; self.displayManager = displayManager; self.permissionService = permissionService
         self.settingsStore = settingsStore; self.fileAccess = fileAccess
         self.permissionRelaunchCoordinator = permissionRelaunchCoordinator
@@ -201,7 +201,8 @@ final class SnipController {
         Task { @MainActor in
             do {
                 let img = try await windowCaptureService.capture(plan)
-                executeExport(image: img, operations: plan.outputOperations)
+                let targetPID: pid_t? = plan.ownerProcessID > 0 ? plan.ownerProcessID : nil
+                executeExport(image: img, operations: plan.outputOperations, targetProcessID: targetPID)
                 finishWindowSnip(.copied)
             } catch WindowCaptureError.windowDisappeared { finishWindowSnip(.windowDisappeared) }
             catch { AppPresentation.beep(); finishWindowSnip(.failed) }
@@ -238,8 +239,27 @@ final class SnipController {
         finish()
     }
 
-    private func executeExport(image: CGImage, operations: [SnipExportOperation]) {
-        onSnipCaptured?(image, action)
+    private func executeExport(
+        image: CGImage,
+        operations: [SnipExportOperation],
+        targetProcessID: pid_t? = nil
+    ) {
+        let isPureSaveDialog = operations.contains(.savePanel)
+            && !operations.contains(.pasteboardImage)
+            && !operations.contains(.directoryFile)
+        if isPureSaveDialog {
+            ImageExporter.makeSnipExecutor(
+                settings: settingsStore.load(),
+                fileAccess: fileAccess,
+                presentSavePanel: { [weak self, action = self.action] img in
+                    if ImageExporter.presentSavePanel(for: img) != nil {
+                        self?.onSnipCaptured?(img, action, targetProcessID)
+                    }
+                }
+            ).execute(image: image, operations: operations, onPasteboardOutput: { [onPasteboardOutput] in onPasteboardOutput?($0) })
+            return
+        }
+        onSnipCaptured?(image, action, targetProcessID)
         ImageExporter.makeSnipExecutor(settings: settingsStore.load(), fileAccess: fileAccess)
             .execute(image: image, operations: operations, onPasteboardOutput: { [onPasteboardOutput] in onPasteboardOutput?($0) })
     }

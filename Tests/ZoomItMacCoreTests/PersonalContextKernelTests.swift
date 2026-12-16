@@ -1081,6 +1081,40 @@ final class PersonalContextKernelTests: XCTestCase {
         XCTAssertEqual(preset, HabitProjection.Preset(tool: .arrow, color: .green))
     }
 
+    @MainActor
+    func testActiveTypingDraftCommitsIntoTypedNotesBeforeOverlayExit() throws {
+        let size = CGSize(width: 640, height: 400)
+        let img = renderDarkDesktopScene(size: size, fontSize: 13, rows: [(160, "A", "B", "C")])
+        let display = DisplayDescriptor(id: 1, frame: CGRect(origin: .zero, size: size), scaleFactor: 1)
+        let frame = CapturedFrame(image: img, display: display, pixelSize: size, timestamp: Date())
+        let viewport = ZoomViewportController()
+        viewport.configure(for: frame, initialZoom: 1)
+        let annotations = AnnotationController()
+        annotations.setInsertionPoint(CGPoint(x: 120, y: 120))
+        annotations.beginTypingSession(rightAligned: false)
+
+        let canvas = ZoomCanvasView(
+            frame: CGRect(origin: .zero, size: size),
+            capturedFrame: frame,
+            viewportController: viewport,
+            annotationController: annotations,
+            smoothImage: true,
+            commandSink: { _ in }
+        )
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = canvas
+
+        canvas.interactionMode = .typing
+        let editor = try XCTUnwrap(canvas.subviews.compactMap { $0 as? NSTextView }.first)
+        editor.string = "把重试次数改成 3 次"
+
+        // Simulate exit/copy path committing uncommitted native text draft before snapshot
+        canvas.commitActiveTextEditingIfNeeded()
+        let focus = DeicticFocusExtractor.extract(from: [], annotations: annotations.annotationSnapshot, contentSize: size)
+        XCTAssertEqual(focus.typedNotes, ["把重试次数改成 3 次"])
+        XCTAssertTrue(focus.gestureKinds.contains("text"))
+    }
+
     private func renderDarkDesktopScene(
         size: CGSize,
         fontSize: CGFloat,

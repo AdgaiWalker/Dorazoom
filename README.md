@@ -52,6 +52,8 @@ brew install --cask AdgaiWalker/tap/dorazoom
 node mcp/dorazoom-mcp.mjs --print-config
 ```
 
+接入后除 `dorazoom_get_latest_capture` 读取最新标注图外，还可通过 **`dorazoom_get_timeline`**（支持 `since_hours`、`query`、`app_id`、`modality`）按时间线检索本地 `~/.personal-context/events.jsonl`（权限 `0600`，桌面与浏览器扩展标注自动脱敏合流，所有读取留痕于 `audit.jsonl`）。
+
 ## 核心特性
 
 - **极简四卡片快捷面板**：直达静态缩放（`⌃1`）、原比例圈画（`⌃2`）、录屏（`⌃5`）与截图（`⌃6`），录制控制内联完成，权限引导集中于设置页。

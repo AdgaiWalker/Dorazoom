@@ -102,6 +102,148 @@ function appendTimelineAudit(contextDir, entry) {
   }
 }
 
+const MAX_TIMELINE_LINE_BYTES = 3800;
+
+function redactWithCount(raw) {
+  if (typeof raw !== "string" || raw.length === 0) return { text: "", count: 0 };
+  const redacted = redactTimelineText(raw);
+  if (redacted === raw) return { text: redacted, count: 0 };
+  const matches = redacted.match(/\[REDACTED:[A-Za-z]+\]/g);
+  return { text: redacted, count: matches ? matches.length : 1 };
+}
+
+function appendTimelineEventFromHandoff(contextDir, saved, payload, effectiveSource) {
+  if (effectiveSource === "macos") {
+    return;
+  }
+  try {
+    let redactionCount = Number.isFinite(Number(payload.privacyCount))
+      ? Math.max(0, Math.trunc(Number(payload.privacyCount)))
+      : 0;
+
+    const rawTitle = typeof payload.title === "string" ? payload.title.trim() : "";
+    const rawUrl = typeof payload.url === "string" ? payload.url.trim() : "";
+    const combinedTitle = [rawTitle, rawUrl].filter(Boolean).join(" — ").slice(0, 140);
+    const titleRedacted = redactWithCount(combinedTitle);
+    redactionCount += titleRedacted.count;
+
+    const emphasized = [];
+    if (Array.isArray(payload.elements)) {
+      for (const el of payload.elements) {
+        if (emphasized.length >= 6) break;
+        let snippet = "";
+        if (typeof el === "string") {
+          snippet = el.trim();
+        } else if (el && typeof el === "object") {
+          snippet =
+            (typeof el.text === "string" && el.text.trim()) ||
+            (typeof el.selector === "string" && el.selector.trim()) ||
+            "";
+        }
+        if (snippet) {
+          const r = redactWithCount(snippet.slice(0, 120));
+          redactionCount += r.count;
+          if (r.text && !emphasized.includes(r.text)) emphasized.push(r.text);
+        }
+      }
+    }
+
+    const typedNotes = [];
+    if (typeof payload.note === "string" && payload.note.trim()) {
+      const r = redactWithCount(payload.note.trim().slice(0, 240));
+      redactionCount += r.count;
+      if (r.text) typedNotes.push(r.text);
+    }
+
+    const callouts = [];
+    if (Array.isArray(payload.callouts)) {
+      payload.callouts.slice(0, 12).forEach((c, idx) => {
+        let label = "";
+        let step = idx + 1;
+        if (typeof c === "string") {
+          label = c.trim();
+        } else if (c && typeof c === "object") {
+          step = Number.isFinite(Number(c.number ?? c.index)) ? Number(c.number ?? c.index) : idx + 1;
+          label = String(c.text || c.label || c.note || c.selector || "").trim();
+        }
+        if (label) {
+          const r = redactWithCount(label.slice(0, 120));
+          redactionCount += r.count;
+          if (r.text) callouts.push({ step, target_text: r.text });
+        }
+      });
+    }
+
+    const surroundingParts = [];
+    if (rawUrl) surroundingParts.push(rawUrl);
+    if (rawTitle) surroundingParts.push(rawTitle);
+    if (Array.isArray(payload.elements)) {
+      for (const el of payload.elements.slice(0, 4)) {
+        if (el && typeof el === "object" && typeof el.selector === "string" && el.selector.trim()) {
+          surroundingParts.push(el.selector.trim());
+        }
+      }
+    }
+    const surroundingRedacted = redactWithCount(surroundingParts.join(" · ").slice(0, 360));
+    redactionCount += surroundingRedacted.count;
+
+    const isExtension = effectiveSource.toLowerCase().includes("extension");
+    const event = {
+      schema: "personal-context/v1",
+      id: `evt_${saved.id}`,
+      t_start: saved.createdAt,
+      t_end: saved.createdAt,
+      modality: "visual_focus",
+      producer: isExtension ? "dorazoom.extension" : `dorazoom.${effectiveSource}`,
+      scene: {
+        app_id: isExtension ? "com.dorazoom.extension" : "com.dorazoom.cli",
+        app_name: isExtension ? "Chrome Extension" : "DoraZoom CLI",
+        ...(titleRedacted.text ? { window_title: titleRedacted.text } : {}),
+      },
+      intent: isExtension ? "web.annotate_handoff" : "handoff.capture",
+      focus: {
+        emphasized_text: emphasized,
+        typed_notes: typedNotes,
+        callouts,
+        gesture_kinds: callouts.length > 0 ? ["numbered_callout"] : ["web_capture"],
+        surrounding_text: surroundingRedacted.text,
+      },
+      habit: null,
+      redacted_count: redactionCount,
+      artifact_ref: saved.metadata?.imageFile || null,
+    };
+
+    let line = `${JSON.stringify(event)}\n`;
+    if (Buffer.byteLength(line, "utf8") > MAX_TIMELINE_LINE_BYTES) {
+      event.focus.surrounding_text = event.focus.surrounding_text.slice(0, 120);
+      line = `${JSON.stringify(event)}\n`;
+    }
+    if (Buffer.byteLength(line, "utf8") > MAX_TIMELINE_LINE_BYTES) {
+      event.focus.surrounding_text = "";
+      event.focus.emphasized_text = event.focus.emphasized_text.slice(0, 4).map((s) => s.slice(0, 80));
+      event.focus.typed_notes = event.focus.typed_notes.slice(0, 2).map((s) => s.slice(0, 80));
+      event.focus.callouts = event.focus.callouts.slice(0, 6);
+      if (event.scene.window_title) event.scene.window_title = event.scene.window_title.slice(0, 60);
+      line = `${JSON.stringify(event)}\n`;
+    }
+    if (Buffer.byteLength(line, "utf8") > MAX_TIMELINE_LINE_BYTES) {
+      return;
+    }
+
+    ensureSpoolDir(contextDir);
+    const eventsPath = path.join(contextDir, "events.jsonl");
+    const fd = fs.openSync(eventsPath, "a", 0o600);
+    try {
+      fs.writeSync(fd, line, undefined, "utf8");
+      try { fs.fchmodSync(fd, 0o600); } catch {}
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    // Non-fatal timeline mirror error should never fail /handoff.
+  }
+}
+
 function readPersonalTimeline(contextDir, { sinceHours, query, appId, modality, limit }) {
   const eventsPath = path.join(contextDir, "events.jsonl");
   if (!fs.existsSync(eventsPath)) {
@@ -1160,6 +1302,7 @@ function startHttpIngestServer(spoolDir, port) {
           ...payload,
           source: effectiveSource,
         });
+        appendTimelineEventFromHandoff(getContextDir(), saved, payload, effectiveSource);
         sendJson(
           res,
           201,
@@ -1223,8 +1366,30 @@ function printConfigAndExit() {
     "## 4. Antigravity (mcp_config.json)",
     jsonSnippet,
     "",
+    "## Available MCP Tools",
+    "- dorazoom_get_latest_capture / dorazoom_list_captures / dorazoom_get_capture / dorazoom_clear_captures",
+    "- dorazoom_get_timeline (reads ~/.personal-context/events.jsonl with 0600 permissions & audit.jsonl read log)",
+    "",
   ].join("\n");
 
+  process.stdout.write(output);
+  process.exit(0);
+}
+
+function printHelpAndExit() {
+  const output = [
+    `${SERVICE_NAME} v${SERVICE_VERSION} — Local MCP bridge & personal context timeline reader`,
+    "",
+    "Usage: node mcp/dorazoom-mcp.mjs [--print-config | --no-http | --help]",
+    "",
+    "Tools exposed over stdio MCP:",
+    "  dorazoom_get_latest_capture  Latest annotated capture PNG + DOM/CSS Markdown",
+    "  dorazoom_list_captures       List recent captures in ~/.dorazoom/handoff",
+    "  dorazoom_get_capture         Fetch a specific capture by id",
+    "  dorazoom_clear_captures      Clear the local handoff spool",
+    "  dorazoom_get_timeline        Query ~/.personal-context/events.jsonl (since_hours, query, app_id, modality, limit)",
+    "",
+  ].join("\n");
   process.stdout.write(output);
   process.exit(0);
 }
@@ -1477,6 +1642,9 @@ function startStdioServer(spoolDir, httpServer) {
 
 function main() {
   const argv = process.argv.slice(2);
+  if (argv.includes("--help") || argv.includes("-h")) {
+    printHelpAndExit();
+  }
   if (argv.includes("--print-config")) {
     printConfigAndExit();
   }

@@ -105,7 +105,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         showSection(at: index)
     }
 
-    func refreshPermissionsIfVisible() { if window?.isVisible == true { permissionPlan = permissionPlanProvider?() } }
+    func refreshPermissionsIfVisible() {
+        if window?.isVisible == true {
+            permissionPlan = permissionPlanProvider?()
+            refreshContextStatsAsync()
+        }
+    }
     func syncLaunchAtLoginIfVisible() { if window?.isVisible == true { settings = settingsStore.load() } }
     func close() { window?.close() }
     func windowWillClose(_ notification: Notification) { finishRecording() }
@@ -553,6 +558,7 @@ private struct SettingsSectionBodyView: View {
             checkbox("settings.advanced_capture.include_shadow", "Include window shadow", \.includeWindowShadow)
                 .accessibilityIdentifier("settings.advanced.includeShadow")
         }
+#if !DORAZOOM_APP_STORE
         SettingsCard(title: L("settings.context.title", "Personal Context & Habits")) {
             checkbox("settings.context.remember_habits", "Remember per-app drawing habits & local timeline", \.rememberAppHabits)
                 .accessibilityIdentifier("settings.context.rememberHabits")
@@ -571,6 +577,7 @@ private struct SettingsSectionBodyView: View {
                     .accessibilityIdentifier("settings.context.clear")
             }
         }
+#endif
 #if !DORAZOOM_APP_STORE
         VStack(alignment: .leading, spacing: 8) {
             Text(L("settings.demo_type.description", "DemoType types text from an input file when you activate its shortcut. Separate snippets with [end], or insert clipboard text after a [start] prefix."))
