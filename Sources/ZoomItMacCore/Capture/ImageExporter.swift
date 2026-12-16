@@ -70,10 +70,11 @@ enum ImageExporter {
         }
     }
 
-    static func presentSavePanel(for image: CGImage) {
+    @discardableResult
+    static func presentSavePanel(for image: CGImage) -> URL? {
         guard let png = pngData(for: image) else {
             presentSaveFailure(.encodingFailed("PNG encoding returned no data"), for: image, fileAccess: FileAccessService())
-            return
+            return nil
         }
         while true {
             let panel = NSSavePanel()
@@ -81,10 +82,10 @@ enum ImageExporter {
             panel.allowedContentTypes = [.png]
             panel.canCreateDirectories = true
             AppPresentation.activateAppIfInteractive()
-            guard panel.runModal() == .OK, let url = panel.url else { return }
+            guard panel.runModal() == .OK, let url = panel.url else { return nil }
             do {
                 try png.write(to: url, options: .atomic)
-                return
+                return url
             } catch {
                 copyToPasteboard(image)
                 let alert = NSAlert()
@@ -95,7 +96,7 @@ enum ImageExporter {
                 )
                 alert.addButton(withTitle: AppLocalization.string("save_failure.save_as", defaultValue: "Save As…"))
                 alert.addButton(withTitle: AppLocalization.string("common.cancel", defaultValue: "Cancel"))
-                if alert.runModal() != .alertFirstButtonReturn { return }
+                if alert.runModal() != .alertFirstButtonReturn { return nil }
             }
         }
     }
@@ -180,7 +181,7 @@ enum ImageExporter {
         SnipExportExecutor<CGImage>(
             copyToPasteboard: { copyToPasteboard($0) },
             writeToDirectory: { writeToDirectory($0, directoryPath: settings.snipSaveDirectory, fileAccess: fileAccess) },
-            presentSavePanel: { presentSavePanel?($0) ?? Self.presentSavePanel(for: $0) },
+            presentSavePanel: { if let presentSavePanel { presentSavePanel($0) } else { _ = Self.presentSavePanel(for: $0) } },
             copyOCR: { OcrService.recognizeAndCopy($0, completion: $1) }
         )
     }

@@ -451,7 +451,9 @@ final class ModeCoordinator {
 
     private func startSnip(action: SnipAction) {
         guard !isSnipping, !isActivatingOverlay, !isActivatingBreakTimer else { AppPresentation.beep(); return }
-        captureActiveForegroundScene()
+        if mode == .idle {
+            captureActiveForegroundScene()
+        }
         switch action {
         case .copyImage: feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToClipboard)))
         case .saveImage: feedbackAdapter.present(.modeEntered(.regionSelection(.screenshotToFile)))
@@ -649,11 +651,13 @@ final class ModeCoordinator {
         let tStart = sessionStartDate ?? Date()
         let tEnd = Date()
         let overrode = userOverrodePreset || (sessionInitialPreset.map { $0.tool != currentTool || $0.color != currentColor } ?? false)
-        let habit = PersonalContextHabit(
-            tool: HabitProjection.toolName(currentTool),
-            color: currentColor.rawValue,
-            overrodePreset: overrode
-        )
+        let habit: PersonalContextHabit? = annotations.isEmpty
+            ? nil
+            : PersonalContextHabit(
+                tool: HabitProjection.toolName(currentTool),
+                color: currentColor.rawValue,
+                overrodePreset: overrode
+            )
         let privacyCount = annotations.filter { $0.tool == .blur || $0.tool == .redact }.count
 
         Task.detached(priority: .userInitiated) {

@@ -57,6 +57,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     private weak var navigationTableView: NSTableView?
     private weak var sectionContentContainer: NSView?
     private var sectionViews: [SettingsNavigationSectionID: NSView] = [:]
+    private var contextStatsGeneration: UInt64 = 0
 
     var windowLevel: NSWindow.Level? { window?.level }
     var usesSplitNavigation: Bool { window?.contentViewController is NSSplitViewController }
@@ -111,13 +112,20 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     func openTrimEditor() { onOpenTrimEditor() }
     func openPermissionCenter() { onOpenPermissionCenter() }
     func performPermissionAction(_ kind: PermissionCenterKind) { onPerformPermissionAction?(kind) }
-    func clearPersonalContext() { PersonalContextStore.clear(); uiState.contextStats = .empty }
+    func clearPersonalContext() {
+        contextStatsGeneration &+= 1
+        PersonalContextStore.clear()
+        uiState.contextStats = .empty
+    }
 
     private func refreshContextStatsAsync() {
+        contextStatsGeneration &+= 1
+        let expectedGeneration = contextStatsGeneration
         Task.detached(priority: .utility) { [weak self] in
             let stats = PersonalContextStore.stats()
             await MainActor.run { [weak self] in
-                self?.uiState.contextStats = stats
+                guard let self, self.contextStatsGeneration == expectedGeneration else { return }
+                self.uiState.contextStats = stats
             }
         }
     }

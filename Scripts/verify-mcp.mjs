@@ -609,17 +609,37 @@ async function main() {
     assert.ok(speechText.includes("[REDACTED:phoneNumber]"), "Timeline missing phoneNumber redaction tag");
     assert.ok(speechText.includes("icon@2x.png"), "Timeline falsely redacted image asset filename!");
 
+    // Oracle side-channel guard: querying redacted secret substrings must return 0 matches.
+    const oracleSecretRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_timeline",
+      arguments: { since_hours: 24, query: "SuperSecret99", limit: 10 },
+    });
+    assert.ok(
+      (oracleSecretRes.result?.content?.[0]?.text || "").includes("No personal context timeline events"),
+      "Oracle leak: query matched redacted password!"
+    );
+    const oracleEmailRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_timeline",
+      arguments: { since_hours: 24, query: "alice@example.com", limit: 10 },
+    });
+    assert.ok(
+      (oracleEmailRes.result?.content?.[0]?.text || "").includes("No personal context timeline events"),
+      "Oracle leak: query matched redacted email!"
+    );
+
     const auditPath = path.join(contextDir, "audit.jsonl");
     assert.ok(fs.existsSync(auditPath), "audit.jsonl was not created");
     assert.equal(fs.statSync(auditPath).mode & 0o777, 0o600, "audit.jsonl must have 0o600 permissions");
     const auditLines = fs.readFileSync(auditPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    assert.equal(auditLines.length, 3, "Expected 3 audit log entries");
+    assert.equal(auditLines.length, 5, "Expected 5 audit log entries");
     assert.equal(auditLines[1].client, "verify-mcp");
     assert.equal(auditLines[1].app_id, "cursor");
     assert.equal(auditLines[1].returned_count, 1);
     assert.equal(auditLines[2].modality, "speech");
     assert.equal(auditLines[2].returned_count, 1);
-    pass("dorazoom_get_timeline supports window_title, app_id/modality filters, full 6-category redaction, and 0600 audit.jsonl");
+    assert.equal(auditLines[3].returned_count, 0);
+    assert.equal(auditLines[4].returned_count, 0);
+    pass("dorazoom_get_timeline supports window_title, app_id/modality filters, zero-oracle 6-category redaction, and 0600 audit.jsonl");
 
     console.log(`\nAll ${checks.length} MCP verification checks passed!`);
   } finally {

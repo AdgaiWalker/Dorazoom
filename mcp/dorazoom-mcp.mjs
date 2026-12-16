@@ -140,12 +140,14 @@ function readPersonalTimeline(contextDir, { sinceHours, query, appId, modality, 
       if (!idStr.includes(appFilter) && !nameStr.includes(appFilter)) continue;
     }
     if (q) {
-      const haystack = JSON.stringify({
-        scene: evt.scene,
-        intent: evt.intent,
-        focus: evt.focus,
-        modality: evt.modality,
-      }).toLowerCase();
+      const haystack = redactTimelineText(
+        JSON.stringify({
+          scene: evt.scene,
+          intent: evt.intent,
+          focus: evt.focus,
+          modality: evt.modality,
+        })
+      ).toLowerCase();
       if (!haystack.includes(q)) continue;
     }
     parsed.push(evt);

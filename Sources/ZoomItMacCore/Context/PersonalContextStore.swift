@@ -265,9 +265,17 @@ enum PersonalContextStore {
         var collected: [PersonalContextEvent] = []
         collected.reserveCapacity(limit)
         let decoder = JSONDecoder()
+        let habitNeedle = Data("\"habit\":{".utf8)
+        let encodedAppID = (try? JSONEncoder().encode(appID)) ?? Data("\"\(appID)\"".utf8)
+        var appIDNeedle = Data("\"app_id\":".utf8)
+        appIDNeedle.append(encodedAppID)
 
         func processLineData(_ lineData: Data) {
             guard !lineData.isEmpty, collected.count < limit else { return }
+            guard lineData.range(of: habitNeedle) != nil,
+                  lineData.range(of: appIDNeedle) != nil else {
+                return
+            }
             guard let event = try? decoder.decode(PersonalContextEvent.self, from: lineData),
                   event.habit != nil,
                   event.scene.appID == appID else {

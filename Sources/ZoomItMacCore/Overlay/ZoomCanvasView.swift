@@ -497,9 +497,9 @@ final class ZoomCanvasView: NSView {
             commandSink(.exit)
         case 6 where event.modifierFlags.contains(.command) || event.modifierFlags.contains(.control): commandSink(.undo)
         case 1 where event.modifierFlags.contains(.command):
-            if let img = captureViewportImage() {
-                emitContextSnapshot(intent: "annotate.save_image")
-                presentSavePanelOverOverlay(img, respectPrefs: true)
+            if let img = captureViewportImage(),
+               let savedURL = presentSavePanelOverOverlay(img, respectPrefs: true) {
+                emitContextSnapshot(intent: "annotate.save_image", artifactRef: savedURL.lastPathComponent)
             }
         case 8 where event.modifierFlags.contains(.command) && event.modifierFlags.contains(.shift):
             copySmartCroppedContextToPasteboard()
@@ -749,20 +749,27 @@ final class ZoomCanvasView: NSView {
 
     // MARK: - Snapshot & Region Snip
 
-    private func presentSavePanelOverOverlay(_ image: CGImage, respectPrefs: Bool) {
+    @discardableResult
+    private func presentSavePanelOverOverlay(_ image: CGImage, respectPrefs: Bool) -> URL? {
         if respectPrefs {
             let s = settingsStore.load()
             if s.copySnipToClipboardOnSave { ImageExporter.copyToPasteboard(image) }
-            if s.saveSnipToDirectory { ImageExporter.writeToDirectory(image, directoryPath: s.snipSaveDirectory, fileAccess: fileAccess); return }
+            if s.saveSnipToDirectory {
+                if case .saved(let url) = ImageExporter.writeToDirectory(image, directoryPath: s.snipSaveDirectory, fileAccess: fileAccess) {
+                    return url
+                }
+                return nil
+            }
         }
         let saved = window?.level, wasHidden = (hiddenCursorToken != nil)
         window?.level = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
         if wasHidden { showSystemCursor() }
-        ImageExporter.presentSavePanel(for: image)
+        let savedURL = ImageExporter.presentSavePanel(for: image)
         if let saved { window?.level = saved }
         if wasHidden && window != nil && !liveZoomClickThrough && !isSelectingRegion && !isExternalHUDHovered {
             hideSystemCursor()
         }
+        return savedURL
     }
 
     /// Renders the exact visible viewport (backdrop + annotations + privacy
