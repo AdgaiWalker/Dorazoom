@@ -52,7 +52,7 @@ brew install --cask AdgaiWalker/tap/dorazoom
 node mcp/dorazoom-mcp.mjs --print-config
 ```
 
-接入后除 `dorazoom_get_latest_capture` 读取最新标注图外，还可通过 **`dorazoom_get_timeline`**（支持 `since_hours`、`query`、`app_id`、`modality`）按时间线检索本地 `~/.personal-context/events.jsonl`（权限 `0600`，桌面与浏览器扩展标注自动脱敏合流，所有读取留痕于 `audit.jsonl`）。
+接入后除 `dorazoom_get_latest_capture` 读取最新标注图外，还可通过 **`dorazoom_get_timeline`**（支持 `since_hours`、`query`、`app_id`、`modality`、工作流 Episode 聚类与跨模态 `±15s` 时间对齐）检索本地 `~/.personal-context/events.jsonl`（权限 `0600`，桌面与浏览器扩展标注自动脱敏合流，所有读取留痕于 `audit.jsonl`）。语音或其他本地产品接入规范见 [mcp/PERSONAL_CONTEXT_PROTOCOL.md](mcp/PERSONAL_CONTEXT_PROTOCOL.md)。
 
 ## 核心特性
 

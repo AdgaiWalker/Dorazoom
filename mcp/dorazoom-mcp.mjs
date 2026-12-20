@@ -103,6 +103,169 @@ function appendTimelineAudit(contextDir, entry) {
 }
 
 const MAX_TIMELINE_LINE_BYTES = 3800;
+const MAX_CONTEXT_BODY_BYTES = 64 * 1024;
+const BLACKLISTED_BUNDLE_PREFIXES = [
+  "com.agilebits.onepassword",
+  "com.apple.keychainaccess",
+  "com.apple.passwords",
+  "com.bitwarden.desktop",
+  "com.lastpass.lastpass",
+  "com.dashlane.",
+  "com.keepassxc.",
+  "org.keepassx.",
+];
+
+function isBlacklistedBundleID(bundleID) {
+  if (typeof bundleID !== "string") return false;
+  const lower = bundleID.trim().toLowerCase();
+  if (!lower) return false;
+  return BLACKLISTED_BUNDLE_PREFIXES.some((p) => lower === p || lower.startsWith(p));
+}
+
+function writeBoundedTimelineEvent(contextDir, event) {
+  let line = `${JSON.stringify(event)}\n`;
+  if (Buffer.byteLength(line, "utf8") > MAX_TIMELINE_LINE_BYTES) {
+    event.focus.surrounding_text = String(event.focus.surrounding_text || "").slice(0, 120);
+    line = `${JSON.stringify(event)}\n`;
+  }
+  if (Buffer.byteLength(line, "utf8") > MAX_TIMELINE_LINE_BYTES) {
+    event.focus.surrounding_text = "";
+    event.focus.emphasized_text = (event.focus.emphasized_text || []).slice(0, 4).map((s) => String(s).slice(0, 80));
+    event.focus.typed_notes = (event.focus.typed_notes || []).slice(0, 2).map((s) => String(s).slice(0, 80));
+    event.focus.callouts = (event.focus.callouts || []).slice(0, 6);
+    if (event.scene?.window_title) event.scene.window_title = String(event.scene.window_title).slice(0, 60);
+    line = `${JSON.stringify(event)}\n`;
+  }
+  const bytes = Buffer.byteLength(line, "utf8");
+  if (bytes > MAX_TIMELINE_LINE_BYTES) {
+    return null;
+  }
+  ensureSpoolDir(contextDir);
+  const eventsPath = path.join(contextDir, "events.jsonl");
+  const fd = fs.openSync(eventsPath, "a", 0o600);
+  try {
+    fs.writeSync(fd, line, undefined, "utf8");
+    try { fs.fchmodSync(fd, 0o600); } catch {}
+  } finally {
+    fs.closeSync(fd);
+  }
+  return bytes;
+}
+
+function appendOpenContextEvent(contextDir, payload) {
+  const modality = typeof payload.modality === "string" ? payload.modality.trim() : "";
+  const producer = typeof payload.producer === "string" ? payload.producer.trim() : "";
+  if (!modality || !producer) {
+    return { error: "Missing required non-empty 'modality' and 'producer' fields" };
+  }
+
+  const rawScene = payload.scene && typeof payload.scene === "object" ? payload.scene : {};
+  const appID = typeof rawScene.app_id === "string" && rawScene.app_id.trim() ? rawScene.app_id.trim() : "unknown";
+  if (isBlacklistedBundleID(appID)) {
+    return { ok: true, dropped: "blacklisted_app" };
+  }
+
+  const nowIso = new Date().toISOString();
+  const startMs = typeof payload.t_start === "string" ? Date.parse(payload.t_start) : NaN;
+  const endMs = typeof payload.t_end === "string" ? Date.parse(payload.t_end) : NaN;
+  const effectiveStartMs = Number.isFinite(startMs) ? startMs : Date.now();
+  const effectiveEndMs = Number.isFinite(endMs) && endMs >= effectiveStartMs ? endMs : effectiveStartMs;
+  const tStart = Number.isFinite(startMs) ? new Date(effectiveStartMs).toISOString() : nowIso;
+  const tEnd = new Date(effectiveEndMs).toISOString();
+
+  let redactionCount = Number.isFinite(Number(payload.redacted_count))
+    ? Math.max(0, Math.trunc(Number(payload.redacted_count)))
+    : 0;
+
+  const appNameRedacted = redactWithCount(
+    typeof rawScene.app_name === "string" && rawScene.app_name.trim() ? rawScene.app_name.trim().slice(0, 80) : appID
+  );
+  redactionCount += appNameRedacted.count;
+
+  const rawWinTitle = typeof rawScene.window_title === "string" ? rawScene.window_title.trim().slice(0, 140) : "";
+  const winTitleRedacted = redactWithCount(rawWinTitle);
+  redactionCount += winTitleRedacted.count;
+
+  const rawFocus = payload.focus && typeof payload.focus === "object" ? payload.focus : {};
+  const emphasized = [];
+  if (Array.isArray(rawFocus.emphasized_text)) {
+    for (const item of rawFocus.emphasized_text.slice(0, 12)) {
+      if (typeof item === "string" && item.trim()) {
+        const r = redactWithCount(item.trim().slice(0, 200));
+        redactionCount += r.count;
+        if (r.text) emphasized.push(r.text);
+      }
+    }
+  }
+  const typedNotes = [];
+  if (Array.isArray(rawFocus.typed_notes)) {
+    for (const item of rawFocus.typed_notes.slice(0, 8)) {
+      if (typeof item === "string" && item.trim()) {
+        const r = redactWithCount(item.trim().slice(0, 240));
+        redactionCount += r.count;
+        if (r.text) typedNotes.push(r.text);
+      }
+    }
+  }
+  const callouts = [];
+  if (Array.isArray(rawFocus.callouts)) {
+    rawFocus.callouts.slice(0, 12).forEach((c, idx) => {
+      if (c && typeof c === "object" && typeof c.target_text === "string" && c.target_text.trim()) {
+        const step = Number.isFinite(Number(c.step)) ? Math.trunc(Number(c.step)) : idx + 1;
+        const r = redactWithCount(c.target_text.trim().slice(0, 140));
+        redactionCount += r.count;
+        if (r.text) callouts.push({ step, target_text: r.text });
+      }
+    });
+  }
+  const gestureKinds = Array.isArray(rawFocus.gesture_kinds)
+    ? rawFocus.gesture_kinds.filter((g) => typeof g === "string" && g.trim()).map((g) => g.trim()).slice(0, 8)
+    : [];
+  const rawSurrounding = typeof rawFocus.surrounding_text === "string" ? rawFocus.surrounding_text.trim().slice(0, 360) : "";
+  const surroundingRedacted = redactWithCount(rawSurrounding);
+  redactionCount += surroundingRedacted.count;
+
+  const id =
+    typeof payload.id === "string" && /^evt_[A-Za-z0-9_-]{4,40}$/.test(payload.id.trim())
+      ? payload.id.trim()
+      : `evt_${crypto.randomBytes(6).toString("hex")}`;
+
+  const intent =
+    typeof payload.intent === "string" && payload.intent.trim()
+      ? payload.intent.trim().slice(0, 80)
+      : `${modality}.event`;
+
+  const event = {
+    schema: "personal-context/v1",
+    id,
+    t_start: tStart,
+    t_end: tEnd,
+    modality,
+    producer,
+    scene: {
+      app_id: appID,
+      app_name: appNameRedacted.text || appID,
+      ...(winTitleRedacted.text ? { window_title: winTitleRedacted.text } : {}),
+    },
+    intent,
+    focus: {
+      emphasized_text: emphasized,
+      typed_notes: typedNotes,
+      callouts,
+      gesture_kinds: gestureKinds,
+      surrounding_text: surroundingRedacted.text,
+    },
+    habit: null,
+    redacted_count: redactionCount,
+    artifact_ref: typeof payload.artifact_ref === "string" && payload.artifact_ref.trim() ? payload.artifact_ref.trim().slice(0, 200) : null,
+  };
+
+  const bytes = writeBoundedTimelineEvent(contextDir, event);
+  if (!bytes) {
+    return { error: "Event exceeds maximum atomic line size (3800 bytes)" };
+  }
+  return { ok: true, id: event.id, redacted_count: event.redacted_count, bytes };
+}
 
 function redactWithCount(raw) {
   if (typeof raw !== "string" || raw.length === 0) return { text: "", count: 0 };
@@ -213,32 +376,7 @@ function appendTimelineEventFromHandoff(contextDir, saved, payload, effectiveSou
       artifact_ref: saved.metadata?.imageFile || null,
     };
 
-    let line = `${JSON.stringify(event)}\n`;
-    if (Buffer.byteLength(line, "utf8") > MAX_TIMELINE_LINE_BYTES) {
-      event.focus.surrounding_text = event.focus.surrounding_text.slice(0, 120);
-      line = `${JSON.stringify(event)}\n`;
-    }
-    if (Buffer.byteLength(line, "utf8") > MAX_TIMELINE_LINE_BYTES) {
-      event.focus.surrounding_text = "";
-      event.focus.emphasized_text = event.focus.emphasized_text.slice(0, 4).map((s) => s.slice(0, 80));
-      event.focus.typed_notes = event.focus.typed_notes.slice(0, 2).map((s) => s.slice(0, 80));
-      event.focus.callouts = event.focus.callouts.slice(0, 6);
-      if (event.scene.window_title) event.scene.window_title = event.scene.window_title.slice(0, 60);
-      line = `${JSON.stringify(event)}\n`;
-    }
-    if (Buffer.byteLength(line, "utf8") > MAX_TIMELINE_LINE_BYTES) {
-      return;
-    }
-
-    ensureSpoolDir(contextDir);
-    const eventsPath = path.join(contextDir, "events.jsonl");
-    const fd = fs.openSync(eventsPath, "a", 0o600);
-    try {
-      fs.writeSync(fd, line, undefined, "utf8");
-      try { fs.fchmodSync(fd, 0o600); } catch {}
-    } finally {
-      fs.closeSync(fd);
-    }
+    writeBoundedTimelineEvent(contextDir, event);
   } catch {
     // Non-fatal timeline mirror error should never fail /handoff.
   }
@@ -297,7 +435,100 @@ function readPersonalTimeline(contextDir, { sinceHours, query, appId, modality, 
   return parsed.slice(-limit);
 }
 
-function formatTimelineMarkdown(events, contextDir, { sinceHours, query, appId, modality }) {
+function eventIntervalMs(evt) {
+  const s = Date.parse(evt.t_start || evt.t_end || "");
+  const e = Date.parse(evt.t_end || evt.t_start || "");
+  const start = Number.isFinite(s) ? s : 0;
+  const end = Number.isFinite(e) && e >= start ? e : start;
+  return { start, end };
+}
+
+function clusterTimelineEpisodes(events, gapMinutes = 5) {
+  if (!Array.isArray(events) || events.length === 0) return [];
+  const sorted = [...events].sort((a, b) => eventIntervalMs(a).start - eventIntervalMs(b).start);
+  const gapMs = Math.max(1, gapMinutes) * 60 * 1000;
+  const episodes = [];
+  let current = null;
+
+  for (const evt of sorted) {
+    const iv = eventIntervalMs(evt);
+    if (!current || iv.start - current.endMs > gapMs) {
+      current = {
+        index: episodes.length + 1,
+        startMs: iv.start,
+        endMs: iv.end,
+        startIso: evt.t_start || evt.t_end || "",
+        endIso: evt.t_end || evt.t_start || "",
+        events: [evt],
+        appFlow: [],
+      };
+      episodes.push(current);
+    } else {
+      current.events.push(evt);
+      if (iv.end >= current.endMs) {
+        current.endMs = iv.end;
+        current.endIso = evt.t_end || evt.t_start || current.endIso;
+      }
+    }
+    const appLabel = redactTimelineText(evt.scene?.app_name || evt.scene?.app_id || "Unknown");
+    if (current.appFlow[current.appFlow.length - 1] !== appLabel) {
+      current.appFlow.push(appLabel);
+    }
+  }
+  return episodes;
+}
+
+function summarizeEventSnippet(evt) {
+  const emph = Array.isArray(evt.focus?.emphasized_text)
+    ? evt.focus.emphasized_text.map(redactTimelineText).filter(Boolean)
+    : [];
+  if (emph.length > 0) return emph.slice(0, 2).join(" | ").slice(0, 120);
+  const notes = Array.isArray(evt.focus?.typed_notes)
+    ? evt.focus.typed_notes.map(redactTimelineText).filter(Boolean)
+    : [];
+  if (notes.length > 0) return notes[0].slice(0, 120);
+  return redactTimelineText(evt.focus?.surrounding_text || "").slice(0, 100);
+}
+
+function computeCrossModalAlignments(events, alignWindowSeconds = 15) {
+  const map = new Map();
+  if (!Array.isArray(events) || events.length < 2 || alignWindowSeconds <= 0) return map;
+  const winMs = alignWindowSeconds * 1000;
+  const intervals = events.map((e) => eventIntervalMs(e));
+
+  for (let i = 0; i < events.length; i++) {
+    const a = events[i];
+    const modA = String(a.modality || "visual_focus").toLowerCase();
+    for (let j = i + 1; j < events.length; j++) {
+      const b = events[j];
+      const modB = String(b.modality || "visual_focus").toLowerCase();
+      if (modA === modB) continue;
+      const ivA = intervals[i];
+      const ivB = intervals[j];
+      if (ivA.start - winMs <= ivB.end && ivB.start - winMs <= ivA.end) {
+        const keyA = a.id || `idx_${i}`;
+        const keyB = b.id || `idx_${j}`;
+        const snipB = summarizeEventSnippet(b);
+        const snipA = summarizeEventSnippet(a);
+        if (snipB) {
+          if (!map.has(keyA)) map.set(keyA, []);
+          map.get(keyA).push({ modality: b.modality || "other", id: b.id || "", snippet: snipB });
+        }
+        if (snipA) {
+          if (!map.has(keyB)) map.set(keyB, []);
+          map.get(keyB).push({ modality: a.modality || "other", id: a.id || "", snippet: snipA });
+        }
+      }
+    }
+  }
+  return map;
+}
+
+function formatTimelineMarkdown(
+  events,
+  contextDir,
+  { sinceHours, query, appId, modality, groupEpisodes = true, episodeGapMinutes = 5, alignWindowSeconds = 15 }
+) {
   const filterParts = [`last ${sinceHours}h`];
   if (appId) filterParts.push(`app_id: "${appId}"`);
   if (modality) filterParts.push(`modality: "${modality}"`);
@@ -307,11 +538,21 @@ function formatTimelineMarkdown(events, contextDir, { sinceHours, query, appId, 
   if (events.length === 0) {
     return `No personal context timeline events found in ${contextDir} (window: ${filterDesc}).`;
   }
+
+  const alignedMap = computeCrossModalAlignments(events, alignWindowSeconds);
+  const episodes = groupEpisodes ? clusterTimelineEpisodes(events, episodeGapMinutes) : null;
+
   const lines = [
     `# Personal Interaction Timeline (${events.length} event${events.length === 1 ? "" : "s"}, ${filterDesc})`,
-    "",
   ];
-  for (const evt of events) {
+
+  if (episodes && episodes.length > 0) {
+    const flowSummary = episodes.map((ep) => ep.appFlow.join(" -> ")).join(" | ");
+    lines.push(`- **Episodes**: ${episodes.length} (gap ≤ ${episodeGapMinutes}m) · **Scene Flow**: ${flowSummary}`);
+  }
+  lines.push("");
+
+  const renderEvent = (evt, idx) => {
     const tStart = redactTimelineText(evt.t_start || "");
     const tEnd = redactTimelineText(evt.t_end || "");
     const appName = redactTimelineText(evt.scene?.app_name || evt.scene?.app_id || "Unknown");
@@ -343,10 +584,29 @@ function formatTimelineMarkdown(events, contextDir, { sinceHours, query, appId, 
     if (surrounding) {
       lines.push(`- **Context**: ${surrounding}`);
     }
+    const aligned = alignedMap.get(evt.id || `idx_${idx}`) || [];
+    for (const link of aligned.slice(0, 3)) {
+      lines.push(`- **Aligned ${redactTimelineText(link.modality)} (±${alignWindowSeconds}s)**: ${link.snippet}`);
+    }
     if (evt.artifact_ref) {
       lines.push(`- **Artifact**: \`${redactTimelineText(String(evt.artifact_ref))}\``);
     }
     lines.push("");
+  };
+
+  if (episodes) {
+    let globalIdx = 0;
+    for (const ep of episodes) {
+      lines.push(
+        `### Episode ${ep.index} (${redactTimelineText(ep.startIso)} -> ${redactTimelineText(ep.endIso)} · ${ep.events.length} event${ep.events.length === 1 ? "" : "s"} · ${ep.appFlow.join(" -> ")})`
+      );
+      lines.push("");
+      for (const evt of ep.events) {
+        renderEvent(evt, globalIdx++);
+      }
+    }
+  } else {
+    events.forEach((evt, idx) => renderEvent(evt, idx));
   }
   return lines.join("\n").trim();
 }
@@ -959,6 +1219,25 @@ const MCP_TOOLS = [
           maximum: 50,
           default: 20,
         },
+        group_episodes: {
+          type: "boolean",
+          description: "Group contiguous events into working episodes with Scene Flow summary (default true).",
+          default: true,
+        },
+        episode_gap_minutes: {
+          type: "number",
+          description: "Idle gap in minutes that splits working episodes (1-60, default 5).",
+          minimum: 1,
+          maximum: 60,
+          default: 5,
+        },
+        align_window_seconds: {
+          type: "number",
+          description: "Temporal window in seconds for cross-modal alignment e.g. speech <-> visual_focus (0-120, default 15).",
+          minimum: 0,
+          maximum: 120,
+          default: 15,
+        },
       },
       additionalProperties: false,
     },
@@ -1069,6 +1348,15 @@ function handleToolCall(spoolDir, name, args, clientName = "unknown") {
       const query = typeof safeArgs.query === "string" ? safeArgs.query.trim() : "";
       const appId = typeof safeArgs.app_id === "string" ? safeArgs.app_id.trim() : "";
       const modality = typeof safeArgs.modality === "string" ? safeArgs.modality.trim() : "";
+      const groupEpisodes = safeArgs.group_episodes !== false;
+      const episodeGapMinutes =
+        typeof safeArgs.episode_gap_minutes === "number" && Number.isFinite(safeArgs.episode_gap_minutes)
+          ? Math.max(1, Math.min(60, safeArgs.episode_gap_minutes))
+          : 5;
+      const alignWindowSeconds =
+        typeof safeArgs.align_window_seconds === "number" && Number.isFinite(safeArgs.align_window_seconds)
+          ? Math.max(0, Math.min(120, safeArgs.align_window_seconds))
+          : 15;
       const contextDir = getContextDir();
       const events = readPersonalTimeline(contextDir, { sinceHours, query, appId, modality, limit });
       appendTimelineAudit(contextDir, {
@@ -1085,7 +1373,15 @@ function handleToolCall(spoolDir, name, args, clientName = "unknown") {
         content: [
           {
             type: "text",
-            text: formatTimelineMarkdown(events, contextDir, { sinceHours, query, appId, modality }),
+            text: formatTimelineMarkdown(events, contextDir, {
+              sinceHours,
+              query,
+              appId,
+              modality,
+              groupEpisodes,
+              episodeGapMinutes,
+              alignWindowSeconds,
+            }),
           },
         ],
       };
@@ -1320,6 +1616,60 @@ function startHttpIngestServer(spoolDir, port) {
       return;
     }
 
+    if (urlPath === "/context/events" && method === "OPTIONS") {
+      if (origin && !isAllowedOrigin(origin)) {
+        sendJson(res, 403, { ok: false, error: "Forbidden origin" });
+        return;
+      }
+      res.writeHead(204, {
+        ...corsHeaders,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Max-Age": "600",
+      });
+      res.end();
+      return;
+    }
+
+    if (urlPath === "/context/events" && method === "POST") {
+      if (!isAllowedOrigin(origin)) {
+        sendJson(res, 403, { ok: false, error: "Forbidden origin" });
+        return;
+      }
+
+      let rawBody;
+      try {
+        rawBody = await readRequestBody(req, MAX_CONTEXT_BODY_BYTES);
+      } catch (err) {
+        if (err && err.code === "PAYLOAD_TOO_LARGE") {
+          sendJson(res, 413, { ok: false, error: "Payload exceeds 64 KB limit" }, corsHeaders);
+          return;
+        }
+        sendJson(res, 400, { ok: false, error: "Failed to read request body" }, corsHeaders);
+        return;
+      }
+
+      let payload;
+      try {
+        payload = JSON.parse(rawBody.toString("utf8"));
+      } catch {
+        sendJson(res, 400, { ok: false, error: "Invalid JSON body" }, corsHeaders);
+        return;
+      }
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        sendJson(res, 400, { ok: false, error: "JSON body must be an object" }, corsHeaders);
+        return;
+      }
+
+      const result = appendOpenContextEvent(getContextDir(), payload);
+      if (result.error) {
+        sendJson(res, 400, { ok: false, error: result.error }, corsHeaders);
+        return;
+      }
+      sendJson(res, result.dropped ? 200 : 201, result, corsHeaders);
+      return;
+    }
+
     sendJson(res, 404, { ok: false, error: "Not found" }, corsHeaders);
   });
 
@@ -1378,19 +1728,93 @@ function printConfigAndExit() {
 
 function printHelpAndExit() {
   const output = [
-    `${SERVICE_NAME} v${SERVICE_VERSION} — Local MCP bridge & personal context timeline reader`,
+    `${SERVICE_NAME} v${SERVICE_VERSION} — Local MCP bridge & cross-modal personal context kernel`,
     "",
-    "Usage: node mcp/dorazoom-mcp.mjs [--print-config | --no-http | --help]",
+    "Usage: node mcp/dorazoom-mcp.mjs [--print-config | --stats | --no-http | --help]",
     "",
     "Tools exposed over stdio MCP:",
     "  dorazoom_get_latest_capture  Latest annotated capture PNG + DOM/CSS Markdown",
     "  dorazoom_list_captures       List recent captures in ~/.dorazoom/handoff",
     "  dorazoom_get_capture         Fetch a specific capture by id",
     "  dorazoom_clear_captures      Clear the local handoff spool",
-    "  dorazoom_get_timeline        Query ~/.personal-context/events.jsonl (since_hours, query, app_id, modality, limit)",
+    "  dorazoom_get_timeline        Query ~/.personal-context/events.jsonl with episode clustering & cross-modal alignment",
+    "",
+    "Localhost HTTP endpoints (127.0.0.1:47831):",
+    "  POST /handoff                Receive browser extension PNG + DOM/CSS handoff",
+    "  POST /context/events         Open fail-closed personal-context/v1 ingest for speech & external producers",
     "",
   ].join("\n");
   process.stdout.write(output);
+  process.exit(0);
+}
+
+function printStatsAndExit() {
+  const contextDir = getContextDir();
+  const eventsPath = path.join(contextDir, "events.jsonl");
+  const auditPath = path.join(contextDir, "audit.jsonl");
+  const dirMode = fs.existsSync(contextDir) ? (fs.statSync(contextDir).mode & 0o777).toString(8) : "missing";
+  const eventsExists = fs.existsSync(eventsPath);
+  const eventsMode = eventsExists ? (fs.statSync(eventsPath).mode & 0o777).toString(8) : "missing";
+  const eventsBytes = eventsExists ? fs.statSync(eventsPath).size : 0;
+  const auditExists = fs.existsSync(auditPath);
+  const auditMode = auditExists ? (fs.statSync(auditPath).mode & 0o777).toString(8) : "missing";
+
+  const parsed = [];
+  let badLines = 0;
+  let redactedTotal = 0;
+  const modalities = {};
+  const producers = {};
+  const intents = {};
+  const apps = {};
+
+  if (eventsExists) {
+    const raw = fs.readFileSync(eventsPath, "utf8");
+    for (const line of raw.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const evt = JSON.parse(trimmed);
+        parsed.push(evt);
+        const mod = evt.modality || "unknown";
+        modalities[mod] = (modalities[mod] || 0) + 1;
+        const prod = evt.producer || "unknown";
+        producers[prod] = (producers[prod] || 0) + 1;
+        const intent = evt.intent || "unknown";
+        intents[intent] = (intents[intent] || 0) + 1;
+        const app = evt.scene?.app_id || "unknown";
+        apps[app] = (apps[app] || 0) + 1;
+        redactedTotal += Number(evt.redacted_count) || 0;
+      } catch {
+        badLines += 1;
+      }
+    }
+  }
+
+  let auditReads = 0;
+  if (auditExists) {
+    auditReads = fs.readFileSync(auditPath, "utf8").split("\n").filter((l) => l.trim()).length;
+  }
+
+  const episodes = clusterTimelineEpisodes(parsed, 5);
+  const topApps = Object.entries(apps)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([k, v]) => `${k} (${v})`)
+    .join(", ");
+
+  const lines = [
+    `Personal Context Kernel Stats (${contextDir})`,
+    `  Directory mode : ${dirMode} (expected 700)`,
+    `  events.jsonl   : ${parsed.length} events, ${eventsBytes} bytes, mode=${eventsMode}, bad_lines=${badLines}`,
+    `  audit.jsonl    : ${auditReads} agent reads, mode=${auditMode}`,
+    `  Episodes (5m)  : ${episodes.length}`,
+    `  Redacted total : ${redactedTotal}`,
+    `  Modalities     : ${JSON.stringify(modalities)}`,
+    `  Producers      : ${JSON.stringify(producers)}`,
+    `  Intents        : ${JSON.stringify(intents)}`,
+    `  Top Apps       : ${topApps || "(none)"}`,
+  ];
+  process.stdout.write(lines.join("\n") + "\n");
   process.exit(0);
 }
 
@@ -1644,6 +2068,9 @@ function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
     printHelpAndExit();
+  }
+  if (argv.includes("--stats")) {
+    printStatsAndExit();
   }
   if (argv.includes("--print-config")) {
     printConfigAndExit();

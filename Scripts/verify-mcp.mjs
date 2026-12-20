@@ -688,6 +688,123 @@ async function main() {
     assert.equal(auditLines[4].returned_count, 0);
     pass("dorazoom_get_timeline supports window_title, app_id/modality filters, zero-oracle 6-category redaction, and 0600 audit.jsonl");
 
+    // 15. Phase 2: POST /context/events (Origin guard, blacklist drop, speech ingest + 6-category redaction) & Cross-Modal Alignment + Episode Clustering.
+    fs.rmSync(mirroredEventsPath, { force: true });
+    const badOriginCtx = await fetch(`http://127.0.0.1:${port}/context/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
+      body: JSON.stringify({ modality: "speech", producer: "voice.local" }),
+    });
+    assert.equal(badOriginCtx.status, 403, "POST /context/events must reject web origins");
+
+    const blacklistedCtx = await fetch(`http://127.0.0.1:${port}/context/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        modality: "speech",
+        producer: "voice.local",
+        scene: { app_id: "com.agilebits.onepassword7", app_name: "1Password" },
+        focus: { emphasized_text: ["master password"] },
+      }),
+    });
+    assert.equal(blacklistedCtx.status, 200);
+    const blJson = await blacklistedCtx.json();
+    assert.equal(blJson.dropped, "blacklisted_app");
+    assert.ok(!fs.existsSync(mirroredEventsPath), "Blacklisted app must not create events.jsonl");
+
+    const baseMs = Date.now() - 25 * 60 * 1000;
+    const t0 = new Date(baseMs).toISOString();
+    const t1 = new Date(baseMs + 4000).toISOString(); // +4s -> overlaps within ±15s with t0!
+    const t2 = new Date(baseMs + 20 * 60 * 1000).toISOString(); // +20m -> Episode 2!
+
+    const visPost = await fetch(`http://127.0.0.1:${port}/context/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        t_start: t0,
+        t_end: t0,
+        modality: "visual_focus",
+        producer: "dorazoom.macos",
+        scene: { app_id: "com.todesktop.cursor", app_name: "Cursor", window_title: "RetryPolicy.swift" },
+        intent: "annotate.exit_with_drawings",
+        focus: { emphasized_text: ["retry_limit = 1"], gesture_kinds: ["freehand_loop"] },
+      }),
+    });
+    assert.equal(visPost.status, 201);
+
+    const speechPost = await fetch(`http://127.0.0.1:${port}/context/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        t_start: t1,
+        t_end: t1,
+        modality: "speech",
+        producer: "voice.local",
+        scene: { app_id: "com.todesktop.cursor", app_name: "Cursor", window_title: "RetryPolicy.swift" },
+        intent: "speech.utterance",
+        focus: {
+          emphasized_text: ["把这里的重试次数改成三次"],
+          surrounding_text: "key sk-live-secret1234567890abcdef1234 mail bob@example.com password=TopSecret88",
+        },
+      }),
+    });
+    assert.equal(speechPost.status, 201);
+    const speechPostJson = await speechPost.json();
+    assert.equal(speechPostJson.ok, true);
+    assert.ok(speechPostJson.redacted_count >= 3, "POST /context/events must count 6-category redactions");
+    assert.ok(speechPostJson.bytes <= 3800, "POST /context/events must stay <= 3800 bytes");
+
+    const ep2Post = await fetch(`http://127.0.0.1:${port}/context/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        t_start: t2,
+        t_end: t2,
+        modality: "visual_focus",
+        producer: "dorazoom.macos",
+        scene: { app_id: "com.apple.Terminal", app_name: "Terminal", window_title: "zsh — Dorazoom" },
+        intent: "snip.copy",
+        focus: { emphasized_text: ["All 377 tests passed"] },
+      }),
+    });
+    assert.equal(ep2Post.status, 201);
+
+    const rawCtxDisk = fs.readFileSync(mirroredEventsPath, "utf8");
+    assert.ok(!rawCtxDisk.includes("sk-live-secret1234567890abcdef1234"), "POST /context/events leaked API key!");
+    assert.ok(!rawCtxDisk.includes("bob@example.com"), "POST /context/events leaked email!");
+    assert.ok(!rawCtxDisk.includes("TopSecret88"), "POST /context/events leaked password!");
+    assert.equal(fs.statSync(mirroredEventsPath).mode & 0o777, 0o600);
+
+    const alignedRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_timeline",
+      arguments: { since_hours: 24, group_episodes: true, episode_gap_minutes: 5, align_window_seconds: 15, limit: 10 },
+    });
+    const alignedMd = alignedRes.result?.content?.[0]?.text || "";
+    assert.ok(alignedMd.includes("**Episodes**: 2"), "Expected 2 clustered episodes (20m gap)");
+    assert.ok(alignedMd.includes("### Episode 1"), "Missing Episode 1 header");
+    assert.ok(alignedMd.includes("### Episode 2"), "Missing Episode 2 header");
+    assert.ok(alignedMd.includes("**Scene Flow**: Cursor | Terminal"), "Missing Scene Flow summary");
+    assert.ok(
+      alignedMd.includes("**Aligned speech (±15s)**: 把这里的重试次数改成三次"),
+      "Missing cross-modal speech alignment on visual_focus event"
+    );
+    assert.ok(
+      alignedMd.includes("**Aligned visual_focus (±15s)**: retry_limit = 1"),
+      "Missing cross-modal visual alignment on speech event"
+    );
+    pass("POST /context/events enforces Origin/blacklist/redaction and dorazoom_get_timeline clusters episodes with ±15s cross-modal alignment");
+
+    // 16. Verify --stats CLI reports privacy-safe aggregate metrics.
+    const statsRes = spawnSync(process.execPath, [MCP_SCRIPT, "--stats"], {
+      encoding: "utf8",
+      env: { ...process.env, PERSONAL_CONTEXT_DIR: contextDir },
+    });
+    assert.equal(statsRes.status, 0, "--stats must exit 0");
+    assert.ok((statsRes.stdout || "").includes("3 events"), "--stats missing event count");
+    assert.ok((statsRes.stdout || "").includes("Episodes (5m)  : 2"), "--stats missing episode count");
+    assert.ok(!(statsRes.stdout || "").includes("把这里的重试次数改成三次"), "--stats must never print raw user content");
+    pass("--stats CLI reports permissions, events, episodes, and redactions without leaking raw content");
+
     console.log(`\nAll ${checks.length} MCP verification checks passed!`);
   } finally {
     if (secondaryClient) {
