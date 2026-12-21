@@ -1,13 +1,52 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DoraZoom 技术支持</title><meta name="description" content="DoraZoom 技术支持、权限说明和常见问题。">
-  <style>body{margin:0;background:#f7f8fa;color:#242529;font:16px/1.8 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif}.wrap{max-width:820px;margin:0 auto;padding:56px 24px 80px}a{color:#3657c8}h1{font-size:38px;line-height:1.2;margin:0 0 10px}h2{font-size:22px;margin:34px 0 8px}p,li{color:#626975}.meta{color:#858b96;font-size:14px}.card{background:#fff;border:1px solid #e5e7ec;border-radius:18px;padding:28px 30px;box-shadow:0 12px 36px #2027400d}.nav{margin-top:18px;font-size:14px}.button{display:inline-block;background:#242529;color:#fff;border-radius:999px;padding:8px 17px;text-decoration:none}</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DoraZoom 技术支持</title>
+  <meta name="description" content="DoraZoom 安装、升级、权限排查、MCP 接入与技术支持。">
+  <link rel="canonical" href="https://dorazoom.goodloop.si/support/">
+  <style>
+    :root{color:#16181d;background:#fbfbfa;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif}
+    body{margin:0;line-height:1.78}
+    .wrap{max-width:780px;margin:0 auto;padding:56px 24px 80px}
+    .meta{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;color:#5e636e}
+    h1{font-size:34px;letter-spacing:-.03em;margin:10px 0 8px}
+    h2{font-size:19px;margin:32px 0 8px;padding-top:20px;border-top:1px solid rgba(16,24,40,.1)}
+    p,li{color:#454b56;font-size:15px}
+    a{color:#16181d;text-decoration:underline;text-underline-offset:3px}
+    code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px;background:#f2f3f5;padding:1px 5px;border-radius:4px}
+    pre{background:#101216;color:#dbe2ee;padding:14px 16px;border-radius:10px;overflow-x:auto;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px}
+    .nav{margin-top:14px;font-size:13px;display:flex;gap:14px;flex-wrap:wrap}
+    article{margin-top:28px;background:#fff;border:1px solid rgba(16,24,40,.1);border-radius:14px;padding:28px 30px}
+  </style>
 </head>
-<body><main class="wrap"><header><p class="meta">DoraZoom · 未然界域科技工作室</p><h1>技术支持</h1><p class="meta">适用于 macOS 14 及以上</p><p class="nav"><a href="../">返回 DoraZoom</a> · <a href="../privacy/">隐私政策</a> · <a href="../terms/">使用条款</a></p></header><article class="card">
-<h2>需要帮助？</h2><p>请发送邮件至 <a class="button" href="mailto:praxiswalker@Outlook.com">praxiswalker@Outlook.com</a>，并附上 macOS 版本、DoraZoom 版本、使用的功能和可复现步骤。请不要在邮件中发送密码、API 密钥或未做隐私处理的屏幕截图。</p>
-<h2>第一次使用</h2><ol><li>从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.4.1">GitHub Releases</a> 免费下载 DoraZoom 1.4.1。打开 DMG 或解压 ZIP，将 DoraZoom 拖入“应用程序”文件夹。</li><li>打开状态栏中的 DoraZoom，进入“权限”页面。</li><li>只为正在使用的功能开启屏幕录制、辅助功能、麦克风或摄像头权限。</li><li>如果快捷键在授权后仍未生效，请完全退出并重新打开 DoraZoom。</li></ol>
-<h2>常见问题</h2><p><strong>首次打开时 macOS 显示安全提醒怎么办？</strong><br>请确认安装包来自项目的 GitHub 发布页，并核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/SHA256SUMS.txt">SHA-256 校验值</a>。如仍有疑问，请参阅 <a href="https://support.apple.com/zh-cn/102445">Apple 的安全提示说明</a>。</p><p><strong>如何只录制一个窗口？</strong><br>把鼠标移到其他应用的目标窗口上，按 ⌃⌥5。在录制检查页确认应用名称，开始录制。再次按快捷键停止。若要录下桌面圈画，请选择全屏或区域录制。如果快捷键已被占用，可以在“设置”中为窗口录制重新指定组合键。</p><p><strong>截图和 OCR 会上传吗？</strong><br>不会。DoraZoom 默认在本机处理，导出和分享由你决定。</p><p><strong>为什么录屏需要屏幕录制权限？</strong><br>macOS 需要该权限才能让应用读取屏幕画面；DoraZoom 只在你启动截图或录制时使用它。</p><p><strong>为什么麦克风和摄像头没有默认开启？</strong><br>它们是可选录制输入，仅在你明确开启对应功能时使用。</p><p><strong>如何申请删除支持信息？</strong><br>请使用上方邮箱联系我们，我们会核对请求并处理可删除的支持记录。</p>
-<h2>版本与反馈</h2><p>当前产品由未然界域科技工作室维护。我们欢迎关于快捷键、显示器、截图、录制和本地化体验的具体反馈。</p>
-</article></main></body></html>
+<body>
+  <main class="wrap">
+    <header>
+      <p class="meta">DoraZoom · 未然界域科技工作室 · dorazoom.goodloop.si</p>
+      <h1>技术支持</h1>
+      <p class="meta">适用于 macOS 14 及以上（Apple Silicon / Intel）</p>
+      <nav class="nav" aria-label="页面导航"><a href="../">返回首页</a><a href="../privacy/">隐私政策</a><a href="../terms/">使用条款</a></nav>
+    </header>
+    <article>
+      <h2>需要帮助？</h2>
+      <p>发送邮件至 <a href="mailto:praxiswalker@Outlook.com">praxiswalker@Outlook.com</a>，附上 macOS 版本、DoraZoom 版本与可复现步骤。请勿发送密码、API 密钥或未脱敏截图。</p>
+      <h2>安装与升级</h2>
+      <ol>
+        <li>推荐通过 Homebrew 安装或升级：<code>brew install --cask AdgaiWalker/tap/dorazoom</code></li>
+        <li>或从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.4.1">GitHub Releases</a> 免费下载 DoraZoom 1.4.1，打开 DMG 或解压 ZIP 后拖入“应用程序”文件夹（可核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/SHA256SUMS.txt">SHA-256 校验值</a>）。</li>
+        <li><strong>从 v1.4.0 及更早版本升级：</strong>因旧版自动更新签名参数存在缺陷，请先通过 DMG/ZIP 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖安装一次，升至 v1.4.1 后应用内自动更新即恢复正常。</li>
+        <li>首次打开后在状态栏进入“权限”页，按需开启屏幕录制等权限。</li>
+      </ol>
+      <h2>接入本地 AI IDE（MCP）</h2>
+      <pre><code>node mcp/dorazoom-mcp.mjs --print-config
+node mcp/dorazoom-mcp.mjs --stats</code></pre>
+      <p>开放协议说明见 <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/mcp/PERSONAL_CONTEXT_PROTOCOL.md">PERSONAL_CONTEXT_PROTOCOL.md</a>。</p>
+      <h2>常见问题</h2>
+      <p><strong>如何只录制单个窗口？</strong><br>把指针移到目标窗口上按 <code>⌃⌥5</code>，确认应用名称后开始，再按一次停止。窗口录制不包含桌面圈画层；需要录下标注请选择全屏或区域录制。</p>
+      <p><strong>截图、OCR 与时间线会上传吗？</strong><br>默认全部在本机处理；仅当你主动按 <code>⌘⇧L</code> 时才生成 7 天自动销毁的分享短链。</p>
+    </article>
+  </main>
+</body>
+</html>

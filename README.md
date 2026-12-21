@@ -14,8 +14,8 @@
 
 DoraZoom 是面向 macOS 14+ 的原生菜单栏屏幕缩放、圈画标注、本地隐私脱敏、截图 OCR、滚动长截图与教学录屏工具（Swift 6 + AppKit，零外部 SwiftPM 依赖）。
 
-- 官网与在线体验：[dorazoom.iwalk.pro](https://dorazoom.iwalk.pro/)
-- 法律与支持：[隐私政策](https://dorazoom.iwalk.pro/privacy/) · [使用条款](https://dorazoom.iwalk.pro/terms/) · [技术支持](https://dorazoom.iwalk.pro/support/)
+- 官网与实时体验：[dorazoom.goodloop.si](https://dorazoom.goodloop.si/)
+- 法律与支持：[隐私政策](https://dorazoom.goodloop.si/privacy/) · [使用条款](https://dorazoom.goodloop.si/terms/) · [技术支持](https://dorazoom.goodloop.si/support/)
 
 ## 一步完成 AI 视觉协作
 

@@ -8,6 +8,6 @@ Report security issues privately through GitHub Security Advisories:
 - https://github.com/AdgaiWalker/Dorazoom/security
 
 For general product support or non-security inquiries, visit:
-- https://dorazoom.iwalk.pro/support/
+- https://dorazoom.goodloop.si/support/
 
 When submitting a report, please include the affected DoraZoom version, macOS version, reproduction steps, and any relevant proof-of-concept details.

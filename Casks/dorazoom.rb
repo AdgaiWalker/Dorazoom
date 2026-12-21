@@ -5,7 +5,7 @@ cask "dorazoom" do
   url "https://github.com/AdgaiWalker/Dorazoom/releases/download/v#{version}/DoraZoom-#{version}-macOS.dmg"
   name "DoraZoom"
   desc "Native macOS screen zoom, annotation, OCR screenshot, and recording tool"
-  homepage "https://dorazoom.iwalk.pro/"
+  homepage "https://dorazoom.goodloop.si/"
 
   livecheck do
     url :url

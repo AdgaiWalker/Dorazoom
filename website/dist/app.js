@@ -1,8 +1,131 @@
 (() => {
   'use strict';
-  const $ = (selector) => document.querySelector(selector);
-  const $$ = (selector) => [...document.querySelectorAll(selector)];
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
   const { t, en } = window.DoraZoomI18n;
+
+  /* ---------------- Toast helper ---------------- */
+  let toastTimer;
+  const toast = (message) => {
+    const el = $('#toast');
+    el.textContent = message;
+    el.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('visible'), 3000);
+  };
+
+  /* ---------------- Copy buttons (Invoker Commands + fallback) ---------------- */
+  const copyTimers = new WeakMap();
+  let lastCopyAnnouncement = '';
+
+  function legacyCopy(text) {
+    const prev = document.activeElement;
+    const field = Object.assign(document.createElement('textarea'), { value: text });
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+    document.body.append(field);
+    field.select();
+    try { return document.execCommand('copy'); }
+    finally { field.remove(); prev?.focus?.({ preventScroll: true }); }
+  }
+
+  function reportCopy(button, ok) {
+    const tip = button.nextElementSibling;
+    clearTimeout(copyTimers.get(button));
+    button.removeAttribute('data-copied');
+    button.removeAttribute('data-failed');
+    let msg = t(ok ? '已复制' : '复制失败');
+    if (msg === lastCopyAnnouncement) msg += '\u00A0';
+    lastCopyAnnouncement = msg;
+    if (tip) tip.textContent = '';
+    void button.offsetWidth;
+    button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+    if (tip) requestAnimationFrame(() => { tip.textContent = msg; });
+    copyTimers.set(button, setTimeout(() => {
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+      if (tip) tip.textContent = '';
+    }, 1800));
+  }
+
+  async function copyTarget(button, target) {
+    const raw = target.matches('input, textarea') ? target.value : target.innerText;
+    const text = raw.replace(/^\$\s*/, '').trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      reportCopy(button, true);
+    } catch {
+      reportCopy(button, legacyCopy(text));
+    }
+  }
+
+  if ('CommandEvent' in window) {
+    document.addEventListener('command', (event) => {
+      if (event.command === '--copy') copyTarget(event.source, event.target);
+    }, true);
+  } else {
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented) return;
+      const button = event.target.closest('button[command="--copy"]');
+      if (!button) return;
+      const target = document.getElementById(button.getAttribute('commandfor'));
+      if (target) copyTarget(button, target);
+    });
+  }
+
+  /* ---------------- Accessible tablists ---------------- */
+  function wireTablist(listSelector) {
+    const list = $(listSelector);
+    if (!list) return;
+    const tabs = [...list.querySelectorAll('[role="tab"]')];
+    const panels = tabs.map((tab) => {
+      const id = tab.id.replace(/^tab-/, '');
+      return document.getElementById(`panel-${id}`) || document.getElementById(`scene-panel-${id}`);
+    }).filter(Boolean);
+
+    function activate(targetTab, focusTab = false) {
+      tabs.forEach((tab, idx) => {
+        const active = tab === targetTab;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        const panel = panels[idx];
+        if (!panel) return;
+        if (active) {
+          panel.hidden = false;
+          panel.tabIndex = 0;
+        } else {
+          panel.hidden = 'until-found';
+          panel.removeAttribute('tabindex');
+        }
+      });
+      if (focusTab) targetTab.focus();
+      targetTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => activate(tab));
+      tab.addEventListener('keydown', (event) => {
+        let next;
+        if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+        else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = tabs.length - 1;
+        if (next !== undefined) { event.preventDefault(); activate(tabs[next], true); }
+      });
+    });
+
+    panels.forEach((panel, idx) => {
+      panel.addEventListener('beforematch', () => activate(tabs[idx]));
+    });
+
+    return { activate, tabs };
+  }
+
+  wireTablist('.tablist');
+  const sceneController = wireTablist('.scene-tabs');
+
+  /* ---------------- Interactive Canvas + Live personal-context/v1 Preview ---------------- */
   const canvas = $('#drawing-canvas');
   const display = canvas.getContext('2d');
   const sceneCanvas = document.createElement('canvas');
@@ -10,97 +133,193 @@
   const ctx = sceneCanvas.getContext('2d');
   const W = 720, H = 450;
   let viewport = { x: 0, y: 0, width: W, height: H };
-  const font = '"DM Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
-  let tool = 'ellipse', color = '#f04438', drawing = null, draggingCallout = null, pointerId = null;
-  let marks = [{ type: 'ellipse', color: '#f04438', points: [{ x: 283, y: 299 }, { x: 458, y: 352 }] }];
+  const font = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif';
+  let tool = 'ellipse', color = '#e03c31', drawing = null, draggingCallout = null, pointerId = null;
+  let marks = [{ type: 'ellipse', color: '#e03c31', points: [{ x: 283, y: 299 }, { x: 458, y: 352 }] }];
   let revision = 0, exportRevision = -1, exportBlob = null, exportUrl = null;
-  let toastTimer;
-  const toast = (message) => {
-    $('#toast').textContent = message;
-    $('#toast').classList.add('visible');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 3500);
-  };
+  const promptInput = $('#prompt-text');
+
   function roundRect(x, y, w, h, radius, fill, stroke) {
     ctx.beginPath(); ctx.roundRect(x, y, w, h, radius);
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
   }
-  function text(value, x, y, size, fill, weight = 400, align = 'left') {
-    ctx.font = `${weight} ${size}px ${font}`; ctx.fillStyle = fill; ctx.textAlign = align; ctx.fillText(value, x, y);
+  function drawText(value, x, y, size, fill, weight = 400, align = 'left') {
+    ctx.font = `${weight} ${size}px ${font}`;
+    ctx.fillStyle = fill;
+    ctx.textAlign = align;
+    ctx.fillText(value, x, y);
   }
-  function base() {
+  function drawBase() {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#fafbfc'; ctx.fillRect(0, 0, W, 38);
-    ctx.strokeStyle = '#edeef2'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, 38); ctx.lineTo(W, 38); ctx.stroke();
-    ['#dce0e6', '#dce0e6', '#dce0e6'].forEach((c, i) => { ctx.beginPath(); ctx.fillStyle = c; ctx.arc(17 + i * 12, 19, 3, 0, Math.PI * 2); ctx.fill(); });
-    roundRect(226, 8, 268, 22, 5, '#f0f2f5');
-    text('acme.design / pricing', 360, 23, 10, '#a4a9b2', 400, 'center');
-    text('acme', 43, 77, 19, '#252b37', 750);
-    text(t('产品'), 504, 75, 10, '#a0a6b1'); text(t('价格'), 550, 75, 10, '#505967'); text(t('关于'), 596, 75, 10, '#a0a6b1');
-    text(t('好点子，值得一个好开始。'), 360, 130, 26, '#242b39', 600, 'center');
-    text(t('选一个计划，让你的下一个想法发生。'), 360, 158, 11, '#a2a8b4', 400, 'center');
+    ctx.fillStyle = '#f8f9fb'; ctx.fillRect(0, 0, W, 38);
+    ctx.strokeStyle = '#eceef2'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, 38); ctx.lineTo(W, 38); ctx.stroke();
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.fillStyle = '#d3d7df'; ctx.arc(17 + i * 12, 19, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    roundRect(226, 8, 268, 22, 5, '#eef0f4');
+    drawText('acme.design / pricing', 360, 23, 10, '#8d939e', 400, 'center');
+    drawText('acme', 43, 77, 19, '#1c212b', 700);
+    drawText(t('产品'), 504, 75, 10, '#8f96a3');
+    drawText(t('价格'), 550, 75, 10, '#3e4653', 500);
+    drawText(t('关于'), 596, 75, 10, '#8f96a3');
+    drawText(t('好点子，值得一个好开始。'), 360, 130, 26, '#1c222d', 600, 'center');
+    drawText(t('选一个计划，让你的下一个想法发生。'), 360, 158, 11, '#8c93a0', 400, 'center');
     const cards = [
       { x: 52, name: 'Starter', price: '0', subtitle: t('给刚刚萌芽的想法'), button: t('免费开始'), features: [t('1 个创作空间'), t('基础组件库')] },
       { x: 276, name: 'Pro', price: '29', subtitle: t('给想再向前一步的你'), button: t('开始试用'), features: [t('无限创作空间'), t('完整组件与导出')], pro: true },
-      { x: 500, name: 'Team', price: '99', subtitle: t('给一起创造的团队'), button: t('联系团队'), features: [t('团队共享空间'), t('协作与成员管理')] }
+      { x: 500, name: 'Team', price: '99', subtitle: t('给一起创造的团队'), button: t('联系团队'), features: [t('团队共享空间'), t('协作与成员管理')] },
     ];
     cards.forEach((c) => {
-      roundRect(c.x, 194, 168, 199, 10, c.pro ? '#f7f8fc' : '#fff', c.pro ? '#d6dce8' : '#e8ebf0');
-      if (c.pro) { roundRect(c.x + 103, 204, 54, 19, 5, '#e8edf7'); text(t('人气之选'), c.x + 130, 217, 8, '#7a89ab', 500, 'center'); }
-      text(c.name, c.x + 16, 222, 12, '#596271', 600);
-      text(c.subtitle, c.x + 16, 244, 9, '#a8adb7');
-      text('¥', c.x + 16, 282, 15, '#303847', 500);
-      text(c.price, c.x + 30, 282, 30, '#303847', 600);
-      text(t('/ 月'), c.x + (c.price.length === 1 ? 55 : 71), 281, 9, '#a4aab4');
-      roundRect(c.x + 16, 309, 136, 33, 6, c.pro ? '#293345' : '#f4f5f8', c.pro ? undefined : '#e7eaf0');
-      text(c.button, c.x + 84, 330, 11, c.pro ? '#fff' : '#7d8592', 500, 'center');
-      c.features.forEach((f, i) => { text('✓', c.x + 17, 363 + i * 16, 10, '#b0b6c0'); text(f, c.x + 34, 363 + i * 16, 9, '#a0a7b2'); });
+      roundRect(c.x, 194, 168, 199, 10, c.pro ? '#f6f7fb' : '#fff', c.pro ? '#cfd6e4' : '#e6e9ef');
+      if (c.pro) {
+        roundRect(c.x + 103, 204, 54, 19, 5, '#e6ecf6');
+        drawText(t('人气之选'), c.x + 130, 217, 8, '#5f6f91', 500, 'center');
+      }
+      drawText(c.name, c.x + 16, 222, 12, '#4a5260', 600);
+      drawText(c.subtitle, c.x + 16, 244, 9, '#8b929f');
+      drawText('¥', c.x + 16, 282, 15, '#252c38', 500);
+      drawText(c.price, c.x + 30, 282, 30, '#252c38', 600);
+      drawText(t('/ 月'), c.x + (c.price.length === 1 ? 55 : 71), 281, 9, '#8b929f');
+      roundRect(c.x + 16, 309, 136, 33, 6, c.pro ? '#1d2433' : '#f2f4f7', c.pro ? undefined : '#e5e8ee');
+      drawText(c.button, c.x + 84, 330, 11, c.pro ? '#fff' : '#656e7c', 500, 'center');
+      c.features.forEach((f, i) => {
+        drawText('✓', c.x + 17, 363 + i * 16, 10, '#9aa2b0');
+        drawText(f, c.x + 34, 363 + i * 16, 9, '#7d8594');
+      });
     });
-    text(t('网页示例 · 在这里标注你的修改想法'), 360, 427, 9, '#c0c4cc', 400, 'center');
+    drawText(t('网页示例 · 在这里标注你的修改想法'), 360, 427, 9, '#a7adb8', 400, 'center');
   }
   function drawMark(mark) {
     const first = mark.points[0], last = mark.points[mark.points.length - 1];
-    ctx.strokeStyle = mark.color; ctx.fillStyle = mark.color; ctx.lineWidth = 2.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+    ctx.strokeStyle = mark.color;
+    ctx.fillStyle = mark.color;
+    ctx.lineWidth = 2.7;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
     if (mark.type === 'ellipse') {
-      ctx.ellipse((first.x + last.x) / 2, (first.y + last.y) / 2, Math.max(Math.abs(last.x - first.x) / 2, 1), Math.max(Math.abs(last.y - first.y) / 2, 1), -.035, 0, 2 * Math.PI); ctx.stroke();
+      ctx.ellipse((first.x + last.x) / 2, (first.y + last.y) / 2, Math.max(Math.abs(last.x - first.x) / 2, 1), Math.max(Math.abs(last.y - first.y) / 2, 1), -0.035, 0, Math.PI * 2);
+      ctx.stroke();
     } else if (mark.type === 'arrow') {
       ctx.moveTo(first.x, first.y); ctx.lineTo(last.x, last.y); ctx.stroke();
       const angle = Math.atan2(last.y - first.y, last.x - first.x), head = 13;
-      ctx.beginPath(); ctx.moveTo(last.x - head * Math.cos(angle - .45), last.y - head * Math.sin(angle - .45)); ctx.lineTo(last.x, last.y); ctx.lineTo(last.x - head * Math.cos(angle + .45), last.y - head * Math.sin(angle + .45)); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(last.x - head * Math.cos(angle - 0.45), last.y - head * Math.sin(angle - 0.45));
+      ctx.lineTo(last.x, last.y);
+      ctx.lineTo(last.x - head * Math.cos(angle + 0.45), last.y - head * Math.sin(angle + 0.45));
+      ctx.stroke();
     } else if (mark.type === 'callout') {
       const p = first, r = 13;
       ctx.save();
-      ctx.shadowColor = 'rgba(20, 24, 38, 0.22)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
-      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fillStyle = mark.color; ctx.fill();
+      ctx.shadowColor = 'rgba(16, 20, 32, 0.24)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.lineWidth = 2.2; ctx.strokeStyle = '#fff'; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.font = `700 13px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(mark.number || 1), p.x, p.y + 0.5);
       ctx.restore();
     } else {
-      ctx.moveTo(first.x, first.y); mark.points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y)); ctx.stroke();
+      ctx.moveTo(first.x, first.y);
+      mark.points.slice(1).forEach((pt) => ctx.lineTo(pt.x, pt.y));
+      ctx.stroke();
     }
   }
+
+  /* Hit-test example webpage regions to synthesize realistic focus text */
+  const regions = [
+    { label: en ? 'Start trial' : '开始试用', box: [292, 309, 428, 342] },
+    { label: en ? 'Get started' : '免费开始', box: [68, 309, 204, 342] },
+    { label: en ? 'Contact us' : '联系团队', box: [516, 309, 652, 342] },
+    { label: 'Pro · ¥29', box: [276, 194, 444, 309] },
+    { label: 'Starter · ¥0', box: [52, 194, 220, 309] },
+    { label: 'Team · ¥99', box: [500, 194, 668, 309] },
+    { label: en ? 'Great ideas start here.' : '好点子，值得一个好开始。', box: [180, 95, 540, 145] },
+  ];
+  function rectOverlap(a, b) {
+    return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+  }
+  function markBox(mark) {
+    if (mark.type === 'callout') {
+      const p = mark.points[0];
+      return [p.x - 18, p.y - 18, p.x + 18, p.y + 18];
+    }
+    if (mark.type === 'arrow') {
+      const p = mark.points[mark.points.length - 1];
+      return [p.x - 18, p.y - 18, p.x + 28, p.y + 28];
+    }
+    const xs = mark.points.map((p) => p.x), ys = mark.points.map((p) => p.y);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  }
+  function updateLiveEvent() {
+    const gestureKinds = [];
+    const seen = new Set();
+    const emphasized = [];
+    const seenText = new Set();
+    const callouts = [];
+
+    for (const m of marks) {
+      const kind = m.type === 'pen' ? 'freehand_loop' : m.type === 'callout' ? 'numbered_callout' : m.type;
+      if (!seen.has(kind)) { seen.add(kind); gestureKinds.push(kind); }
+      const box = markBox(m);
+      const hit = regions.filter((r) => rectOverlap(box, r.box)).map((r) => r.label);
+      if (m.type === 'callout') {
+        callouts.push({ step: m.number || 1, target_text: hit[0] || '' });
+      } else {
+        for (const h of hit) if (!seenText.has(h)) { seenText.add(h); emphasized.push(h); }
+      }
+    }
+
+    const note = promptInput.value.trim();
+    const evt = {
+      schema: 'personal-context/v1',
+      modality: 'visual_focus',
+      producer: 'playground.browser',
+      scene: {
+        app_id: 'com.acme.pricing-demo',
+        app_name: 'Browser Playground',
+        window_title: 'acme.design / pricing',
+      },
+      intent: marks.length ? 'annotate.copy' : 'annotate.idle',
+      focus: {
+        emphasized_text: emphasized,
+        typed_notes: note ? [note] : [],
+        callouts,
+        gesture_kinds: gestureKinds,
+      },
+      redacted_count: 0,
+    };
+    $('#live-event-json').textContent = JSON.stringify(evt, null, 2);
+  }
+
   function render() {
-    ctx.setTransform(2, 0, 0, 2, 0, 0); base(); marks.forEach(drawMark); if (drawing) drawMark(drawing);
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    drawBase();
+    marks.forEach(drawMark);
+    if (drawing) drawMark(drawing);
     display.clearRect(0, 0, canvas.width, canvas.height);
     display.drawImage(sceneCanvas, viewport.x * 2, viewport.y * 2, viewport.width * 2, viewport.height * 2, 0, 0, canvas.width, canvas.height);
-    $('#annotation-count').textContent = en ? `${marks.length} annotation${marks.length === 1 ? '' : 's'}` : `${marks.length} 处标注`;
-    $('#undo').disabled = !marks.length; $('#clear').disabled = !marks.length;
-    canvas.setAttribute('aria-label', en ? `Drawing playground, ${marks.length} annotation${marks.length === 1 ? '' : 's'}. Drag to draw or press Enter to mark the example button.` : `圈画体验区，已有 ${marks.length} 处标注。鼠标或手指拖动标注，按 Enter 标注示例按钮。`);
+    $('#annotation-count').textContent = en ? `${marks.length} mark${marks.length === 1 ? '' : 's'}` : `${marks.length} 处标注`;
+    $('#undo').disabled = !marks.length;
+    $('#clear').disabled = !marks.length;
+    updateLiveEvent();
   }
+
   function invalidate() {
     revision++;
-    if (exportBlob) $('#generate').innerHTML = t('更新标注截图 <span aria-hidden="true">↗</span>');
+    if (exportBlob) $('#generate').textContent = t('更新标注截图');
     render();
   }
-  function point(event) {
+  function getPoint(event) {
     const box = canvas.getBoundingClientRect();
-    return { x: viewport.x + Math.max(0, Math.min(viewport.width, (event.clientX - box.left) * viewport.width / box.width)), y: viewport.y + Math.max(0, Math.min(viewport.height, (event.clientY - box.top) * viewport.height / box.height)) };
+    return {
+      x: viewport.x + Math.max(0, Math.min(viewport.width, (event.clientX - box.left) * viewport.width / box.width)),
+      y: viewport.y + Math.max(0, Math.min(viewport.height, (event.clientY - box.top) * viewport.height / box.height)),
+    };
   }
-  // Keep marks in full-scene coordinates as the visible canvas switches to a close-up.
-  const canvasResize = new ResizeObserver(([entry]) => {
+
+  new ResizeObserver(([entry]) => {
     const compact = entry.contentRect.width < 480;
     const next = compact ? { x: 260, y: 184, width: 200, height: 220 } : { x: 0, y: 0, width: W, height: H };
     if (next.width === viewport.width) return;
@@ -112,11 +331,8 @@
     $('#canvas-view-note').hidden = !compact;
     $('.canvas-container').classList.toggle('compact', compact);
     render();
-  });
-  canvasResize.observe($('.canvas-container'));
-  function nextCalloutNumber() {
-    return marks.filter((m) => m.type === 'callout').length + 1;
-  }
+  }).observe($('.canvas-container'));
+
   function findCalloutAt(pt) {
     for (let i = marks.length - 1; i >= 0; i--) {
       if (marks[i].type === 'callout' && Math.hypot(marks[i].points[0].x - pt.x, marks[i].points[0].y - pt.y) <= 15) return marks[i];
@@ -125,141 +341,182 @@
   }
   canvas.addEventListener('pointerdown', (event) => {
     if (pointerId !== null || event.button !== 0 || !event.isPrimary) return;
-    event.preventDefault(); canvas.focus({ preventScroll: true }); pointerId = event.pointerId; canvas.setPointerCapture(pointerId);
-    const pt = point(event);
+    event.preventDefault();
+    canvas.focus({ preventScroll: true });
+    pointerId = event.pointerId;
+    canvas.setPointerCapture(pointerId);
+    const pt = getPoint(event);
     $('#canvas-hint').classList.add('used');
     if (tool === 'callout') {
       const hit = findCalloutAt(pt);
       if (hit) { draggingCallout = { mark: hit, origin: { ...hit.points[0] } }; render(); return; }
-      drawing = { type: 'callout', color, number: nextCalloutNumber(), points: [pt] };
-      render();
-      return;
+      drawing = { type: 'callout', color, number: marks.filter((m) => m.type === 'callout').length + 1, points: [pt] };
+      render(); return;
     }
     drawing = { type: tool, color, points: [pt, pt] };
   });
   canvas.addEventListener('pointermove', (event) => {
     if (event.pointerId !== pointerId) return;
-    if (draggingCallout) { draggingCallout.mark.points[0] = point(event); render(); return; }
+    if (draggingCallout) { draggingCallout.mark.points[0] = getPoint(event); render(); return; }
     if (!drawing) return;
-    if (tool === 'callout') drawing.points[0] = point(event);
-    else if (tool === 'pen') drawing.points.push(point(event));
-    else drawing.points[1] = point(event);
+    if (tool === 'callout') drawing.points[0] = getPoint(event);
+    else if (tool === 'pen') drawing.points.push(getPoint(event));
+    else drawing.points[1] = getPoint(event);
     render();
   });
   function finishDraw(event, cancel = false) {
     if (event.pointerId !== pointerId) return;
     if (draggingCallout) {
       if (cancel) draggingCallout.mark.points[0] = draggingCallout.origin;
-      draggingCallout = null; pointerId = null; invalidate();
-      return;
+      draggingCallout = null; pointerId = null; invalidate(); return;
     }
     if (!drawing) return;
     if (!cancel) {
-      if (drawing.type === 'callout') {
-        marks.push(drawing); if (marks.length > 150) marks.shift();
-      } else {
+      if (drawing.type === 'callout') marks.push(drawing);
+      else {
         const a = drawing.points[0], b = drawing.points[drawing.points.length - 1];
-        if (Math.hypot(b.x - a.x, b.y - a.y) > 3 || drawing.points.length > 3) { marks.push(drawing); if (marks.length > 150) marks.shift(); }
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 3 || drawing.points.length > 3) marks.push(drawing);
       }
+      if (marks.length > 150) marks.shift();
     }
     drawing = null; pointerId = null; invalidate();
   }
-  canvas.addEventListener('pointerup', (event) => finishDraw(event));
-  canvas.addEventListener('pointercancel', (event) => finishDraw(event, true));
-  canvas.addEventListener('lostpointercapture', (event) => finishDraw(event, true));
+  canvas.addEventListener('pointerup', (e) => finishDraw(e));
+  canvas.addEventListener('pointercancel', (e) => finishDraw(e, true));
+  canvas.addEventListener('lostpointercapture', (e) => finishDraw(e, true));
+
   function setTool(next) {
     if (!['ellipse', 'pen', 'arrow', 'callout'].includes(next)) throw new Error(t('不支持的圈画工具'));
-    tool = next; $$('[data-tool]').forEach((button) => { const selected = button.dataset.tool === next; button.classList.toggle('active', selected); button.setAttribute('aria-pressed', String(selected)); });
-    $('#canvas-instruction').textContent = { ellipse: t('拖动画一个圈'), pen: t('自由画出你的想法'), arrow: t('拖动指出方向'), callout: t('点击或拖动放置步骤编号') }[next];
+    tool = next;
+    $$('[data-tool]').forEach((b) => {
+      const sel = b.dataset.tool === next;
+      b.classList.toggle('active', sel);
+      b.setAttribute('aria-pressed', String(sel));
+    });
+    $('#canvas-instruction').textContent = {
+      ellipse: t('拖动画一个圈'),
+      pen: t('自由画出你的想法'),
+      arrow: t('拖动指出方向'),
+      callout: t('点击或拖动放置步骤编号'),
+    }[next];
   }
-  $$('[data-tool]').forEach((button) => button.addEventListener('click', () => setTool(button.dataset.tool)));
-  $$('[data-color]').forEach((button) => button.addEventListener('click', () => { color = button.dataset.color; $$('[data-color]').forEach((b) => { const selected = b === button; b.classList.toggle('active', selected); b.setAttribute('aria-pressed', String(selected)); }); }));
-  function undo() { if (marks.length) { marks.pop(); invalidate(); } }
-  function clearMarks() { marks = []; drawing = null; draggingCallout = null; pointerId = null; invalidate(); }
-  function addExample() { marks.push({ type: 'ellipse', color, points: [{ x: 283, y: 299 }, { x: 458, y: 352 }] }); invalidate(); $('#canvas-hint').classList.add('used'); }
-  $('#undo').addEventListener('click', undo); $('#clear').addEventListener('click', clearMarks); $('#add-example').addEventListener('click', addExample);
+  $$('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
+  $$('[data-color]').forEach((b) => b.addEventListener('click', () => {
+    color = b.dataset.color;
+    $$('[data-color]').forEach((x) => {
+      const sel = x === b;
+      x.classList.toggle('active', sel);
+      x.setAttribute('aria-pressed', String(sel));
+    });
+  }));
+  function addExample() {
+    marks.push({ type: 'ellipse', color, points: [{ x: 283, y: 299 }, { x: 458, y: 352 }] });
+    $('#canvas-hint').classList.add('used');
+    invalidate();
+  }
+  $('#undo').addEventListener('click', () => { if (marks.length) { marks.pop(); invalidate(); } });
+  $('#clear').addEventListener('click', () => { marks = []; drawing = null; draggingCallout = null; pointerId = null; invalidate(); });
+  $('#add-example').addEventListener('click', addExample);
+  promptInput.addEventListener('input', updateLiveEvent);
+
   canvas.addEventListener('keydown', (event) => {
     if (['1', '2', '3', '4'].includes(event.key)) { event.preventDefault(); setTool({ 1: 'ellipse', 2: 'pen', 3: 'arrow', 4: 'callout' }[event.key]); }
     if (event.key === 'Enter') { event.preventDefault(); addExample(); }
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); }
-    if (event.key === 'Escape' && (drawing || draggingCallout)) { if (draggingCallout) draggingCallout.mark.points[0] = draggingCallout.origin; drawing = null; draggingCallout = null; pointerId = null; render(); }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); if (marks.length) { marks.pop(); invalidate(); } }
   });
+
   async function makeExport() {
     if (exportRevision === revision && exportBlob) return exportBlob;
     render();
-    const capturedRevision = revision;
-    // Export the complete scene, including marks outside the mobile close-up.
-    ctx.setTransform(2, 0, 0, 2, 0, 0); base(); marks.forEach(drawMark);
-    const blob = await new Promise((resolve, reject) => sceneCanvas.toBlob((result) => result ? resolve(result) : reject(new Error(t('图片生成失败，请重试'))), 'image/png'));
+    const captured = revision;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    drawBase();
+    marks.forEach(drawMark);
+    const blob = await new Promise((resolve, reject) => sceneCanvas.toBlob((res) => res ? resolve(res) : reject(new Error(t('图片生成失败，请重试'))), 'image/png'));
     if (exportUrl) URL.revokeObjectURL(exportUrl);
-    exportBlob = blob; exportUrl = URL.createObjectURL(blob); exportRevision = capturedRevision;
-    $('#attachment-image').src = exportUrl; $('#attachment-image').hidden = false; $('#attachment').classList.add('ready'); $('#export-actions').hidden = false;
-    $('#generate').innerHTML = t('重新生成截图 <span aria-hidden="true">↗</span>');
+    exportBlob = blob; exportUrl = URL.createObjectURL(blob); exportRevision = captured;
+    $('#attachment-image').src = exportUrl;
+    $('#attachment').hidden = false;
+    $('#export-actions').hidden = false;
+    $('#generate').textContent = t('更新标注截图');
     return blob;
   }
   function saveBlob(blob) {
-    const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = t('DoraZoom-我的标注.png'); document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href: url, download: t('DoraZoom-我的标注.png') });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
-  $('#generate').addEventListener('click', async () => { try { await makeExport(); toast(t('标注截图已生成，可以复制或保存了。')); } catch (error) { toast(error.message); } });
-  $('#save-image').addEventListener('click', async () => { try { saveBlob(await makeExport()); toast(t('已开始保存标注图片。')); } catch (error) { toast(error.message); } });
+  $('#generate').addEventListener('click', async () => { try { await makeExport(); toast(t('标注截图已生成，可以复制或保存了。')); } catch (err) { toast(err.message); } });
+  $('#save-image').addEventListener('click', async () => { try { saveBlob(await makeExport()); toast(t('已开始保存标注图片。')); } catch (err) { toast(err.message); } });
   $('#copy-image').addEventListener('click', async () => {
     try {
       if (!navigator.clipboard?.write || !window.ClipboardItem) { saveBlob(await makeExport()); toast(t('当前浏览器不支持复制图片，已为你保存。')); return; }
-      const imagePromise = makeExport();
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': imagePromise })]);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': makeExport() })]);
       toast(t('标注图片已复制，去 AI 对话中粘贴吧。'));
-    } catch { toast(t('暂时无法复制图片，请点击「保存图片」。')); }
+    } catch { toast(t('暂时无法复制图片，请点击「保存 PNG」。')); }
   });
   $('#copy-prompt').addEventListener('click', async () => {
-    const input = $('#prompt-text');
-    if (!input.value.trim()) { toast(t('先写一句你的修改想法吧。')); input.focus(); return; }
-    try { await navigator.clipboard.writeText(input.value); toast(t('补充文字已复制。')); }
-    catch { input.focus(); input.select(); toast(t('请按 Command / Control + C 复制选中的文字。')); }
+    if (!promptInput.value.trim()) { toast(t('先写一句你的修改想法吧。')); promptInput.focus(); return; }
+    try { await navigator.clipboard.writeText(promptInput.value); toast(t('补充文字已复制。')); }
+    catch { promptInput.focus(); promptInput.select(); toast(t('请按 Command / Control + C 复制选中的文字。')); }
   });
+
+  /* ---------------- Native Video Modal (<dialog closedby="any">) ---------------- */
   const dialog = $('#video-dialog'), video = $('#promo-video');
-  let videoTrigger = null;
-  function openVideo(start = 0, trigger = document.activeElement) {
-    videoTrigger = trigger;
+  function openVideo(start = 0) {
     if (!dialog.open) dialog.showModal();
-    document.body.style.overflow = 'hidden';
-    const seekAndPlay = () => { video.currentTime = start; video.play().catch(() => {}); };
-    if (video.readyState >= 1) seekAndPlay();
-    else { video.addEventListener('loadedmetadata', seekAndPlay, { once: true }); video.load(); }
+    const playAt = () => { video.currentTime = start; video.play().catch(() => {}); };
+    if (video.readyState >= 1) playAt();
+    else { video.addEventListener('loadedmetadata', playAt, { once: true }); video.load(); }
   }
-  function closeVideo() { video.pause(); dialog.close(); }
-  $$('[data-video]').forEach((button) => button.addEventListener('click', () => openVideo(0, button)));
-  $('#close-video').addEventListener('click', closeVideo);
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeVideo(); } });
-  dialog.addEventListener('close', () => { video.pause(); document.body.style.overflow = ''; videoTrigger?.focus({ preventScroll: true }); });
-  const scenes = {
-    ai: { tag: 'VIBE CODING', title: t('你的想法，<br>不必翻译成长提示词。'), description: t('圈出想修改的组件，标好方向，截下画面。把「改这里」连同上下文，一起粘贴给 AI。'), points: [t('圈出具体元素，减少位置描述'), t('截图到剪贴板，接上现有工作流'), t('由你使用的 AI 工具完成后续修改')], image: 'assets/ai-result.png', alt: t('圈选按钮、粘贴到 AI 对话并展示页面结果的示意画面'), caption: t('圈出意图 → 截图传达 → AI 接着完成'), start: 12.5 },
-    teach: { tag: 'PRESENT & EXPLAIN', title: t('你讲到哪里，<br>目光就跟到哪里。'), description: t('放大关键一步，圈出需要注意的细节。面对文档、公式和复杂界面，让大家始终看见同一个重点。'), points: [t('静态与实时缩放，聚焦细节'), t('圈画、高亮、文字，一起讲清楚'), t('白板与黑板，随时展开思路')], image: 'assets/teach.png', alt: t('放大数学推导步骤，并用红笔圈出重点的教学示意画面'), caption: t('放大细节 → 圈出重点 → 同步理解'), start: 2.5 },
-    record: { tag: 'RECORD & SHARE', title: t('你不在场，<br>讲解也能继续。'), description: t('把操作过程和屏幕圈画一起录下来。发出一段有重点的演示，让反馈、交接和说明都更直观。'), points: [t('全屏、区域或窗口录制'), t('全屏和区域录制可保留圈画'), t('录制后预览、裁剪与导出')], image: 'assets/record.png', alt: t('包含红色圈画标注的录制视频播放器示意画面'), caption: t('开始录制 → 边操作边标注 → 分享讲解'), start: 22.5 }
-  };
-  let currentScene = 'ai';
-  function setScene(key) {
-    if (!Object.hasOwn(scenes, key)) throw new Error(t('未知的使用场景'));
-    currentScene = key; const scene = scenes[key];
-    $$('[data-scene]').forEach((button) => { const selected = button.dataset.scene === key; button.classList.toggle('active', selected); button.setAttribute('aria-selected', String(selected)); button.tabIndex = selected ? 0 : -1; });
-    $('#scene-panel').setAttribute('aria-labelledby', `tab-${key}`); $('#scene-tag').textContent = scene.tag; $('#scene-title').innerHTML = scene.title; $('#scene-description').textContent = scene.description;
-    $('#scene-points').replaceChildren(...scene.points.map((value) => { const li = document.createElement('li'); li.textContent = value; return li; }));
-    $('#scene-image').src = scene.image; $('#scene-image').alt = scene.alt; $('#scene-caption').textContent = scene.caption;
+  $$('[data-video]').forEach((b) => b.addEventListener('click', () => openVideo(0)));
+  $$('[data-video-start]').forEach((b) => b.addEventListener('click', () => openVideo(Number(b.dataset.videoStart || 0))));
+  $('#close-video').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => { video.pause(); dialog.returnValue = ''; });
+
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const outside = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+    dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) dialog.close(); });
   }
-  $$('[data-scene]').forEach((button, index, buttons) => {
-    button.addEventListener('click', () => setScene(button.dataset.scene));
-    button.addEventListener('keydown', (event) => { let next; if (event.key === 'ArrowRight') next = (index + 1) % buttons.length; if (event.key === 'ArrowLeft') next = (index + buttons.length - 1) % buttons.length; if (event.key === 'Home') next = 0; if (event.key === 'End') next = buttons.length - 1; if (next !== undefined) { event.preventDefault(); setScene(buttons[next].dataset.scene); buttons[next].focus(); } });
-  });
-  $('#scene-watch').addEventListener('click', () => openVideo(scenes[currentScene].start)); $('#scene-play').addEventListener('click', () => openVideo(scenes[currentScene].start));
-  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const observer = new IntersectionObserver((entries) => entries.forEach((entry) => { if (entry.isIntersecting) { entry.target.classList.remove('pending'); observer.unobserve(entry.target); } }), { threshold: .1 });
-    $$('.reveal').forEach((element) => { element.classList.add('pending'); observer.observe(element); });
-  }
-  function registerTools() {
-    if (!document.modelContext?.registerTool) return;
+
+  /* ---------------- WebMCP tool registration (optional progressive enhancement) ---------------- */
+  if (document.modelContext?.registerTool) {
     const lifecycle = new AbortController();
-    const tools = [{ name: 'get_annotation_state', title: t('读取圈画状态'), description: t('读取本地圈画体验的工具、标注数量和截图是否需要更新，不读取补充文字。'), inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true, untrustedContentHint: false }, execute(input) { if (!input || typeof input !== 'object' || Object.keys(input).length) throw new Error(t('请输入空对象')); return { tool, color, annotationCount: marks.length, screenshotReady: !!exportBlob, screenshotCurrent: exportRevision === revision }; } }, { name: 'select_product_scene', title: t('切换产品场景'), description: t('在官网中显示 AI 协作、教学讲解或录屏分享场景。不会生成或修改图片。'), inputSchema: { type: 'object', properties: { scene: { type: 'string', enum: ['ai', 'teach', 'record'] } }, required: ['scene'], additionalProperties: false }, annotations: { readOnlyHint: false, untrustedContentHint: false }, execute(input) { if (!input || typeof input !== 'object' || Object.keys(input).length !== 1 || !Object.hasOwn(scenes, input.scene)) throw new Error(t('请选择 ai、teach 或 record')); setScene(input.scene); return { scene: currentScene, title: $('#scene-title').textContent }; } }];
-    for (const entry of tools) { try { Promise.resolve(document.modelContext.registerTool(entry, { signal: lifecycle.signal })).catch(() => {}); } catch {} }
+    const tools = [
+      {
+        name: 'get_annotation_state',
+        title: 'Get annotation state',
+        description: 'Reads active playground tool, color, mark count, and PNG freshness.',
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        annotations: { readOnlyHint: true, untrustedContentHint: false },
+        execute() { return { tool, color, annotationCount: marks.length, screenshotReady: !!exportBlob, screenshotCurrent: exportRevision === revision }; },
+      },
+      {
+        name: 'select_product_scene',
+        title: 'Select product scene',
+        description: 'Switches the use-case panel between ai, teach, and record.',
+        inputSchema: { type: 'object', properties: { scene: { type: 'string', enum: ['ai', 'teach', 'record'] } }, required: ['scene'], additionalProperties: false },
+        annotations: { readOnlyHint: false, untrustedContentHint: false },
+        execute(input) {
+          const tab = document.getElementById(`tab-${input.scene}`);
+          if (!tab || !sceneController) throw new Error('Invalid scene');
+          sceneController.activate(tab);
+          return { scene: input.scene };
+        },
+      },
+    ];
+    for (const entry of tools) {
+      try { Promise.resolve(document.modelContext.registerTool(entry, { signal: lifecycle.signal })).catch(() => {}); } catch {}
+    }
     window.addEventListener('pagehide', () => lifecycle.abort(), { once: true });
   }
-  render(); document.fonts.ready.then(render); registerTools();
+
+  render();
+  document.fonts?.ready?.then(render);
 })();

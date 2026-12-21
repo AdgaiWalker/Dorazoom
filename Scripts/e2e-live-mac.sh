@@ -49,15 +49,15 @@ run_layer3_headless() {
     node "$REPO_ROOT/Scripts/verify-share-worker.mjs"
     node "$REPO_ROOT/Scripts/verify-mcp.mjs"
 
-    echo "=== [Layer 3] Verifying Live Website & Downloads (https://dorazoom.iwalk.pro/) ==="
-    SITE_HTML="$(curl -fsSL https://dorazoom.iwalk.pro/)"
+    echo "=== [Layer 3] Verifying Live Website & Downloads (https://dorazoom.goodloop.si/) ==="
+    SITE_HTML="$(curl -fsSL https://dorazoom.goodloop.si/)"
     if ! print -r -- "$SITE_HTML" | grep -q "DoraZoom 1.4.1"; then
-        echo "FAIL: https://dorazoom.iwalk.pro/ missing 'DoraZoom 1.4.1'" >&2
+        echo "FAIL: https://dorazoom.goodloop.si/ missing 'DoraZoom 1.4.1'" >&2
         exit 1
     fi
     DOWNLOAD_URLS=("${(@f)$(print -r -- "$SITE_HTML" | grep -oE 'https://github\.com/AdgaiWalker/Dorazoom/releases/download/[^"]*(dmg|zip|SHA256SUMS\.txt)' | sort -u)}")
     if [[ "${#DOWNLOAD_URLS[@]}" -lt 3 ]]; then
-        echo "FAIL: expected >=3 live download links on https://dorazoom.iwalk.pro/, found ${#DOWNLOAD_URLS[@]}" >&2
+        echo "FAIL: expected >=3 live download links on https://dorazoom.goodloop.si/, found ${#DOWNLOAD_URLS[@]}" >&2
         exit 1
     fi
     for url in "${DOWNLOAD_URLS[@]}"; do
