@@ -336,8 +336,8 @@ final class ModeCoordinator {
                             artifactRef: artifactRef
                         )
                     },
-                    onRegionSnipCaptured: { [weak self] image, action in
-                        self?.recordSnipPersonalContext(image: image, action: action)
+                    onRegionSnipCaptured: { [weak self] image, action, targetPID in
+                        self?.recordSnipPersonalContext(image: image, action: action, targetProcessID: targetPID)
                     }
                 )
                 mode = target
@@ -626,13 +626,7 @@ final class ModeCoordinator {
             let orderedLines = byLine.keys.sorted().map { idx in
                 (byLine[idx] ?? []).sorted { $0.boundingBox.minX < $1.boundingBox.minX }.map(\.text).joined(separator: " ")
             }.filter { !$0.isEmpty }
-            let focus = DeicticFocusResult(
-                emphasizedText: Array(orderedLines.prefix(6)),
-                typedNotes: [],
-                callouts: [],
-                gestureKinds: [action == .recognizeText ? "snip_ocr" : "snip_region"],
-                surroundingText: String(orderedLines.joined(separator: " · ").prefix(DeicticFocusExtractor.maxSurroundingChars))
-            )
+            let focus = PersonalContextStore.snipFocus(fromOrderedLines: orderedLines, isOCR: action == .recognizeText)
             PersonalContextStore.append(
                 tStart: tStart,
                 tEnd: tEnd,

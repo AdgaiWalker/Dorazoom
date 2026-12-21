@@ -571,7 +571,12 @@ function formatTimelineMarkdown(
       : [];
     const callouts = Array.isArray(evt.focus?.callouts) ? evt.focus.callouts : [];
     const surrounding = redactTimelineText(evt.focus?.surrounding_text || "");
-    if (emphasized.length > 0) {
+    const gestures = Array.isArray(evt.focus?.gesture_kinds) ? evt.focus.gesture_kinds : [];
+    const isPlainSnip =
+      String(evt.intent || "").startsWith("snip.") ||
+      (gestures.length > 0 && gestures.every((g) => g === "snip_region" || g === "snip_ocr"));
+    // Legacy snip.* records copied the first 6 lines into emphasized_text; omit the duplicate when Context is present.
+    if (emphasized.length > 0 && !(isPlainSnip && surrounding)) {
       lines.push(`- **Emphasized Focus**: ${emphasized.join(" | ")}`);
     }
     if (notes.length > 0) {

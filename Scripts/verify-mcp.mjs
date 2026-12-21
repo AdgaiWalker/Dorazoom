@@ -805,6 +805,34 @@ async function main() {
     assert.ok(!(statsRes.stdout || "").includes("把这里的重试次数改成三次"), "--stats must never print raw user content");
     pass("--stats CLI reports permissions, events, episodes, and redactions without leaking raw content");
 
+    // 17. Legacy snip.copy deduplication: omit redundant Emphasized Focus when Context is present.
+    const dupSnipPost = await fetch(`http://127.0.0.1:${port}/context/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        t_start: new Date(baseMs + 21 * 60 * 1000).toISOString(),
+        t_end: new Date(baseMs + 21 * 60 * 1000).toISOString(),
+        modality: "visual_focus",
+        producer: "dorazoom.macos",
+        scene: { app_id: "com.google.Chrome", app_name: "Chrome", window_title: "Pricing" },
+        intent: "snip.copy",
+        focus: {
+          emphasized_text: ["Menu A", "Menu B"],
+          gesture_kinds: ["snip_region"],
+          surrounding_text: "Menu A · Menu B · Body C",
+        },
+      }),
+    });
+    assert.equal(dupSnipPost.status, 201);
+    const dedupRes = await primaryClient.request("tools/call", {
+      name: "dorazoom_get_timeline",
+      arguments: { since_hours: 24, app_id: "chrome", limit: 5 },
+    });
+    const dedupMd = dedupRes.result?.content?.[0]?.text || "";
+    assert.ok(dedupMd.includes("- **Context**: Menu A · Menu B · Body C"), "snip.copy must keep Context");
+    assert.ok(!dedupMd.includes("**Emphasized Focus**"), "snip.copy with Context must omit duplicate Emphasized Focus line");
+    pass("dorazoom_get_timeline deduplicates redundant Emphasized Focus on legacy snip.copy events");
+
     console.log(`\nAll ${checks.length} MCP verification checks passed!`);
   } finally {
     if (secondaryClient) {

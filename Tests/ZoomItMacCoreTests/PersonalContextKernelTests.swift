@@ -1115,6 +1115,19 @@ final class PersonalContextKernelTests: XCTestCase {
         XCTAssertTrue(focus.gestureKinds.contains("text"))
     }
 
+    func testPlainSnipFocusOmitsEmphasizedTextAndKeepsSurroundingContext() {
+        let lines = ["Header menu", "localhost refused", "ERR_CONNECTION_REFUSED"]
+        let regionFocus = PersonalContextStore.snipFocus(fromOrderedLines: lines, isOCR: false)
+        XCTAssertTrue(regionFocus.emphasizedText.isEmpty, "Plain region snip must not duplicate raw OCR lines into emphasizedText")
+        XCTAssertEqual(regionFocus.gestureKinds, ["snip_region"])
+        XCTAssertEqual(regionFocus.surroundingText, "Header menu · localhost refused · ERR_CONNECTION_REFUSED")
+
+        let ocrFocus = PersonalContextStore.snipFocus(fromOrderedLines: lines, isOCR: true)
+        XCTAssertTrue(ocrFocus.emphasizedText.isEmpty)
+        XCTAssertEqual(ocrFocus.gestureKinds, ["snip_ocr"])
+        XCTAssertEqual(ocrFocus.surroundingText, "Header menu · localhost refused · ERR_CONNECTION_REFUSED")
+    }
+
     private func renderDarkDesktopScene(
         size: CGSize,
         fontSize: CGFloat,

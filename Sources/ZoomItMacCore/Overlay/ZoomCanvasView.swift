@@ -79,7 +79,7 @@ final class ZoomCanvasView: NSView {
     var onPasteboardOutput: ((SnipPasteboardOutput) -> Void)?
     var onStrokeActivityChanged: ((Bool) -> Void)?
     var onContextArtifactCaptured: (@MainActor @Sendable (_ cleanImage: CGImage, _ viewportAnnotations: [Annotation], _ viewportSize: CGSize, _ tool: AnnotationTool, _ color: AnnotationColor, _ intent: String, _ artifactRef: String?) -> Void)?
-    var onRegionSnipCaptured: ((_ image: CGImage, _ action: SnipAction) -> Void)?
+    var onRegionSnipCaptured: ((_ image: CGImage, _ action: SnipAction, _ targetProcessID: pid_t?) -> Void)?
     private(set) var didEmitContextInSession = false
     var isDrawingMode = false
     private var isExternalHUDHovered = false
@@ -1041,7 +1041,15 @@ final class ZoomCanvasView: NSView {
             let s = window?.backingScaleFactor ?? capturedFrame.display.scaleFactor
             if let cropped = full.cropping(to: CGRect(x: rect.minX * s, y: rect.minY * s, width: rect.width * s, height: rect.height * s).integral) {
                 let handler = onRegionPasteboardOutput, settings = settingsStore.load()
-                onRegionSnipCaptured?(cropped, action)
+                let source = viewportController.sourceRect(for: bounds, cursorLocation: latestCursorLocation)
+                let contentCenter = CGPoint(
+                    x: source.minX + (bounds.width > 0 ? (rect.midX / bounds.width) * source.width : rect.midX),
+                    y: source.minY + (bounds.height > 0 ? (rect.midY / bounds.height) * source.height : rect.midY)
+                )
+                let displayBounds = CGDisplayBounds(capturedFrame.display.id)
+                let centerInQuartz = CGPoint(x: displayBounds.minX + contentCenter.x, y: displayBounds.minY + contentCenter.y)
+                let targetPID = PersonalContextStore.externalScene(atScreenCapturePoint: centerInQuartz)?.pid
+                onRegionSnipCaptured?(cropped, action, targetPID)
                 ImageExporter.makeSnipExecutor(settings: settings, fileAccess: fileAccess) { [weak self] in
                     self?.presentSavePanelOverOverlay($0, respectPrefs: false)
                 }.execute(image: cropped, operations: SnipExportPlan.operations(for: action, settings: settings), onPasteboardOutput: { handler?($0) })

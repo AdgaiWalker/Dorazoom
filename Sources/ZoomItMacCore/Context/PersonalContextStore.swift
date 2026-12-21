@@ -141,6 +141,24 @@ enum PersonalContextStore {
     static func frontmostExternalScene(
         excludingProcessID ownPID: pid_t = ProcessInfo.processInfo.processIdentifier
     ) -> (pid: pid_t, scene: PersonalContextScene)? {
+        externalScene(excludingProcessID: ownPID, containingScreenCapturePoint: nil)
+    }
+
+    /// Resolves the frontmost visible standard window directly beneath a Quartz
+    /// global top-left screen point (used for region/previous-region snips so
+    /// split-screen captures attribute to the actual captured app and enforce
+    /// password-manager blacklisting).
+    static func externalScene(
+        atScreenCapturePoint point: CGPoint,
+        excludingProcessID ownPID: pid_t = ProcessInfo.processInfo.processIdentifier
+    ) -> (pid: pid_t, scene: PersonalContextScene)? {
+        externalScene(excludingProcessID: ownPID, containingScreenCapturePoint: point)
+    }
+
+    private static func externalScene(
+        excludingProcessID ownPID: pid_t,
+        containingScreenCapturePoint point: CGPoint?
+    ) -> (pid: pid_t, scene: PersonalContextScene)? {
         guard !AppPresentation.isSilentTestMode else { return nil }
         guard let list = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements],
@@ -159,8 +177,17 @@ enum PersonalContextStore {
             guard let pid = info[kCGWindowOwnerPID as String] as? Int32,
                   pid > 0, pid != ownPID,
                   (info[kCGWindowLayer as String] as? Int ?? -1) == 0,
-                  (info[kCGWindowAlpha as String] as? Double ?? 1.0) > 0,
-                  let app = NSRunningApplication(processIdentifier: pid),
+                  (info[kCGWindowAlpha as String] as? Double ?? 1.0) > 0 else {
+                continue
+            }
+            if let point {
+                guard let boundsDict = info[kCGWindowBounds as String] as? [String: Any],
+                      let frame = CGRect(dictionaryRepresentation: boundsDict as CFDictionary),
+                      !frame.isEmpty, !frame.isInfinite, frame.contains(point) else {
+                    continue
+                }
+            }
+            guard let app = NSRunningApplication(processIdentifier: pid),
                   let bundleID = app.bundleIdentifier,
                   !bundleID.isEmpty,
                   bundleID != ownBundleID,
@@ -181,6 +208,19 @@ enum PersonalContextStore {
             )
         }
         return nil
+    }
+
+    /// Builds a clean `DeicticFocusResult` for plain region/window/OCR snips.
+    /// Keeps OCR lines solely in `surroundingText` so `emphasizedText` remains
+    /// strictly reserved for explicit user deictic marks (circles/arrows/callouts).
+    static func snipFocus(fromOrderedLines lines: [String], isOCR: Bool) -> DeicticFocusResult {
+        DeicticFocusResult(
+            emphasizedText: [],
+            typedNotes: [],
+            callouts: [],
+            gestureKinds: [isOCR ? "snip_ocr" : "snip_region"],
+            surroundingText: String(lines.joined(separator: " · ").prefix(DeicticFocusExtractor.maxSurroundingChars))
+        )
     }
 
     /// Sanitizes and atomically appends a `personal-context/v1` event.

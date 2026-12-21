@@ -169,7 +169,14 @@ final class SnipController {
             do {
                 let frame = try await captureService.captureDisplay(display)
                 if let cropped = frame.image.cropping(to: plan.pixelRect) {
-                    self.executeExport(image: cropped, operations: PreviousRegionSnipMemory.exportOperations)
+                    let displayBounds = CGDisplayBounds(display.id)
+                    let scale = max(1, display.scaleFactor)
+                    let centerInQuartz = CGPoint(
+                        x: displayBounds.minX + plan.pixelRect.midX / scale,
+                        y: displayBounds.minY + plan.pixelRect.midY / scale
+                    )
+                    let targetPID = PersonalContextStore.externalScene(atScreenCapturePoint: centerInQuartz)?.pid
+                    self.executeExport(image: cropped, operations: PreviousRegionSnipMemory.exportOperations, targetProcessID: targetPID)
                 }
                 self.finish()
             } catch { AppPresentation.beep(); self.finish() }
@@ -235,7 +242,10 @@ final class SnipController {
         if displays.contains(where: { $0.id == frame.display.id }) {
             previousRegionMemory.remember(selection: rect, displayID: frame.display.id, displays: displays)
         }
-        executeExport(image: cropped, operations: SnipExportPlan.operations(for: action, settings: settings))
+        let displayBounds = CGDisplayBounds(frame.display.id)
+        let centerInQuartz = CGPoint(x: displayBounds.minX + rect.midX, y: displayBounds.minY + rect.midY)
+        let targetPID = PersonalContextStore.externalScene(atScreenCapturePoint: centerInQuartz)?.pid
+        executeExport(image: cropped, operations: SnipExportPlan.operations(for: action, settings: settings), targetProcessID: targetPID)
         finish()
     }
 
