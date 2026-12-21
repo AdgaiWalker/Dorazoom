@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.0 — 2026-12-21
+
+- **Personal Context Kernel v1/v2（本地主权时间线与跨模态对齐）**：新增零后台监控、零常驻大模型的 `~/.personal-context/events.jsonl`（目录 `0700`、文件 `0600`、`O_APPEND` 原子追加）与单口 `dorazoom_get_timeline` MCP 工具（附 `audit.jsonl` 读取留痕），支持工作流 Episode 聚类（默认 5 分钟间隔）、`Scene Flow`、双向 `±15s` 跨模态时间对齐、6 类密钥写前脱敏与密码管理器黑名单 Fail-Closed 屏蔽。桌面与浏览器扩展标注经本地 `dorazoom-mcp` `POST /handoff` 与 `POST /context/events` 自动脱敏合流；Mac App Store 沙盒版编译期自动隐藏该卡片。
+- **真实数据语义降噪与精准窗口归属**：修复普通区域截图 `snip.copy` 重复输出 `emphasized_text` 的冗余（真实 8 事件样本 Markdown 长度 `4354 → 4026` 字符，`-7.5%`）；区域截图、重复上次区域截图与画布内区域截图改为按选区中心点（Quartz 全局左上坐标）归属底层真实窗口并执行黑名单拦截；补齐 `⌘C` / `⌘S` / 画布退出与 `T` 文字草稿提交事件、真实前台 `app_id` 与脱敏 `window_title`，消除冷启动 `unknown` 归属与 `⌘S` 取消伪事件；新增 `node mcp/dorazoom-mcp.mjs --stats` 隐私安全统计与 `mcp/PERSONAL_CONTEXT_PROTOCOL.md` 接入协议。
+- **静默非侵入测试与发布门禁（L21）**：新增 `AppPresentation` 统一呈现适配器与 CI 架构不变量 L21（21/21 全绿）；`Scripts/e2e-live-mac.sh` 默认 `--silent` 零干扰模式（零抢焦点、零弹窗、零提示音），`--demo` 与 `--live-desktop` 改为显式按需启用。
+
 ## v1.3.0 — 2026-12-15
 
 - **热路径深度提速（3×–34× 实测）**：隐私模糊全面升级为 `Accelerate` 3-pass `vImageBoxConvolve_ARGB8888` + ROI 直接切片（单块 12.8×、5K 8 笔 10.9×）；120Hz 画板改用紧凑透明层 + 提交态 Bézier 路径缓存（3.4×，稳定 3.87 ms/帧）；敏感信息扫描加入 UTF-8 位掩码与关键词预过滤（14.4×）；长截图流式拼接加入稳速预测与分块缓冲（3.0×）；剪贴板改用惰性 `.tiff` 提供器消除 30–60MB 同步卡顿，摄像头改用按需惰性回读消除 30fps 空转。

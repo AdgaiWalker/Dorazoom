@@ -61,7 +61,10 @@ mv "$ROOT_DIR/.build/DoraZoom.app" "$APP_PATH"
 
 print "==> Verify signature before notarization"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
-codesign -dv --verbose=2 "$APP_PATH" 2>&1 | rg 'Identifier=com\.duola\.dorazoom|Runtime Version=|TeamIdentifier=' >/dev/null \
+SIG_INFO="$(codesign -dv --verbose=2 "$APP_PATH" 2>&1)"
+print -r -- "$SIG_INFO" | grep -q '^Identifier=com\.duola\.dorazoom$' \
+    && print -r -- "$SIG_INFO" | grep -q 'Runtime Version=' \
+    && print -r -- "$SIG_INFO" | grep -q '^TeamIdentifier=' \
     || fail "the release app signature metadata is not a valid hardened Developer ID signature"
 
 print "==> Create pre-notarization zip"

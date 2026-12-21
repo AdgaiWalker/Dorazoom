@@ -51,8 +51,8 @@ run_layer3_headless() {
 
     echo "=== [Layer 3] Verifying Live Website & Downloads (https://dorazoom.iwalk.pro/) ==="
     SITE_HTML="$(curl -fsSL https://dorazoom.iwalk.pro/)"
-    if ! print -r -- "$SITE_HTML" | grep -q "DoraZoom 1.3.0"; then
-        echo "FAIL: https://dorazoom.iwalk.pro/ missing 'DoraZoom 1.3.0'" >&2
+    if ! print -r -- "$SITE_HTML" | grep -q "DoraZoom 1.4.0"; then
+        echo "FAIL: https://dorazoom.iwalk.pro/ missing 'DoraZoom 1.4.0'" >&2
         exit 1
     fi
     DOWNLOAD_URLS=("${(@f)$(print -r -- "$SITE_HTML" | grep -oE 'https://github\.com/AdgaiWalker/Dorazoom/releases/download/[^"]*(dmg|zip|SHA256SUMS\.txt)' | sort -u)}")
