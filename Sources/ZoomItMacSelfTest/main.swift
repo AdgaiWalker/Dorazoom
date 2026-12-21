@@ -7,6 +7,18 @@ import ZoomItMacCore
 // Offline panorama stitch & benchmark CLI + end-to-end smoke self-test.
 let args = CommandLine.arguments
 
+if args.dropFirst().first == "--verify-update-app" {
+    guard args.count == 3 else { Foundation.exit(2) }
+    do {
+        try verifyUpdateSignature(at: URL(fileURLWithPath: args[2]))
+        print("Update signature: PASS")
+        Foundation.exit(EXIT_SUCCESS)
+    } catch {
+        print("Update signature: REJECTED (\(error))")
+        Foundation.exit(EXIT_FAILURE)
+    }
+}
+
 if args.count >= 4, args[1] == "--stitch" {
     let dir = URL(fileURLWithPath: args[2], isDirectory: true)
     let out = URL(fileURLWithPath: args[3])

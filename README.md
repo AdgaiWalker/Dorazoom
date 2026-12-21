@@ -28,7 +28,7 @@ DoraZoom 是面向 macOS 14+ 的原生菜单栏屏幕缩放、圈画标注、本
 
 ## 免费下载与安装
 
-DoraZoom v1.4.0 支持 macOS 14 及以上版本。Apple Silicon 和 Intel Mac 共用同一个经 Apple 公证的 Universal 安装包。
+DoraZoom v1.4.1 支持 macOS 14 及以上版本。Apple Silicon 和 Intel Mac 共用同一个经 Apple 公证的 Universal 安装包。
 
 ### 方式一：Homebrew Cask（推荐）
 
@@ -38,11 +38,11 @@ brew install --cask AdgaiWalker/tap/dorazoom
 
 ### 方式二：直接下载 Universal 安装包与浏览器扩展
 
-1. 下载 [DMG 安装包](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.0/DoraZoom-1.4.0-macOS.dmg)、[ZIP 压缩包](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.0/DoraZoom-1.4.0-macOS.zip) 或 [Chrome / Edge 扩展包（ZIP）](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.0/DoraZoom-Extension-1.4.0.zip)。
+1. 下载 [DMG 安装包](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-1.4.1-macOS.dmg)、[ZIP 压缩包](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-1.4.1-macOS.zip) 或 [Chrome / Edge 扩展包（ZIP）](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-Extension-1.4.1.zip)。
 2. 打开 DMG 或解压 ZIP，把 `DoraZoom.app` 拖进“应用程序”文件夹。
-3. 从菜单栏打开 DoraZoom，按需开启屏幕录制权限（可核对[发布页的 SHA-256 校验值](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.0/SHA256SUMS.txt)）。
+3. 从菜单栏打开 DoraZoom，按需开启屏幕录制权限（可核对[发布页的 SHA-256 校验值](https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/SHA256SUMS.txt)）。
 
-[查看 v1.4.0 更新说明](https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.4.0)
+[查看 v1.4.1 更新说明](https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.4.1)
 
 ### 接入本地 AI IDE（MCP 桥接）
 

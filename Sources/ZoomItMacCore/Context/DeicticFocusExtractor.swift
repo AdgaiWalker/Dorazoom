@@ -52,7 +52,8 @@ enum DeicticFocusExtractor {
         annotations: [Annotation],
         contentSize: CGSize
     ) async -> DeicticFocusResult {
-        guard contentSize.width > 0, contentSize.height > 0 else { return .empty }
+        guard contentSize.width.isFinite, contentSize.height.isFinite,
+              contentSize.width > 0, contentSize.height > 0 else { return .empty }
         let safeImage = blackoutPrivacyRegions(
             in: cleanImage,
             annotations: annotations,
@@ -62,7 +63,96 @@ enum DeicticFocusExtractor {
             in: safeImage,
             contentSize: contentSize
         )
-        return extract(from: tokens, annotations: annotations, contentSize: contentSize)
+        var focus = extract(from: tokens, annotations: annotations, contentSize: contentSize)
+        guard let region = detailRegion(annotations: annotations, contentSize: contentSize),
+              focus.emphasizedText.isEmpty || tokens.contains(where: {
+                  $0.boundingBox.height <= 18 && region.contains(CGPoint(x: $0.boundingBox.midX, y: $0.boundingBox.midY))
+              }),
+              let cropped = detailImage(from: safeImage, region: region, contentSize: contentSize)
+        else { return focus }
+
+        // Vision can lose short labels in a large desktop image. Use one local pass on
+        // already-masked pixels. Keep full-frame context and apply the same geometry and
+        // privacy exclusions after mapping the local observations back to canvas points.
+        let local = await SecretRedactionScanner.recognizeWordBoxes(in: cropped.image, contentSize: cropped.region.size)
+        let mapped = local.map { token in
+            var copy = token
+            copy.boundingBox = token.boundingBox.offsetBy(dx: cropped.region.minX, dy: cropped.region.minY)
+            return copy
+        }
+        let refined = extract(from: mapped, annotations: annotations, contentSize: contentSize)
+        if shouldPreferDetailText(full: focus.emphasizedText, detail: refined.emphasizedText) {
+            focus.emphasizedText = refined.emphasizedText
+        }
+        return focus
+    }
+
+    /// Reject empty, whitespace-only, or clipped substring downgrades while keeping
+    /// genuine local CJK corrections and newly recovered words.
+    static func shouldPreferDetailText(full: [String], detail: [String]) -> Bool {
+        let detailNorm = detail.joined().filter { !$0.isWhitespace }
+        guard !detailNorm.isEmpty else { return false }
+        let fullNorm = full.joined().filter { !$0.isWhitespace }
+        guard !fullNorm.isEmpty else { return true }
+        guard detailNorm != fullNorm else { return false }
+        if fullNorm.count > detailNorm.count, fullNorm.contains(detailNorm) {
+            return false
+        }
+        return true
+    }
+
+    /// Bound extra OCR cost to one small target. Larger selections and multiple gestures
+    /// rely on the full-frame result so no selected region is silently discarded.
+    static func detailRegion(annotations: [Annotation], contentSize: CGSize) -> CGRect? {
+        let marks = annotations.filter { $0.tool != .redact && $0.tool != .blur && $0.tool != .text }
+        guard marks.count == 1, let mark = marks.first else { return nil }
+        let center: CGPoint
+        switch mark.tool {
+        case .arrow:
+            guard let tip = mark.points.last else { return nil }
+            center = tip
+        case .pen, .rectangle, .ellipse:
+            guard let box = boundingRect(of: mark.points), box.width <= 160, box.height <= 64,
+                  mark.tool != .pen || isFreehandLoop(points: mark.points, bbox: box) else { return nil }
+            center = CGPoint(x: box.midX, y: box.midY)
+        default:
+            return nil
+        }
+        guard center.x.isFinite, center.y.isFinite,
+              CGRect(origin: .zero, size: contentSize).contains(center) else { return nil }
+        let width = min(contentSize.width, 320), height = min(contentSize.height, 128)
+        guard width >= 48, height >= 32 else { return nil }
+        let x = min(max(0, center.x - width / 2), contentSize.width - width)
+        let y = min(max(0, center.y - height / 2), contentSize.height - height)
+        return CGRect(x: floor(x), y: floor(y), width: width, height: height)
+    }
+
+    private static func detailImage(
+        from image: CGImage,
+        region: CGRect,
+        contentSize: CGSize
+    ) -> (image: CGImage, region: CGRect)? {
+        guard image.width > 0, image.height > 0 else { return nil }
+        let sx = CGFloat(image.width) / contentSize.width
+        let sy = CGFloat(image.height) / contentSize.height
+        let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        let crop = region.applying(CGAffineTransform(scaleX: sx, y: sy)).integral.intersection(bounds)
+        guard !crop.isEmpty, let part = image.cropping(to: crop) else { return nil }
+        let actualRegion = CGRect(
+            x: crop.minX / sx,
+            y: crop.minY / sy,
+            width: crop.width / sx,
+            height: crop.height / sy
+        )
+        let w = max(1, Int((actualRegion.width * 3).rounded()))
+        let h = max(1, Int((actualRegion.height * 3).rounded()))
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8,
+                                  bytesPerRow: w * 4, space: SharedGPUContext.preferredColorSpace(for: image),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(part, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let upscaled = ctx.makeImage() else { return nil }
+        return (upscaled, actualRegion)
     }
 
     /// Fail-closed pixel blackout of all `.blur` and `.redact` regions on a clean

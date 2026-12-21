@@ -90,6 +90,7 @@ print "==> Staple DMG notarization ticket"
 xcrun stapler staple "$DMG_PATH"
 
 print "==> Verify Gatekeeper assessment"
+Scripts/verify-update-archive.sh "$ZIP_PATH"
 xcrun stapler validate "$APP_PATH"
 xcrun stapler validate "$DMG_PATH"
 spctl --assess --type execute --verbose=2 "$APP_PATH"

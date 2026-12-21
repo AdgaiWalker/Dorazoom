@@ -726,19 +726,18 @@ final class PersonalContextKernelTests: XCTestCase {
 
     // MARK: - Hardened Gate 2B: 12 Adversarial Dark-Mode 13pt CJK + Jittered Strokes + Same-Line Half-Redaction
 
-    func testAdversarialDarkModeSmallCJKAndJitteredStrokes() async throws {
-        let size = CGSize(width: 1440, height: 900)
-        struct HardScene {
-            let id: Int
-            let kind: String
-            let appID: String
-            let appName: String
-            let rows: [(y: CGFloat, left: String, mid: String, right: String)]
-            let annotations: [Annotation]
-            let expected: [String]
-            let forbidden: [String]
-        }
+    private struct HardScene {
+        let id: Int
+        let kind: String
+        let appID: String
+        let appName: String
+        let rows: [(y: CGFloat, left: String, mid: String, right: String)]
+        let annotations: [Annotation]
+        let expected: [String]
+        let forbidden: [String]
+    }
 
+    private func darkScenes() -> [HardScene] {
         func jitteredLoop(around r: CGRect, seed: Int) -> Annotation {
             var pts: [CGPoint] = []
             // Imperfect hand-drawn loop that stops slightly short (gap ~18pt) with organic wobble
@@ -756,7 +755,7 @@ final class PersonalContextKernelTests: XCTestCase {
             return Annotation(tool: .pen, points: pts, style: .default)
         }
 
-        let scenes: [HardScene] = [
+        return [
             // 1-4: Jittered imperfect loops on 13pt Dark-Mode CJK + English mixed UI
             HardScene(
                 id: 1, kind: "dark_jitter_loop", appID: "com.apple.systempreferences", appName: "System Settings",
@@ -895,7 +894,68 @@ final class PersonalContextKernelTests: XCTestCase {
                 expected: ["请求过频"], forbidden: ["123456789012", "xoxb-"]
             )
         ]
+    }
 
+    // The same labels and gestures, without any dependency on fonts or Vision.
+    func testDarkSceneGeometryWithKnownTokenBoxes() {
+        let size = CGSize(width: 1440, height: 900)
+        for scene in darkScenes() {
+            var tokens: [DeicticTokenBox] = []
+            for (line, row) in scene.rows.enumerated() {
+                for (x, text) in [(120, row.left), (540, row.mid), (940, row.right)] {
+                    let box = CGRect(x: CGFloat(x), y: row.y, width: CGFloat(text.count) * 13, height: 16)
+                    tokens.append(DeicticTokenBox(text: text, boundingBox: box, lineIndex: line, lineHeight: 16))
+                }
+            }
+            let focus = DeicticFocusExtractor.extract(from: tokens, annotations: scene.annotations, contentSize: size)
+            XCTAssertEqual(focus.emphasizedText, scene.expected, "Scene \(scene.id)")
+            XCTAssertFalse(scene.forbidden.contains(where: focus.surroundingText.contains), "Scene \(scene.id)")
+        }
+    }
+
+    func testDetailOCRStaysOnCanvasAndRequiresOneSmallTarget() throws {
+        let size = CGSize(width: 640, height: 360)
+        func region(_ marks: [Annotation]) -> CGRect? {
+            DeicticFocusExtractor.detailRegion(annotations: marks, contentSize: size)
+        }
+        let edge = makeArrow(from: .zero, to: CGPoint(x: 639, y: 359))
+        let mask = makeRedactBox(CGRect(x: 530, y: 300, width: 110, height: 60))
+        let rect = try XCTUnwrap(region([edge, mask]))
+        XCTAssertTrue(CGRect(origin: .zero, size: size).contains(rect))
+        XCTAssertTrue(rect.contains(CGPoint(x: 639, y: 359)))
+        XCTAssertNil(region([mask]))
+        XCTAssertNil(region([edge, edge]))
+        XCTAssertNil(region([makeFreehandLoop(around: CGRect(x: 0, y: 0, width: 400, height: 200))]))
+        XCTAssertNil(region([makeArrow(from: .zero, to: CGPoint(x: -8, y: 240))]))
+    }
+
+    func testDetailOCRPreferencePreventsClippedDowngradeAndAllowsCorrections() {
+        XCTAssertTrue(DeicticFocusExtractor.shouldPreferDetailText(full: [], detail: ["请求过频"]))
+        XCTAssertFalse(DeicticFocusExtractor.shouldPreferDetailText(full: ["请求过频"], detail: []))
+        XCTAssertFalse(DeicticFocusExtractor.shouldPreferDetailText(full: ["Save", "Changes"], detail: ["SaveChanges"]))
+        XCTAssertFalse(DeicticFocusExtractor.shouldPreferDetailText(full: ["Authorization", "Header", "Missing"], detail: ["Authorization", "Header"]))
+        XCTAssertTrue(DeicticFocusExtractor.shouldPreferDetailText(full: ["请水过频"], detail: ["请求过频"]))
+        XCTAssertTrue(DeicticFocusExtractor.shouldPreferDetailText(full: ["Save"], detail: ["Save", "Changes"]))
+    }
+
+    func testDetailOCRCannotRecoverFullyMaskedText() async {
+        let size = CGSize(width: 640, height: 300)
+        let arrow = makeArrow(from: CGPoint(x: 100, y: 90), to: CGPoint(x: 539, y: 158))
+        let mask = makeRedactBox(CGRect(x: 528, y: 140, width: 112, height: 42))
+        for scale in [CGFloat(1), CGFloat(2)] {
+            let image = renderDarkDesktopScene(size: size, fontSize: 13, rows: [(150, "", "Private", "")], scale: scale)
+            let result = await DeicticFocusExtractor.extract(
+                cleanImage: image, annotations: [arrow, mask], contentSize: size)
+            XCTAssertTrue(result.emphasizedText.isEmpty)
+            XCTAssertTrue(result.surroundingText.isEmpty)
+        }
+    }
+
+    func testAdversarialDarkModeSmallCJKAndJitteredStrokes() async throws {
+        let size = CGSize(width: 1440, height: 900)
+        let scenes = darkScenes()
+        print("[OCR_ENV] \(ProcessInfo.processInfo.operatingSystemVersionString) Vision revision=\(VNRecognizeTextRequest().revision) font=\(NSFont.systemFont(ofSize: 13).fontName)")
+        var recognizedKinds = Set<String>()
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("dorazoom-hard-ocr-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
@@ -906,6 +966,7 @@ final class PersonalContextKernelTests: XCTestCase {
             let focus = await DeicticFocusExtractor.extract(cleanImage: img, annotations: sc.annotations, contentSize: size)
             let pred = splitMetricTokens(focus.emphasizedText)
             let m = scoreTokens(predicted: pred, expected: sc.expected)
+            if m.tp > 0 { recognizedKinds.insert(sc.kind) }
             if m.fp > 0 || m.fn > 0 {
                 print("  [HARD_MISMATCH #\(sc.id) \(sc.kind)] pred=\(pred) exp=\(sc.expected)")
             }
@@ -931,16 +992,23 @@ final class PersonalContextKernelTests: XCTestCase {
             print("[REAL_OCR_TIMELINE_JSONL_START]\n\(raw)[REAL_OCR_TIMELINE_JSONL_END]")
         }
 
+        // Aggregate F1 must not hide loss of a whole gesture family.
+        XCTAssertEqual(recognizedKinds, Set(scenes.map(\.kind)), "1x OCR missed every target in a scene family")
         XCTAssertEqual(leaks, 0, "Dark-mode 13pt same-line half-redaction must have 0% leakage")
         XCTAssertGreaterThanOrEqual(f1, 0.58, "Dark-mode 13pt 1x CJK + jittered strokes F1 must be >= 0.58 (got \(f1))")
 
         // Also measure Retina 2x (2880x1800) rendering of the exact same 12 dark-mode 13pt CJK scenes
         var tp2 = 0, fp2 = 0, fn2 = 0, leaks2 = 0
+        recognizedKinds.removeAll()
         for sc in scenes {
             let img2x = renderDarkDesktopScene(size: size, fontSize: 13, rows: sc.rows, scale: 2.0)
             let focus2x = await DeicticFocusExtractor.extract(cleanImage: img2x, annotations: sc.annotations, contentSize: size)
             let pred2x = splitMetricTokens(focus2x.emphasizedText)
             let m2 = scoreTokens(predicted: pred2x, expected: sc.expected)
+            if m2.tp > 0 { recognizedKinds.insert(sc.kind) }
+            if m2.fp > 0 || m2.fn > 0 {
+                print("  [HARD_MISMATCH 2x #\(sc.id) \(sc.kind)] pred=\(pred2x) exp=\(sc.expected)")
+            }
             tp2 += m2.tp; fp2 += m2.fp; fn2 += m2.fn
             let all2 = (focus2x.emphasizedText + [focus2x.surroundingText]).joined(separator: " ")
             if sc.forbidden.contains(where: { all2.contains($0) }) { leaks2 += 1 }
@@ -949,6 +1017,7 @@ final class PersonalContextKernelTests: XCTestCase {
         let r2 = tp2 + fn2 > 0 ? Double(tp2) / Double(tp2 + fn2) : 0
         let f1_2x = (p2 + r2) > 0 ? (2 * p2 * r2) / (p2 + r2) : 0
         print("[ADVERSARIAL_DARK_13PT_CJK_12_RETINA2X] Precision=\(String(format: "%.3f", p2)) Recall=\(String(format: "%.3f", r2)) F1=\(String(format: "%.3f", f1_2x)) Leaks=\(leaks2)/4")
+        XCTAssertEqual(recognizedKinds, Set(scenes.map(\.kind)), "2x OCR missed every target in a scene family")
         XCTAssertEqual(leaks2, 0, "Retina 2x dark-mode 13pt same-line half-redaction must have 0% leakage")
         XCTAssertGreaterThanOrEqual(f1_2x, 0.60, "Retina 2x dark-mode 13pt CJK + jittered strokes F1 must be >= 0.60 (got \(f1_2x))")
     }

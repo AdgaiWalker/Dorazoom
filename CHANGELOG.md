@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.1 — 2026-12-21
+
+- **修复应用内自动更新签名校验（P0）**：`AppUpdatePolicy.designatedRequirement` 的 `codesign -R` 表达式补齐内联前缀 `=`（原无前缀写法会被 macOS 误当文件路径，导致 `v1.4.0` 及更早版本的应用内更新 100% 校验失败）。同步加固解压后真实目录 / 非软链校验与 `codesign` `--` 参数分隔符，抽出共享 `verifyUpdateSignature(at:)` 与 `Scripts/verify-update-archive.sh`，并接入 `Scripts/release-internal.sh` 与 Release 工作流（校验原签名包通过、篡改副本返回 `REJECTED`）。**升级提示：已安装 `v1.4.0` 及更早版本的用户需通过 DMG / ZIP 或 Homebrew（`brew upgrade --cask AdgaiWalker/tap/dorazoom`）覆盖升级一次，升级至 `v1.4.1` 后应用内自动更新即恢复正常。**
+- **3× 局部细节 OCR 精修（保持 Fail-Closed 与 Display P3）**：针对单个小标注（箭头尖或 `≤160×64` 圈/框）且全图未命中或含 `≤18pt` 小字时，在已涂黑的 `safeImage` 上按显式取整裁剪框做 3× 放大局部重识并按真实 `actualRegion` 回算映射；新增 `shouldPreferDetailText` 防止局部裁切框截断长短语导致子串降级，保留空全图补齐、错字修正与缺词补全。12 题暗色 13pt 中英混排 + 抖动笔迹测试在 1× 与 2× 下均达到 `Precision=1.000 / Recall=1.000 / F1=1.000 / Leaks=0/4`，30 题几何消融保持 `F1=1.000 / Leaks=0/6`（P50 `139.9ms`、P95 `188.5ms`）。
+- **CI 兼容性与仓库规范**：CI 新增 `ocr-compatibility`（`macos-26`）验证任务，补齐纯几何/边界/全遮挡防还原/偏好策略单测，并新增仓库 `AGENTS.md` 收尾核对规范。
+
 ## v1.4.0 — 2026-12-21
 
 - **Personal Context Kernel v1/v2（本地主权时间线与跨模态对齐）**：新增零后台监控、零常驻大模型的 `~/.personal-context/events.jsonl`（目录 `0700`、文件 `0600`、`O_APPEND` 原子追加）与单口 `dorazoom_get_timeline` MCP 工具（附 `audit.jsonl` 读取留痕），支持工作流 Episode 聚类（默认 5 分钟间隔）、`Scene Flow`、双向 `±15s` 跨模态时间对齐、6 类密钥写前脱敏与密码管理器黑名单 Fail-Closed 屏蔽。桌面与浏览器扩展标注经本地 `dorazoom-mcp` `POST /handoff` 与 `POST /context/events` 自动脱敏合流；Mac App Store 沙盒版编译期自动隐藏该卡片。

@@ -210,6 +210,12 @@ jobs:
           cat "$DIST/SHA256SUMS.txt"
           echo "notarized=$NOTARIZED" >> "$GITHUB_OUTPUT"
 
+      - name: Verify signed ZIP with the in-app updater
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: Scripts/verify-update-archive.sh "$RUNNER_TEMP/dist/DoraZoom-${VERSION}-macOS.zip"
+
       - name: Append download information to release notes
         shell: zsh {0}
         env:

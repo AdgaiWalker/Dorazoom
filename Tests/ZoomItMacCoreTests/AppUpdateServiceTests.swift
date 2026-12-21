@@ -56,6 +56,14 @@ final class AppUpdateServiceTests: XCTestCase {
         XCTAssertNil(AppUpdatePolicy.extractSHA256(from: sums, filename: "missing.zip"))
     }
 
+    func testCodesignRequirementIsInlineAndPinsBothIdentities() {
+        let requirement = AppUpdatePolicy.designatedRequirement
+        XCTAssertTrue(requirement.hasPrefix("=anchor apple generic and "),
+                      "codesign -R reads an unprefixed value as a file path")
+        XCTAssertTrue(requirement.contains("identifier \"\(AppUpdatePolicy.expectedBundleID)\""))
+        XCTAssertTrue(requirement.contains("certificate leaf[subject.OU] = \"\(AppUpdatePolicy.expectedTeamID)\""))
+    }
+
     func testCodesignVerificationRequiresExpectedTeamIDAndDeveloperIDAuthority() {
         let validOutput = """
         Authority=Developer ID Application: cong ni (26GG8J688T)
