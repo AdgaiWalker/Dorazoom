@@ -241,7 +241,7 @@ final class DoraZoomContextCoreTests: XCTestCase {
         XCTAssertEqual(MCPHandoffStore.list(directoryURL: dir).count, 1)
 
         let removed = MCPHandoffStore.clear(directoryURL: dir)
-        XCTAssertEqual(removed, 3) // png + meta json + latest.json
+        XCTAssertEqual(removed, 1) // 1 logical capture removed (consistent with MCP dorazoom_clear_captures)
         XCTAssertNil(MCPHandoffStore.latest(directoryURL: dir))
         XCTAssertTrue(MCPHandoffStore.list(directoryURL: dir).isEmpty)
     }

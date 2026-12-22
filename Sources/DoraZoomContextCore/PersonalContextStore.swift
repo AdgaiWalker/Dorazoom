@@ -109,16 +109,118 @@ public enum PersonalContextStore {
             artifactRef: artifactRef
         )
 
+        guard let _ = writeBoundedEvent(&event, to: directoryURL) else {
+            return nil
+        }
+        return event
+    }
+
+    /// Encodes `event` within `maxLineBytes` (`<= 3800` UTF-8 bytes) and atomically appends
+    /// it via a single POSIX `O_APPEND` `write()` syscall to `events.jsonl` (`0600`).
+    /// Returns the exact UTF-8 byte length written, or `nil` on failure.
+    @discardableResult
+    public static func writeBoundedEvent(
+        _ event: inout PersonalContextEvent,
+        to directoryURL: URL? = nil
+    ) -> Int? {
+#if DORAZOOM_APP_STORE
+        if directoryURL == nil {
+            return nil
+        }
+#endif
         guard let lineData = encodeBoundedLine(&event) else {
             return nil
         }
-
         let dir = directoryURL ?? defaultDirectoryURL
         let fileURL = eventsFileURL(in: dir)
         guard appendAtomicPOSIX(lineData, to: fileURL, in: dir) else {
             return nil
         }
-        return event
+        return lineData.count
+    }
+
+    /// Parses either a strict `PersonalContextEvent` JSON line or a sparse external
+    /// `personal-context/v1` producer line (e.g. Path A scripts omitting optional fields).
+    public static func parseFlexibleEvent(from data: Data) -> PersonalContextEvent? {
+        if let strict = try? JSONDecoder().decode(PersonalContextEvent.self, from: data) {
+            return strict
+        }
+        guard let raw = try? JSONSerialization.jsonObject(with: data, options: []),
+              let dict = raw as? [String: Any] else {
+            return nil
+        }
+        guard dict["modality"] is String || dict["scene"] is [String: Any] || dict["focus"] is [String: Any] else {
+            return nil
+        }
+        let sceneDict = (dict["scene"] as? [String: Any]) ?? [:]
+        let focusDict = (dict["focus"] as? [String: Any]) ?? [:]
+        let calloutsRaw = (focusDict["callouts"] as? [[String: Any]]) ?? []
+        let callouts = calloutsRaw.enumerated().compactMap { idx, obj -> DeicticCalloutFocus? in
+            guard let target = obj["target_text"] as? String else { return nil }
+            let step = (obj["step"] as? NSNumber)?.intValue ?? (idx + 1)
+            return DeicticCalloutFocus(step: step, targetText: target)
+        }
+        let emphasized = (focusDict["emphasized_text"] as? [String]) ?? []
+        let typedNotes = (focusDict["typed_notes"] as? [String]) ?? []
+        let gestures = (focusDict["gesture_kinds"] as? [String]) ?? []
+        let surrounding = (focusDict["surrounding_text"] as? String) ?? ""
+
+        let habit: PersonalContextHabit?
+        if let h = dict["habit"] as? [String: Any],
+           let tool = h["tool"] as? String,
+           let color = h["color"] as? String {
+            habit = PersonalContextHabit(
+                tool: tool,
+                color: color,
+                overrodePreset: (h["overrode_preset"] as? Bool) ?? false
+            )
+        } else {
+            habit = nil
+        }
+
+        let appID = (sceneDict["app_id"] as? String) ?? ""
+        let appName = (sceneDict["app_name"] as? String) ?? (appID.isEmpty ? "Unknown" : appID)
+        let windowTitle = sceneDict["window_title"] as? String
+        let redactedCount = max(0, (dict["redacted_count"] as? NSNumber)?.intValue ?? 0)
+        let fallbackID = "evt_\(String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(12)))"
+
+        return PersonalContextEvent(
+            schema: (dict["schema"] as? String) ?? schemaVersion,
+            id: (dict["id"] as? String) ?? fallbackID,
+            tStart: (dict["t_start"] as? String) ?? "",
+            tEnd: (dict["t_end"] as? String) ?? "",
+            modality: (dict["modality"] as? String) ?? "visual_focus",
+            producer: (dict["producer"] as? String) ?? "unknown",
+            scene: PersonalContextScene(appID: appID, appName: appName, windowTitle: windowTitle),
+            intent: (dict["intent"] as? String) ?? "",
+            focus: DeicticFocusResult(
+                emphasizedText: emphasized,
+                typedNotes: typedNotes,
+                callouts: callouts,
+                gestureKinds: gestures,
+                surroundingText: surrounding
+            ),
+            habit: habit,
+            redactedCount: redactedCount,
+            artifactRef: dict["artifact_ref"] as? String
+        )
+    }
+
+    /// Defensive fail-closed read-time redaction for an entire event (used by both
+    /// Markdown and `--json` consumers so unredacted external Path A writes never leak).
+    public static func redactedCopy(of event: PersonalContextEvent) -> PersonalContextEvent {
+        let (safeScene, sceneCount) = redactScene(event.scene)
+        let (safeFocus, focusCount) = redactFocus(event.focus)
+        var copy = event
+        copy.scene = safeScene
+        copy.focus = safeFocus
+        copy.redactedCount = max(copy.redactedCount, copy.redactedCount + sceneCount + focusCount)
+        return copy
+    }
+
+    /// Defensive fail-closed read-time redaction for a focus payload.
+    public static func redactedCopy(of focus: DeicticFocusResult) -> DeicticFocusResult {
+        redactFocus(focus).0
     }
 
     /// Appends a single read-audit entry to `audit.jsonl` with mode `0600` in a `0700` directory.
@@ -173,12 +275,11 @@ public enum PersonalContextStore {
             lines.removeFirst()
         }
         let slice = limit > 0 ? lines.suffix(limit) : lines[...]
-        let decoder = JSONDecoder()
         var events: [PersonalContextEvent] = []
         events.reserveCapacity(slice.count)
         for line in slice {
             guard let raw = line.data(using: .utf8),
-                  let event = try? decoder.decode(PersonalContextEvent.self, from: raw) else {
+                  let event = parseFlexibleEvent(from: raw) else {
                 continue
             }
             events.append(event)
@@ -324,6 +425,69 @@ public enum PersonalContextStore {
         }
     }
 
+    /// Atomically writes `data` to `destination` creating the temp file directly with
+    /// `O_CREAT | O_EXCL` and POSIX `mode` (default `0600`) + `fchmod`, eliminating any
+    /// umask exposure window before `rename()`.
+    public static func writeAtomicPrivateFile(
+        _ data: Data,
+        to destination: URL,
+        mode: mode_t = 0o600
+    ) throws {
+        let dir = destination.deletingLastPathComponent()
+        let tmpName = ".\(destination.lastPathComponent).\(Darwin.getpid()).\(UUID().uuidString.prefix(8)).tmp"
+        let tmpURL = dir.appendingPathComponent(tmpName)
+
+        let fd = tmpURL.path.withCString { cPath in
+            Darwin.open(cPath, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode)
+        }
+        guard fd >= 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+
+        var writeError: NSError?
+        do {
+            _ = Darwin.fchmod(fd, mode)
+            data.withUnsafeBytes { rawBuf in
+                guard let base = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+                var offset = 0
+                while offset < data.count {
+                    let n = Darwin.write(fd, base + offset, data.count - offset)
+                    if n < 0 {
+                        if errno == EINTR { continue }
+                        writeError = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+                        return
+                    }
+                    if n == 0 {
+                        writeError = NSError(domain: NSPOSIXErrorDomain, code: Int(EIO))
+                        return
+                    }
+                    offset += n
+                }
+            }
+        }
+        let closeResult = Darwin.close(fd)
+        if let writeError {
+            try? FileManager.default.removeItem(at: tmpURL)
+            throw writeError
+        }
+        if closeResult != 0 {
+            let err = errno
+            try? FileManager.default.removeItem(at: tmpURL)
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
+        }
+
+        let renamed = tmpURL.path.withCString { src in
+            destination.path.withCString { dst in
+                Darwin.rename(src, dst)
+            }
+        }
+        if renamed != 0 {
+            let err = errno
+            try? FileManager.default.removeItem(at: tmpURL)
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
+        }
+    }
+
     // MARK: - Private Redaction & POSIX O_APPEND
 
     private static func redactScene(_ scene: PersonalContextScene) -> (PersonalContextScene, Int) {
@@ -395,8 +559,9 @@ public enum PersonalContextStore {
         if let title = event.scene.windowTitle, title.count > 60 {
             event.scene.windowTitle = String(title.prefix(60))
         }
-        event.focus.emphasizedText = Array(event.focus.emphasizedText.prefix(8).map { String($0.prefix(120)) })
-        event.focus.typedNotes = Array(event.focus.typedNotes.prefix(4).map { String($0.prefix(120)) })
+        event.focus.emphasizedText = Array(event.focus.emphasizedText.prefix(4).map { String($0.prefix(80)) })
+        event.focus.typedNotes = Array(event.focus.typedNotes.prefix(2).map { String($0.prefix(80)) })
+        event.focus.callouts = Array(event.focus.callouts.prefix(6))
         guard let finalData = encodeWithNewline(event), finalData.count <= maxLineBytes else {
             return nil
         }

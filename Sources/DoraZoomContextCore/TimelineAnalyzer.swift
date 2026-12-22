@@ -138,33 +138,42 @@ public enum TimelineAnalyzer {
         let appFilter = options.appID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let modFilterRaw = options.modality?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let modFilter = (modFilterRaw == "all" || modFilterRaw?.isEmpty == true) ? nil : modFilterRaw
-        let decoder = JSONDecoder()
-
         var matched: [PersonalContextEvent] = []
         for line in raw.split(separator: "\n", omittingEmptySubsequences: true) {
-            guard let data = line.data(using: .utf8),
-                  let evt = try? decoder.decode(PersonalContextEvent.self, from: data) else {
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty,
+                  let data = trimmed.data(using: .utf8),
+                  let rawEvt = PersonalContextStore.parseFlexibleEvent(from: data) else {
                 continue
             }
-            if PersonalContextStore.isBlacklisted(bundleID: evt.scene.appID) {
+            if PersonalContextStore.isBlacklisted(bundleID: rawEvt.scene.appID) {
                 continue
             }
             if let cutoffMs {
-                let iv = eventIntervalMs(evt)
+                let iv = eventIntervalMs(rawEvt)
                 if iv.endMs < cutoffMs { continue }
             }
-            if let appFilter, !appFilter.isEmpty, evt.scene.appID.lowercased() != appFilter {
+            if let appFilter, !appFilter.isEmpty {
+                let idLower = rawEvt.scene.appID.lowercased()
+                let nameLower = rawEvt.scene.appName.lowercased()
+                if !idLower.contains(appFilter) && !nameLower.contains(appFilter) {
+                    continue
+                }
+            }
+            if let modFilter, rawEvt.modality.lowercased() != modFilter {
                 continue
             }
-            if let modFilter, evt.modality.lowercased() != modFilter {
-                continue
-            }
+            // Defensive read-time fail-closed redaction + Zero-Oracle query guard:
+            // redact BEFORE matching query so probing secrets yields 0 hits and `--json`
+            // consumers never receive unredacted external Path A writes.
+            let evt = PersonalContextStore.redactedCopy(of: rawEvt)
             if let needle, !needle.isEmpty {
                 let haystack = [
                     evt.scene.appID,
                     evt.scene.appName,
                     evt.scene.windowTitle ?? "",
                     evt.intent,
+                    evt.modality,
                     evt.focus.emphasizedText.joined(separator: " "),
                     evt.focus.typedNotes.joined(separator: " "),
                     evt.focus.callouts.map(\.targetText).joined(separator: " "),
@@ -302,11 +311,7 @@ public enum TimelineAnalyzer {
         let filterDesc = buildFilterDescription(options)
         let plural = events.count == 1 ? "" : "s"
         guard !events.isEmpty else {
-            return [
-                "# Personal Interaction Timeline (0 events, \(filterDesc))",
-                "",
-                "No matching events found in `\(contextDir.path)/events.jsonl`."
-            ].joined(separator: "\n")
+            return "No personal context timeline events found in \(contextDir.path) (window: \(filterDesc)).\n"
         }
 
         let analysis = analyze(
@@ -367,10 +372,11 @@ public enum TimelineAnalyzer {
         var parsed: [PersonalContextEvent] = []
         var badLines = 0
         if let raw = try? String(contentsOf: eventsURL, encoding: .utf8), !raw.isEmpty {
-            let decoder = JSONDecoder()
             for line in raw.split(separator: "\n", omittingEmptySubsequences: true) {
-                guard let data = line.data(using: .utf8),
-                      let evt = try? decoder.decode(PersonalContextEvent.self, from: data) else {
+                let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty,
+                      let data = trimmed.data(using: .utf8),
+                      let evt = PersonalContextStore.parseFlexibleEvent(from: data) else {
                     badLines += 1
                     continue
                 }

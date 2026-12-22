@@ -37,7 +37,7 @@ private func printHelp() {
     Usage:
       dorazoom skill [core|protocol|mcp|doctor]
       dorazoom latest [--json]
-      dorazoom timeline [--minutes N] [--limit N] [--app <bundle_id>] [--modality all|visual_focus|speech] [--raw-events] [--json]
+      dorazoom timeline [--minutes N] [--limit N] [--app <bundle_id>] [--modality all|visual_focus|speech] [--query <text>] [--raw-events] [--json]
       dorazoom captures list [--limit N] [--json]
       dorazoom captures get <id> [--json]
       dorazoom captures clear [--yes] [--json]
@@ -50,9 +50,41 @@ private func printHelp() {
     print(help)
 }
 
-private func parseFlagValue(_ args: [String], flag: String) -> String? {
-    guard let idx = args.firstIndex(of: flag), idx + 1 < args.count else { return nil }
+private func requireFlagValue(_ args: [String], flag: String) -> String? {
+    guard let idx = args.firstIndex(of: flag) else { return nil }
+    guard idx + 1 < args.count, !args[idx + 1].hasPrefix("-") else {
+        writeStderr("error: flag '\(flag)' requires a value")
+        exit(2)
+    }
     return args[idx + 1]
+}
+
+private func parsePositiveDoubleFlag(_ args: [String], flag: String) -> Double? {
+    guard let raw = requireFlagValue(args, flag: flag) else { return nil }
+    guard let value = Double(raw), value.isFinite, value > 0 else {
+        writeStderr("error: invalid value '\(raw)' for '\(flag)' (expected positive number)")
+        exit(2)
+    }
+    return value
+}
+
+private func parsePositiveIntFlag(_ args: [String], flag: String) -> Int? {
+    guard let raw = requireFlagValue(args, flag: flag) else { return nil }
+    guard let value = Int(raw), value > 0 else {
+        writeStderr("error: invalid value '\(raw)' for '\(flag)' (expected positive integer)")
+        exit(2)
+    }
+    return value
+}
+
+private func parseISO8601Ms(_ raw: String) -> Double? {
+    let frac = ISO8601DateFormatter()
+    frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let d = frac.date(from: raw) { return d.timeIntervalSince1970 * 1000.0 }
+    let plain = ISO8601DateFormatter()
+    plain.formatOptions = [.withInternetDateTime]
+    if let d = plain.date(from: raw) { return d.timeIntervalSince1970 * 1000.0 }
+    return nil
 }
 
 private struct LatestOutput: Codable {
@@ -64,12 +96,15 @@ private struct LatestOutput: Codable {
     let height: Int?
     let calloutCount: Int?
     let privacyCount: Int?
+    let url: String?
+    let title: String?
+    let note: String?
     let imagePath: String?
     let metadataPath: String?
     let focus: DeicticFocusResult?
 
     enum CodingKeys: String, CodingKey {
-        case found, id, source, width, height, focus
+        case found, id, source, width, height, url, title, note, focus
         case createdAt = "created_at"
         case calloutCount = "callout_count"
         case privacyCount = "privacy_count"
@@ -86,11 +121,14 @@ private struct CaptureItemOutput: Codable {
     let height: Int
     let calloutCount: Int
     let privacyCount: Int
+    let url: String?
+    let title: String?
+    let note: String?
     let imagePath: String
     let metadataPath: String
 
     enum CodingKeys: String, CodingKey {
-        case id, source, width, height
+        case id, source, width, height, url, title, note
         case createdAt = "created_at"
         case calloutCount = "callout_count"
         case privacyCount = "privacy_count"
@@ -106,6 +144,9 @@ private struct CaptureItemOutput: Codable {
         self.height = rec.metadata.height
         self.calloutCount = rec.metadata.calloutCount
         self.privacyCount = rec.metadata.privacyCount
+        self.url = rec.metadata.url.map(TimelineAnalyzer.redactSafe)
+        self.title = rec.metadata.title.map(TimelineAnalyzer.redactSafe)
+        self.note = rec.metadata.note.map(TimelineAnalyzer.redactSafe)
         self.imagePath = rec.imageURL.path
         self.metadataPath = rec.metadataURL.path
     }
@@ -165,12 +206,26 @@ private func handleSkill(_ rest: [String]) {
 private func handleLatest(_ rest: [String]) {
     let asJSON = rest.contains("--json")
     let latest = MCPHandoffStore.latest()
-    let recentVisual = TimelineAnalyzer.readFilteredEvents(
-        options: TimelineQueryOptions(sinceHours: 24, modality: "visual_focus", limit: 1)
-    ).last
+    let recentVisuals = TimelineAnalyzer.readFilteredEvents(
+        options: TimelineQueryOptions(sinceHours: 24, modality: "visual_focus", limit: 10)
+    )
     let matchedFocus: DeicticFocusResult?
-    if let latest, let evt = recentVisual, evt.artifactRef == latest.metadata.imageFile || evt.artifactRef == latest.metadata.id || evt.focus.emphasizedText.isEmpty == false {
-        matchedFocus = evt.focus
+    if let latest {
+        let exact = recentVisuals.last { evt in
+            evt.artifactRef == latest.metadata.imageFile || evt.artifactRef == latest.metadata.id
+        }
+        if let exact {
+            matchedFocus = PersonalContextStore.redactedCopy(of: exact.focus)
+        } else if let captureMs = parseISO8601Ms(latest.metadata.createdAt) ?? (latest.sortMs > 0 ? latest.sortMs : nil),
+                  let nearby = recentVisuals.last(where: { evt in
+                      guard evt.artifactRef == nil || evt.artifactRef?.isEmpty == true else { return false }
+                      guard let evtMs = parseISO8601Ms(evt.tEnd) ?? parseISO8601Ms(evt.tStart) else { return false }
+                      return abs(evtMs - captureMs) <= 10_000.0
+                  }) {
+            matchedFocus = PersonalContextStore.redactedCopy(of: nearby.focus)
+        } else {
+            matchedFocus = nil
+        }
     } else {
         matchedFocus = nil
     }
@@ -178,6 +233,7 @@ private func handleLatest(_ rest: [String]) {
     PersonalContextStore.appendAudit(PersonalContextAuditEntry(
         ts: isoNow(),
         reader: "cli.latest",
+        client: "cli",
         tool: "cli.latest",
         returnedCount: latest == nil ? 0 : 1
     ))
@@ -193,6 +249,9 @@ private func handleLatest(_ rest: [String]) {
                 height: latest.metadata.height,
                 calloutCount: latest.metadata.calloutCount,
                 privacyCount: latest.metadata.privacyCount,
+                url: latest.metadata.url.map(TimelineAnalyzer.redactSafe),
+                title: latest.metadata.title.map(TimelineAnalyzer.redactSafe),
+                note: latest.metadata.note.map(TimelineAnalyzer.redactSafe),
                 imagePath: latest.imageURL.path,
                 metadataPath: latest.metadataURL.path,
                 focus: matchedFocus
@@ -201,6 +260,7 @@ private func handleLatest(_ rest: [String]) {
             printJSON(LatestOutput(
                 found: false, id: nil, createdAt: nil, source: nil,
                 width: nil, height: nil, calloutCount: nil, privacyCount: nil,
+                url: nil, title: nil, note: nil,
                 imagePath: nil, metadataPath: nil, focus: nil
             ))
         }
@@ -217,10 +277,19 @@ private func handleLatest(_ rest: [String]) {
         "- **Created**: \(latest.metadata.createdAt)",
         "- **Source**: \(latest.metadata.source)",
         "- **Dimensions**: \(latest.metadata.width)x\(latest.metadata.height)",
-        "- **Callouts**: \(latest.metadata.calloutCount) · **Privacy Masks**: \(latest.metadata.privacyCount)",
-        "- **Image**: `\(latest.imageURL.path)`",
-        "- **Metadata**: `\(latest.metadataURL.path)`"
+        "- **Callouts**: \(latest.metadata.calloutCount) · **Privacy Masks**: \(latest.metadata.privacyCount)"
     ]
+    if let title = latest.metadata.title, !title.isEmpty {
+        lines.append("- **Title**: \(TimelineAnalyzer.redactSafe(title))")
+    }
+    if let url = latest.metadata.url, !url.isEmpty {
+        lines.append("- **URL**: \(TimelineAnalyzer.redactSafe(url))")
+    }
+    if let note = latest.metadata.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+        lines.append("- **Note**: \(TimelineAnalyzer.redactSafe(note))")
+    }
+    lines.append("- **Image**: `\(latest.imageURL.path)`")
+    lines.append("- **Metadata**: `\(latest.metadataURL.path)`")
     if let focus = matchedFocus, !focus.emphasizedText.isEmpty {
         lines.append("- **Emphasized Focus**: \(focus.emphasizedText.map(TimelineAnalyzer.redactSafe).joined(separator: " | "))")
     }
@@ -231,14 +300,16 @@ private func handleLatest(_ rest: [String]) {
 private func handleTimeline(_ rest: [String]) {
     let asJSON = rest.contains("--json")
     let rawEvents = rest.contains("--raw-events")
-    let minutes = parseFlagValue(rest, flag: "--minutes").flatMap(Double.init)
-    let limit = parseFlagValue(rest, flag: "--limit").flatMap(Int.init) ?? 20
-    let appID = parseFlagValue(rest, flag: "--app")
-    let modality = parseFlagValue(rest, flag: "--modality")
+    let minutes = parsePositiveDoubleFlag(rest, flag: "--minutes")
+    let limit = parsePositiveIntFlag(rest, flag: "--limit") ?? 20
+    let appID = requireFlagValue(rest, flag: "--app")
+    let modality = requireFlagValue(rest, flag: "--modality")
+    let query = requireFlagValue(rest, flag: "--query")
 
     let options = TimelineQueryOptions(
         sinceMinutes: minutes,
         sinceHours: minutes == nil ? 24 : nil,
+        query: query,
         appID: appID,
         modality: modality,
         limit: limit,
@@ -253,7 +324,10 @@ private func handleTimeline(_ rest: [String]) {
     PersonalContextStore.appendAudit(PersonalContextAuditEntry(
         ts: isoNow(),
         reader: "cli.timeline",
+        client: "cli",
         tool: "cli.timeline",
+        sinceHours: minutes.map { $0 / 60.0 } ?? 24,
+        query: query,
         appID: appID,
         modality: modality,
         returnedCount: events.count
@@ -277,7 +351,7 @@ private func handleCaptures(_ rest: [String]) {
     let sub = rest.first ?? "list"
     switch sub {
     case "list":
-        let limit = parseFlagValue(rest, flag: "--limit").flatMap(Int.init) ?? MCPHandoffStore.maxEntries
+        let limit = parsePositiveIntFlag(rest, flag: "--limit") ?? MCPHandoffStore.maxEntries
         let records = MCPHandoffStore.list(limit: limit)
         if asJSON {
             printJSON(records.map(CaptureItemOutput.init))
@@ -302,6 +376,7 @@ private func handleCaptures(_ rest: [String]) {
         PersonalContextStore.appendAudit(PersonalContextAuditEntry(
             ts: isoNow(),
             reader: "cli.get_capture",
+            client: "cli",
             tool: "cli.get_capture",
             returnedCount: rec == nil ? 0 : 1
         ))
@@ -315,7 +390,14 @@ private func handleCaptures(_ rest: [String]) {
         }
         print("# DoraZoom Capture (\(rec.metadata.id))")
         print("- **Created**: \(rec.metadata.createdAt)")
+        print("- **Source**: \(rec.metadata.source)")
         print("- **Dimensions**: \(rec.metadata.width)x\(rec.metadata.height)")
+        if let title = rec.metadata.title, !title.isEmpty {
+            print("- **Title**: \(TimelineAnalyzer.redactSafe(title))")
+        }
+        if let url = rec.metadata.url, !url.isEmpty {
+            print("- **URL**: \(TimelineAnalyzer.redactSafe(url))")
+        }
         print("- **Image**: `\(rec.imageURL.path)`")
         exit(0)
 
@@ -328,13 +410,14 @@ private func handleCaptures(_ rest: [String]) {
         PersonalContextStore.appendAudit(PersonalContextAuditEntry(
             ts: isoNow(),
             reader: "cli.clear",
+            client: "cli",
             tool: "cli.clear",
             returnedCount: removed
         ))
         if asJSON {
             printJSON(ClearOutput(ok: true, removedCount: removed))
         } else {
-            print("Cleared \(removed) handoff file(s).")
+            print("Cleared \(removed) capture(s).")
         }
         exit(0)
 

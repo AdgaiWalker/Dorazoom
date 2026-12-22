@@ -31,19 +31,6 @@ public final class NativeMCPServer: @unchecked Sendable {
         public let error: String?
     }
 
-    private struct CaptureEntry {
-        let id: String
-        let meta: [String: Any]
-        let jsonFilename: String
-        let pngFilename: String
-        let jsonURL: URL
-        let pngURL: URL
-        let sortMs: Double
-    }
-
-    private static let timestampLock = NSLock()
-    nonisolated(unsafe) private static var lastWriteTimestampMs: Int64 = 0
-
     private let spoolDir: URL
     private let contextDir: URL
     private let writeOutput: (Data) -> Void
@@ -509,7 +496,7 @@ public final class NativeMCPServer: @unchecked Sendable {
     public func handleToolCall(name: String, args: [String: Any]) -> [String: Any] {
         switch name {
         case "dorazoom_get_latest_capture":
-            guard let latest = Self.resolveLatestCapture(spoolDir: spoolDir) else {
+            guard let latest = MCPHandoffStore.latest(directoryURL: spoolDir) else {
                 return [
                     "content": [
                         [
@@ -519,15 +506,14 @@ public final class NativeMCPServer: @unchecked Sendable {
                     ]
                 ]
             }
-            return Self.buildCaptureToolResult(entry: latest)
+            return Self.buildCaptureToolResult(record: latest)
 
         case "dorazoom_list_captures":
             var limit = 10
             if let num = Self.asFiniteDouble(args["limit"]) {
                 limit = max(1, min(Self.maxCaptures, Int(num)))
             }
-            let captures = Self.scanCaptures(spoolDir: spoolDir)
-                .prefix(limit)
+            let captures = MCPHandoffStore.list(limit: limit, directoryURL: spoolDir)
                 .map(Self.summarizeCapture)
             let obj: [String: Any] = [
                 "count": captures.count,
@@ -556,7 +542,7 @@ public final class NativeMCPServer: @unchecked Sendable {
                     ]
                 ]
             }
-            guard let found = Self.scanCaptures(spoolDir: spoolDir).first(where: { $0.id == id }) else {
+            guard let found = MCPHandoffStore.get(id: id, directoryURL: spoolDir) else {
                 return [
                     "isError": true,
                     "content": [
@@ -567,10 +553,10 @@ public final class NativeMCPServer: @unchecked Sendable {
                     ]
                 ]
             }
-            return Self.buildCaptureToolResult(entry: found)
+            return Self.buildCaptureToolResult(record: found)
 
         case "dorazoom_clear_captures":
-            let removedCount = Self.clearSpool(spoolDir: spoolDir)
+            let removedCount = MCPHandoffStore.clear(directoryURL: spoolDir)
             let obj: [String: Any] = [
                 "ok": true,
                 "removedCount": removedCount
@@ -619,36 +605,40 @@ public final class NativeMCPServer: @unchecked Sendable {
                 alignWindowSeconds = 15
             }
 
-            let events = Self.readPersonalTimeline(
-                contextDir: contextDir,
-                sinceHours: sinceHours,
-                query: query,
-                appID: appID,
-                modality: modality,
-                limit: limit
-            )
-
-            Self.appendAuditEntry(
-                contextDir: contextDir,
-                client: connectedClientName,
+            let options = TimelineQueryOptions(
+                sinceMinutes: nil,
                 sinceHours: sinceHours,
                 query: query.isEmpty ? nil : query,
                 appID: appID.isEmpty ? nil : appID,
                 modality: modality.isEmpty ? nil : modality,
-                returnedCount: events.count
-            )
-
-            let text = Self.formatTimelineMarkdown(
-                events: events,
-                contextDir: contextDir,
-                sinceHours: sinceHours,
-                query: query,
-                appID: appID,
-                modality: modality,
+                limit: limit,
                 groupEpisodes: groupEpisodes,
                 episodeGapMinutes: episodeGapMinutes,
-                alignWindowSeconds: alignWindowSeconds
+                alignWindowSeconds: alignWindowSeconds,
+                rawEvents: !groupEpisodes
             )
+            let events = TimelineAnalyzer.readFilteredEvents(directoryURL: contextDir, options: options)
+
+            PersonalContextStore.appendAudit(
+                PersonalContextAuditEntry(
+                    ts: Self.isoString(fromMs: Int64((Date().timeIntervalSince1970 * 1000.0).rounded())),
+                    reader: "mcp.\(connectedClientName)",
+                    client: connectedClientName,
+                    tool: "dorazoom_get_timeline",
+                    sinceHours: sinceHours,
+                    query: query.isEmpty ? nil : query,
+                    appID: appID.isEmpty ? nil : appID,
+                    modality: modality.isEmpty ? nil : modality,
+                    returnedCount: events.count
+                ),
+                directoryURL: contextDir
+            )
+
+            let text = TimelineAnalyzer.formatMarkdown(
+                events: events,
+                contextDir: contextDir,
+                options: options
+            ).trimmingCharacters(in: .whitespacesAndNewlines)
             return [
                 "content": [
                     [
@@ -698,181 +688,26 @@ public final class NativeMCPServer: @unchecked Sendable {
         payload: [String: Any],
         effectiveSource: String
     ) throws -> SavedCapture {
-        guard PersonalContextStore.ensurePrivateDirectory(spoolDir) else {
-            throw MCPHandoffStoreError.directoryCreationFailed
-        }
-        let ts = nextMonotonicTimestampMs()
-        let id = randomHexID(bytes: 6)
-        let createdAt = isoString(fromMs: ts)
-        let stem = String(format: "%013lld-%@", ts, id)
-        let pngFilename = "\(stem).png"
-        let jsonFilename = "\(stem).json"
-        let dims = MCPHandoffStore.pngDimensions(pngData)
-
-        let callouts = payload["callouts"] as? [Any]
-        let elements = payload["elements"] as? [Any]
-        let calloutCount: Int
-        if let n = asFiniteDouble(payload["calloutCount"]) {
-            calloutCount = Int(n)
-        } else if let callouts {
-            calloutCount = callouts.count
-        } else {
-            calloutCount = 0
-        }
-
-        var metadata: [String: Any] = [
-            "id": id,
-            "createdAt": createdAt,
-            "source": effectiveSource.isEmpty ? "unknown" : effectiveSource,
-            "calloutCount": calloutCount,
-            "imageFile": pngFilename,
-            "jsonFile": jsonFilename
-        ]
-        if let note = payload["note"] as? String { metadata["note"] = note }
-        if let url = payload["url"] as? String { metadata["url"] = url }
-        if let title = payload["title"] as? String { metadata["title"] = title }
-        if let vp = payload["viewport"], !(vp is NSNull) { metadata["viewport"] = vp }
-        if let elements { metadata["elements"] = elements }
-        if let callouts { metadata["callouts"] = callouts }
-        if let priv = asFiniteDouble(payload["privacyCount"]) { metadata["privacyCount"] = Int(priv) }
-        if let w = asFiniteDouble(payload["width"]) {
-            metadata["width"] = Int(w)
-        } else if let dims {
-            metadata["width"] = dims.width
-        }
-        if let h = asFiniteDouble(payload["height"]) {
-            metadata["height"] = Int(h)
-        } else if let dims {
-            metadata["height"] = dims.height
-        }
-        if let pm = payload["promptMarkdown"] as? String { metadata["promptMarkdown"] = pm }
-
-        var jsonBytes = try JSONSerialization.data(withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        jsonBytes.append(0x0A)
-
-        try writeFileAtomic(data: pngData, to: spoolDir.appendingPathComponent(pngFilename), mode: 0o600)
-        try writeFileAtomic(data: jsonBytes, to: spoolDir.appendingPathComponent(jsonFilename), mode: 0o600)
-        try writeFileAtomic(data: jsonBytes, to: spoolDir.appendingPathComponent("latest.json"), mode: 0o600)
-
-        pruneSpool(spoolDir: spoolDir, maxEntries: maxCaptures)
-        return SavedCapture(id: id, createdAt: createdAt, imageFile: pngFilename, jsonFile: jsonFilename)
-    }
-
-    private static func scanCaptures(spoolDir: URL) -> [CaptureEntry] {
-        let fm = FileManager.default
-        guard let names = try? fm.contentsOfDirectory(atPath: spoolDir.path) else {
-            return []
-        }
-        var captures: [CaptureEntry] = []
-        for name in names {
-            guard name.hasSuffix(".json"), name != "latest.json", !name.hasPrefix(".") else {
-                continue
-            }
-            if let entry = readCaptureEntry(spoolDir: spoolDir, jsonFilename: name) {
-                captures.append(entry)
-            }
-        }
-        captures.sort { lhs, rhs in
-            if lhs.sortMs != rhs.sortMs { return lhs.sortMs > rhs.sortMs }
-            return lhs.jsonFilename > rhs.jsonFilename
-        }
-        return captures
-    }
-
-    private static func readCaptureEntry(spoolDir: URL, jsonFilename: String) -> CaptureEntry? {
-        let jsonURL = spoolDir.appendingPathComponent(jsonFilename)
-        guard let data = try? Data(contentsOf: jsonURL),
-              let parsed = try? JSONSerialization.jsonObject(with: data, options: []),
-              let meta = parsed as? [String: Any] else {
-            return nil
-        }
-
-        let fm = FileManager.default
-        var pngFilename = String(jsonFilename.dropLast(5)) + ".png"
-        if let imageFile = meta["imageFile"] as? String, !imageFile.isEmpty {
-            let candidate = URL(fileURLWithPath: imageFile).lastPathComponent
-            if fm.fileExists(atPath: spoolDir.appendingPathComponent(candidate).path) {
-                pngFilename = candidate
-            }
-        }
-        let pngURL = spoolDir.appendingPathComponent(pngFilename)
-        guard fm.fileExists(atPath: pngURL.path) else { return nil }
-
-        let stem = String(jsonFilename.dropLast(5))
-        let fallbackID: String
-        if let dash = stem.firstIndex(of: "-") {
-            fallbackID = String(stem[stem.index(after: dash)...])
-        } else {
-            fallbackID = stem
-        }
-        let rawMetaID = (meta["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let id = rawMetaID.isEmpty ? fallbackID : rawMetaID
-        let sortMs = parseTimestampMs(meta: meta, jsonURL: jsonURL)
-
-        return CaptureEntry(
-            id: id,
-            meta: meta,
-            jsonFilename: jsonFilename,
-            pngFilename: pngFilename,
-            jsonURL: jsonURL,
-            pngURL: pngURL,
-            sortMs: sortMs
+        let written = try MCPHandoffStore.writeRichCapture(
+            pngData: pngData,
+            payload: payload,
+            effectiveSource: effectiveSource,
+            directoryURL: spoolDir,
+            maxEntries: maxCaptures
+        )
+        return SavedCapture(
+            id: written.metadata.id,
+            createdAt: written.metadata.createdAt,
+            imageFile: written.metadata.imageFile,
+            jsonFile: written.metadata.metaFile
         )
     }
 
-    private static func resolveLatestCapture(spoolDir: URL) -> CaptureEntry? {
-        let latestURL = spoolDir.appendingPathComponent("latest.json")
-        if let data = try? Data(contentsOf: latestURL),
-           let parsed = try? JSONSerialization.jsonObject(with: data, options: []),
-           let latest = parsed as? [String: Any] {
-            if let jsonFile = latest["jsonFile"] as? String, !jsonFile.isEmpty {
-                let candidate = URL(fileURLWithPath: jsonFile).lastPathComponent
-                if let entry = readCaptureEntry(spoolDir: spoolDir, jsonFilename: candidate) {
-                    return entry
-                }
-            }
-            if let metaFile = latest["metaFile"] as? String, !metaFile.isEmpty {
-                let candidate = URL(fileURLWithPath: metaFile).lastPathComponent
-                if let entry = readCaptureEntry(spoolDir: spoolDir, jsonFilename: candidate) {
-                    return entry
-                }
-            }
-            if let rawID = (latest["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !rawID.isEmpty {
-                if let match = scanCaptures(spoolDir: spoolDir).first(where: { $0.id == rawID }) {
-                    return match
-                }
-            }
-        }
-        return scanCaptures(spoolDir: spoolDir).first
-    }
-
-    private static func pruneSpool(spoolDir: URL, maxEntries: Int) {
-        let captures = scanCaptures(spoolDir: spoolDir)
-        guard captures.count > maxEntries else { return }
-        let fm = FileManager.default
-        for item in captures.dropFirst(maxEntries) {
-            try? fm.removeItem(at: item.pngURL)
-            try? fm.removeItem(at: item.jsonURL)
-        }
-    }
-
-    private static func clearSpool(spoolDir: URL) -> Int {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: spoolDir.path) else { return 0 }
-        let removedCount = scanCaptures(spoolDir: spoolDir).count
-        guard let names = try? fm.contentsOfDirectory(atPath: spoolDir.path) else { return 0 }
-        for name in names where name.hasSuffix(".png") || name.hasSuffix(".json") || name.hasSuffix(".tmp") {
-            try? fm.removeItem(at: spoolDir.appendingPathComponent(name))
-        }
-        return removedCount
-    }
-
-    private static func buildCaptureToolResult(entry: CaptureEntry) -> [String: Any] {
-        guard let pngData = try? Data(contentsOf: entry.pngURL) else {
+    private static func buildCaptureToolResult(record: MCPHandoffCaptureRecord) -> [String: Any] {
+        guard let pngData = try? Data(contentsOf: record.imageURL) else {
             return [
                 "isError": true,
-                "content": [["type": "text", "text": "Failed to read PNG file for capture \(entry.id)"]]
+                "content": [["type": "text", "text": "Failed to read PNG file for capture \(record.metadata.id)"]]
             ]
         }
         return [
@@ -884,58 +719,48 @@ public final class NativeMCPServer: @unchecked Sendable {
                 ],
                 [
                     "type": "text",
-                    "text": formatCaptureMarkdown(entry: entry)
+                    "text": formatCaptureMarkdown(record: record)
                 ]
             ]
         ]
     }
 
-    private static func summarizeCapture(_ entry: CaptureEntry) -> [String: Any] {
-        let m = entry.meta
-        let calloutCount: Int
-        if let n = asFiniteDouble(m["calloutCount"]) {
-            calloutCount = Int(n)
-        } else if let arr = m["callouts"] as? [Any] {
-            calloutCount = arr.count
-        } else {
-            calloutCount = 0
-        }
+    private static func summarizeCapture(_ record: MCPHandoffCaptureRecord) -> [String: Any] {
         return [
-            "id": entry.id,
-            "createdAt": (m["createdAt"] as? String) ?? isoString(fromMs: Int64(entry.sortMs)),
-            "source": (m["source"] as? String) ?? "unknown",
-            "note": (m["note"] as? String) ?? "",
-            "url": (m["url"] as? String) ?? "",
-            "calloutCount": calloutCount
+            "id": record.metadata.id,
+            "createdAt": record.metadata.createdAt,
+            "source": record.metadata.source,
+            "note": record.metadata.note ?? "",
+            "url": record.metadata.url ?? "",
+            "calloutCount": record.metadata.calloutCount
         ]
     }
 
-    private static func formatCaptureMarkdown(entry: CaptureEntry) -> String {
-        let m = entry.meta
+    private static func formatCaptureMarkdown(record: MCPHandoffCaptureRecord) -> String {
+        let m = record.rawMetadataDictionary()
         var lines: [String] = []
-        lines.append("# DoraZoom Capture (\(entry.id))")
+        lines.append("# DoraZoom Capture (\(record.metadata.id))")
         lines.append("")
-        let createdAt = (m["createdAt"] as? String) ?? isoString(fromMs: Int64(entry.sortMs))
-        lines.append("- **Timestamp**: \(createdAt)")
-        if let source = m["source"] as? String, !source.isEmpty {
-            lines.append("- **Source**: \(source)")
+        lines.append("- **Timestamp**: \(record.metadata.createdAt)")
+        if !record.metadata.source.isEmpty {
+            lines.append("- **Source**: \(record.metadata.source)")
         }
-        if let title = m["title"] as? String, !title.isEmpty {
+        if let title = record.metadata.title, !title.isEmpty {
             lines.append("- **Title**: \(title)")
         }
-        if let url = m["url"] as? String, !url.isEmpty {
+        if let url = record.metadata.url, !url.isEmpty {
             lines.append("- **URL**: \(url)")
         }
         if let vp = formatViewport(m["viewport"]) {
             lines.append("- **Viewport**: \(vp)")
         }
-        if let w = asFiniteDouble(m["width"]), let h = asFiniteDouble(m["height"]), w > 0, h > 0 {
-            lines.append("- **Image Dimensions**: \(formatCompactNumber(w))x\(formatCompactNumber(h))")
+        if record.metadata.width > 0 && record.metadata.height > 0 {
+            lines.append("- **Image Dimensions**: \(record.metadata.width)x\(record.metadata.height)")
         }
-        if let priv = asFiniteDouble(m["privacyCount"]), priv > 0 {
-            lines.append("- **Privacy Redactions**: \(Int(priv))")
+        if record.metadata.privacyCount > 0 {
+            lines.append("- **Privacy Redactions**: \(record.metadata.privacyCount)")
         }
-        if let note = (m["note"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+        if let note = record.metadata.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
             lines.append("")
             lines.append("## Note")
             lines.append(note)
@@ -966,10 +791,10 @@ public final class NativeMCPServer: @unchecked Sendable {
                     lines.append("\(num). \(label)\(suffix)")
                 }
             }
-        } else if let count = asFiniteDouble(m["calloutCount"]), count > 0 {
+        } else if record.metadata.calloutCount > 0 {
             lines.append("")
             lines.append("## Callouts")
-            lines.append("- \(Int(count)) numbered callout(s) annotated on image.")
+            lines.append("- \(record.metadata.calloutCount) numbered callout(s) annotated on image.")
         }
 
         if let elements = m["elements"] as? [Any], !elements.isEmpty {
@@ -1011,7 +836,7 @@ public final class NativeMCPServer: @unchecked Sendable {
             }
         }
 
-        if let pm = (m["promptMarkdown"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !pm.isEmpty {
+        if let pm = record.metadata.promptMarkdown?.trimmingCharacters(in: .whitespacesAndNewlines), !pm.isEmpty {
             lines.append("")
             lines.append("## Prompt Context")
             lines.append(pm)
@@ -1158,7 +983,7 @@ public final class NativeMCPServer: @unchecked Sendable {
             artifactRef: artifactRef
         )
 
-        guard let bytes = writeBoundedTimelineEvent(contextDir: contextDir, event: &event) else {
+        guard let bytes = PersonalContextStore.writeBoundedEvent(&event, to: contextDir) else {
             return OpenContextAppendResult(
                 id: nil,
                 dropped: nil,
@@ -1286,257 +1111,7 @@ public final class NativeMCPServer: @unchecked Sendable {
             redactedCount: redactionCount,
             artifactRef: imageFile
         )
-        _ = writeBoundedTimelineEvent(contextDir: contextDir, event: &event)
-    }
-
-    // MARK: - Timeline Reading & Formatting (Parity + Zero-Oracle Guard)
-
-    public static func readPersonalTimeline(
-        contextDir: URL,
-        sinceHours: Double,
-        query: String,
-        appID: String,
-        modality: String,
-        limit: Int
-    ) -> [PersonalContextEvent] {
-        let eventsURL = PersonalContextStore.eventsFileURL(in: contextDir)
-        guard let raw = try? String(contentsOf: eventsURL, encoding: .utf8), !raw.isEmpty else {
-            return []
-        }
-        let cutoffMs = Date().timeIntervalSince1970 * 1000.0 - sinceHours * 3_600_000.0
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let appFilter = appID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let modFilter = modality.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-
-        var matched: [PersonalContextEvent] = []
-        for line in raw.split(separator: "\n", omittingEmptySubsequences: true) {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty,
-                  let data = trimmed.data(using: .utf8),
-                  let dict = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any],
-                  let evt = parseFlexibleEvent(dict) else {
-                continue
-            }
-            if PersonalContextStore.isBlacklisted(bundleID: evt.scene.appID) {
-                continue
-            }
-            let tsStr = !evt.tEnd.isEmpty ? evt.tEnd : evt.tStart
-            if let tMs = parseISO8601Ms(tsStr), tMs < cutoffMs {
-                continue
-            }
-            if !modFilter.isEmpty && evt.modality.lowercased() != modFilter {
-                continue
-            }
-            if !appFilter.isEmpty {
-                let idLower = evt.scene.appID.lowercased()
-                let nameLower = evt.scene.appName.lowercased()
-                if !idLower.contains(appFilter) && !nameLower.contains(appFilter) {
-                    continue
-                }
-            }
-            if !q.isEmpty {
-                // Zero-oracle guard: match strictly against redacted text so probing secrets yields 0 hits.
-                let haystackObj: [String: Any] = [
-                    "scene": dict["scene"] ?? [:],
-                    "intent": dict["intent"] ?? "",
-                    "focus": dict["focus"] ?? [:],
-                    "modality": dict["modality"] ?? ""
-                ]
-                let haystackRaw = compactJSONString(haystackObj)
-                let haystackRedacted = SecretTextRedactor.redactText(haystackRaw).redacted.lowercased()
-                if !haystackRedacted.contains(q) {
-                    continue
-                }
-            }
-            matched.append(evt)
-        }
-        return Array(matched.suffix(max(1, limit)))
-    }
-
-    public static func formatTimelineMarkdown(
-        events: [PersonalContextEvent],
-        contextDir: URL,
-        sinceHours: Double,
-        query: String,
-        appID: String,
-        modality: String,
-        groupEpisodes: Bool,
-        episodeGapMinutes: Double,
-        alignWindowSeconds: Double
-    ) -> String {
-        var filterParts = ["last \(formatCompactNumber(sinceHours))h"]
-        if !appID.isEmpty { filterParts.append("app_id: \"\(appID)\"") }
-        if !modality.isEmpty { filterParts.append("modality: \"\(modality)\"") }
-        if !query.isEmpty { filterParts.append("query: \"\(query)\"") }
-        let filterDesc = filterParts.joined(separator: ", ")
-
-        guard !events.isEmpty else {
-            return "No personal context timeline events found in \(contextDir.path) (window: \(filterDesc))."
-        }
-
-        let opts = TimelineQueryOptions(
-            sinceMinutes: nil,
-            sinceHours: sinceHours,
-            query: query.isEmpty ? nil : query,
-            appID: appID.isEmpty ? nil : appID,
-            modality: modality.isEmpty ? nil : modality,
-            limit: events.count,
-            groupEpisodes: groupEpisodes,
-            episodeGapMinutes: episodeGapMinutes,
-            alignWindowSeconds: alignWindowSeconds,
-            rawEvents: !groupEpisodes
-        )
-        let md = TimelineAnalyzer.formatMarkdown(events: events, contextDir: contextDir, options: opts)
-        return md.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func parseFlexibleEvent(_ dict: [String: Any]) -> PersonalContextEvent? {
-        let sceneDict = (dict["scene"] as? [String: Any]) ?? [:]
-        let focusDict = (dict["focus"] as? [String: Any]) ?? [:]
-        let calloutsRaw = (focusDict["callouts"] as? [[String: Any]]) ?? []
-        let callouts = calloutsRaw.enumerated().compactMap { idx, obj -> DeicticCalloutFocus? in
-            guard let target = obj["target_text"] as? String else { return nil }
-            let step = asFiniteDouble(obj["step"]).map(Int.init) ?? (idx + 1)
-            return DeicticCalloutFocus(step: step, targetText: target)
-        }
-        let emphasized = (focusDict["emphasized_text"] as? [String]) ?? []
-        let typedNotes = (focusDict["typed_notes"] as? [String]) ?? []
-        let gestures = (focusDict["gesture_kinds"] as? [String]) ?? []
-        let surrounding = (focusDict["surrounding_text"] as? String) ?? ""
-
-        let habit: PersonalContextHabit?
-        if let h = dict["habit"] as? [String: Any],
-           let tool = h["tool"] as? String,
-           let color = h["color"] as? String {
-            habit = PersonalContextHabit(
-                tool: tool,
-                color: color,
-                overrodePreset: (h["overrode_preset"] as? Bool) ?? false
-            )
-        } else {
-            habit = nil
-        }
-
-        let appID = (sceneDict["app_id"] as? String) ?? ""
-        let appName = (sceneDict["app_name"] as? String) ?? (appID.isEmpty ? "Unknown" : appID)
-        let windowTitle = sceneDict["window_title"] as? String
-
-        return PersonalContextEvent(
-            schema: (dict["schema"] as? String) ?? PersonalContextStore.schemaVersion,
-            id: (dict["id"] as? String) ?? "evt_\(randomHexID(bytes: 6))",
-            tStart: (dict["t_start"] as? String) ?? "",
-            tEnd: (dict["t_end"] as? String) ?? "",
-            modality: (dict["modality"] as? String) ?? "visual_focus",
-            producer: (dict["producer"] as? String) ?? "unknown",
-            scene: PersonalContextScene(appID: appID, appName: appName, windowTitle: windowTitle),
-            intent: (dict["intent"] as? String) ?? "",
-            focus: DeicticFocusResult(
-                emphasizedText: emphasized,
-                typedNotes: typedNotes,
-                callouts: callouts,
-                gestureKinds: gestures,
-                surroundingText: surrounding
-            ),
-            habit: habit,
-            redactedCount: max(0, asFiniteDouble(dict["redacted_count"]).map(Int.init) ?? 0),
-            artifactRef: dict["artifact_ref"] as? String
-        )
-    }
-
-    // MARK: - Atomic Writes & Audit Logging
-
-    private static func writeBoundedTimelineEvent(contextDir: URL, event: inout PersonalContextEvent) -> Int? {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-
-        func encodeLine(_ value: PersonalContextEvent) -> Data? {
-            guard var data = try? encoder.encode(value) else { return nil }
-            data.append(0x0A)
-            return data
-        }
-
-        var lineData = encodeLine(event)
-        if let d = lineData, d.count > maxTimelineLineBytes {
-            event.focus.surroundingText = String(event.focus.surroundingText.prefix(120))
-            lineData = encodeLine(event)
-        }
-        if let d = lineData, d.count > maxTimelineLineBytes {
-            event.focus.surroundingText = ""
-            event.focus.emphasizedText = event.focus.emphasizedText.prefix(4).map { String($0.prefix(80)) }
-            event.focus.typedNotes = event.focus.typedNotes.prefix(2).map { String($0.prefix(80)) }
-            event.focus.callouts = Array(event.focus.callouts.prefix(6))
-            if let title = event.scene.windowTitle {
-                event.scene.windowTitle = String(title.prefix(60))
-            }
-            lineData = encodeLine(event)
-        }
-        guard let finalData = lineData, finalData.count <= maxTimelineLineBytes else {
-            return nil
-        }
-        guard appendPOSIX(data: finalData, to: PersonalContextStore.eventsFileURL(in: contextDir), in: contextDir) else {
-            return nil
-        }
-        return finalData.count
-    }
-
-    private static func appendAuditEntry(
-        contextDir: URL,
-        client: String,
-        sinceHours: Double,
-        query: String?,
-        appID: String?,
-        modality: String?,
-        returnedCount: Int
-    ) {
-        let entry: [String: Any] = [
-            "ts": isoString(fromMs: Int64((Date().timeIntervalSince1970 * 1000.0).rounded())),
-            "client": client,
-            "tool": "dorazoom_get_timeline",
-            "since_hours": sinceHours,
-            "query": query ?? NSNull(),
-            "app_id": appID ?? NSNull(),
-            "modality": modality ?? NSNull(),
-            "returned_count": returnedCount
-        ]
-        guard var data = try? JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys, .withoutEscapingSlashes]) else {
-            return
-        }
-        data.append(0x0A)
-        _ = appendPOSIX(data: data, to: PersonalContextStore.auditFileURL(in: contextDir), in: contextDir)
-    }
-
-    private static func appendPOSIX(data: Data, to fileURL: URL, in dir: URL) -> Bool {
-        guard PersonalContextStore.ensurePrivateDirectory(dir) else { return false }
-        let fd = fileURL.path.withCString { cPath in
-            Darwin.open(cPath, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, mode_t(0o600))
-        }
-        guard fd >= 0 else { return false }
-        defer { Darwin.close(fd) }
-        _ = Darwin.fchmod(fd, mode_t(0o600))
-        return data.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return false }
-            return Darwin.write(fd, base, data.count) == data.count
-        }
-    }
-
-    private static func writeFileAtomic(data: Data, to targetURL: URL, mode: Int16) throws {
-        let dir = targetURL.deletingLastPathComponent()
-        let tmpURL = dir.appendingPathComponent(".\(targetURL.lastPathComponent).\(Darwin.getpid()).\(randomHexID(bytes: 4)).tmp")
-        do {
-            try data.write(to: tmpURL, options: [])
-            try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: mode)], ofItemAtPath: tmpURL.path)
-            let res = tmpURL.path.withCString { src in
-                targetURL.path.withCString { dst in
-                    Darwin.rename(src, dst)
-                }
-            }
-            if res != 0 {
-                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
-            }
-        } catch {
-            try? FileManager.default.removeItem(at: tmpURL)
-            throw error
-        }
+        _ = PersonalContextStore.writeBoundedEvent(&event, to: contextDir)
     }
 
     // MARK: - Small Pure Utilities
@@ -1553,32 +1128,6 @@ public final class NativeMCPServer: @unchecked Sendable {
             }
         }
         return nil
-    }
-
-    private static func nextMonotonicTimestampMs() -> Int64 {
-        timestampLock.lock()
-        defer { timestampLock.unlock() }
-        let now = Int64((Date().timeIntervalSince1970 * 1000.0).rounded())
-        if now <= lastWriteTimestampMs {
-            lastWriteTimestampMs += 1
-        } else {
-            lastWriteTimestampMs = now
-        }
-        return lastWriteTimestampMs
-    }
-
-    private static func parseTimestampMs(meta: [String: Any], jsonURL: URL) -> Double {
-        if let created = meta["createdAt"] as? String, let ms = parseISO8601Ms(created) {
-            return ms
-        }
-        let stem = jsonURL.deletingPathExtension().lastPathComponent
-        if let dash = stem.firstIndex(of: "-"), let prefix = Double(stem[..<dash]), prefix > 0 {
-            return prefix
-        }
-        if let mtime = (try? FileManager.default.attributesOfItem(atPath: jsonURL.path)[.modificationDate] as? Date) {
-            return mtime.timeIntervalSince1970 * 1000.0
-        }
-        return 0
     }
 
     private static func parseISO8601Ms(_ raw: String) -> Double? {

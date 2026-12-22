@@ -296,4 +296,142 @@ final class Phase3MCPTests: XCTestCase {
             XCTAssertTrue(parsed is [String: Any])
         }
     }
+
+    // MARK: - Cross-Channel Extension Handoff -> MCPHandoffStore SSOT & HTTP Hardening
+
+    func testExtensionHandoffReadableByMCPHandoffStoreAndLegacyJsonFileFormat() throws {
+        let spool = try makeTempDir("dz-ext-spool")
+        let context = try makeTempDir("dz-ext-ctx")
+        defer {
+            try? FileManager.default.removeItem(at: spool)
+            try? FileManager.default.removeItem(at: context)
+        }
+        guard let server = LocalHTTPIngestServer.start(port: 0, spoolDir: spool, contextDir: context) else {
+            XCTFail("Failed to bind loopback server")
+            return
+        }
+        defer { server.stop() }
+
+        let url = URL(string: "http://127.0.0.1:\(server.port)/handoff")!
+        let payload: [String: Any] = [
+            "imageBase64": Self.tinyPNGBase64,
+            "source": "chrome-extension",
+            "title": "Checkout Page — token=ExtSecretVal99",
+            "url": "https://shop.example/checkout",
+            "note": "Fix padding sk-proj-ExtNoteSecret1234567890abcd",
+            "callouts": [["number": 1, "text": "Pay button", "selector": "#pay-btn"]]
+        ]
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("chrome-extension://abcdefghijklmnop", forHTTPHeaderField: "Origin")
+        req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        final class ResponseBox: @unchecked Sendable {
+            var status = 0
+            var body: [String: Any] = [:]
+        }
+        let box = ResponseBox()
+        let sem = DispatchSemaphore(value: 0)
+        URLSession(configuration: .ephemeral).dataTask(with: req) { data, resp, _ in
+            box.status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if let data, let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+                box.body = parsed
+            }
+            sem.signal()
+        }.resume()
+        XCTAssertEqual(sem.wait(timeout: .now() + 5), .success)
+        XCTAssertEqual(box.status, 201)
+        let savedID = (box.body["id"] as? String) ?? ""
+        XCTAssertFalse(savedID.isEmpty)
+
+        // P0 regression: CLI's MCPHandoffStore MUST read extension captures directly!
+        let latest = try XCTUnwrap(MCPHandoffStore.latest(directoryURL: spool))
+        XCTAssertEqual(latest.metadata.id, savedID)
+        XCTAssertEqual(latest.metadata.source, "chrome-extension")
+        XCTAssertEqual(latest.metadata.url, "https://shop.example/checkout")
+        XCTAssertEqual(latest.metadata.calloutCount, 1)
+        XCTAssertEqual(latest.metadata.width, 1)
+        XCTAssertEqual(latest.metadata.height, 1)
+        XCTAssertEqual(MCPHandoffStore.list(directoryURL: spool).count, 1)
+        XCTAssertEqual(MCPHandoffStore.get(id: savedID, directoryURL: spool)?.metadata.id, savedID)
+
+        // Also verify legacy extension JSON (only "jsonFile", NO "metaFile" or "privacyCount") decodes cleanly!
+        let legacySpool = try makeTempDir("dz-legacy-ext")
+        defer { try? FileManager.default.removeItem(at: legacySpool) }
+        let pngData = try XCTUnwrap(Data(base64Encoded: Self.tinyPNGBase64))
+        try PersonalContextStore.writeAtomicPrivateFile(pngData, to: legacySpool.appendingPathComponent("1700000000001-legacy123.png"))
+        let legacyJSON = """
+        {"id":"legacy123","createdAt":"2026-12-22T10:00:00.000Z","source":"extension","calloutCount":2,"imageFile":"1700000000001-legacy123.png","jsonFile":"1700000000001-legacy123.json","url":"https://legacy.example"}
+        """
+        try PersonalContextStore.writeAtomicPrivateFile(Data(legacyJSON.utf8), to: legacySpool.appendingPathComponent("1700000000001-legacy123.json"))
+        try PersonalContextStore.writeAtomicPrivateFile(Data(legacyJSON.utf8), to: legacySpool.appendingPathComponent("latest.json"))
+
+        let legacyLatest = try XCTUnwrap(MCPHandoffStore.latest(directoryURL: legacySpool))
+        XCTAssertEqual(legacyLatest.metadata.id, "legacy123")
+        XCTAssertEqual(legacyLatest.metadata.url, "https://legacy.example")
+        XCTAssertEqual(legacyLatest.metadata.width, 1)
+        XCTAssertEqual(legacyLatest.metadata.height, 1)
+        XCTAssertEqual(MCPHandoffStore.clear(directoryURL: legacySpool), 1)
+    }
+
+    func testHTTPParserRejectsMalformedContentLengthAndBrokenChunkedBodies() throws {
+        let spool = try makeTempDir("dz-http-hard-spool")
+        let context = try makeTempDir("dz-http-hard-ctx")
+        defer {
+            try? FileManager.default.removeItem(at: spool)
+            try? FileManager.default.removeItem(at: context)
+        }
+        guard let server = LocalHTTPIngestServer.start(port: 0, spoolDir: spool, contextDir: context) else {
+            XCTFail("Failed to bind loopback server")
+            return
+        }
+        defer { server.stop() }
+
+        func sendRawHTTP(_ raw: String) throws -> String {
+            let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+            XCTAssertGreaterThanOrEqual(fd, 0)
+            defer { Darwin.close(fd) }
+            var addr = sockaddr_in()
+            addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            addr.sin_family = sa_family_t(AF_INET)
+            addr.sin_port = server.port.bigEndian
+            addr.sin_addr = in_addr(s_addr: UInt32(0x7F00_0001).bigEndian)
+            let rc = withUnsafePointer(to: &addr) { ptr in
+                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                    Darwin.connect(fd, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+            XCTAssertEqual(rc, 0)
+            let data = Data(raw.utf8)
+            _ = data.withUnsafeBytes { Darwin.write(fd, $0.baseAddress!, data.count) }
+            _ = Darwin.shutdown(fd, SHUT_WR)
+            var out = Data()
+            var buf = [UInt8](repeating: 0, count: 4096)
+            while true {
+                let n = Darwin.read(fd, &buf, buf.count)
+                if n <= 0 { break }
+                out.append(contentsOf: buf[0..<n])
+            }
+            return String(data: out, encoding: .utf8) ?? ""
+        }
+
+        // 1. Non-numeric Content-Length -> 400
+        let badCL = try sendRawHTTP("POST /context/events HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: abc\r\n\r\n{}")
+        XCTAssertTrue(badCL.hasPrefix("HTTP/1.1 400 "), "Expected 400 for non-numeric Content-Length, got: \(badCL)")
+
+        // 2. Simultaneous Transfer-Encoding + Content-Length -> 400
+        let dualTE = try sendRawHTTP("POST /context/events HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n\r\n0\r\n\r\n")
+        XCTAssertTrue(dualTE.hasPrefix("HTTP/1.1 400 "), "Expected 400 for dual TE+CL, got: \(dualTE)")
+
+        // 3. Truncated / malformed chunked body -> 400 (never processed silently)
+        let badChunk = try sendRawHTTP("POST /context/events HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello")
+        XCTAssertTrue(badChunk.hasPrefix("HTTP/1.1 400 "), "Expected 400 for truncated chunked body, got: \(badChunk)")
+
+        // 4. Valid chunked POST /context/events -> 201
+        let body = "{\"modality\":\"speech\",\"producer\":\"chunk.test\",\"focus\":{\"emphasized_text\":[\"chunked ok\"]}}"
+        let hexLen = String(body.utf8.count, radix: 16)
+        let goodChunk = try sendRawHTTP("POST /context/events HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\nContent-Type: application/json\r\n\r\n\(hexLen)\r\n\(body)\r\n0\r\n\r\n")
+        XCTAssertTrue(goodChunk.hasPrefix("HTTP/1.1 201 "), "Expected 201 for valid chunked POST, got: \(goodChunk)")
+    }
 }

@@ -21,6 +21,7 @@ public final class LocalHTTPIngestServer: @unchecked Sendable {
     private let contextDir: URL
     private let acceptQueue: DispatchQueue
     private let workerQueue: DispatchQueue
+    private let connectionSemaphore = DispatchSemaphore(value: 32)
     private let stateLock = NSLock()
     private var isStopped = false
 
@@ -140,8 +141,12 @@ public final class LocalHTTPIngestServer: @unchecked Sendable {
                 var timeout = timeval(tv_sec: 15, tv_usec: 0)
                 _ = Darwin.setsockopt(clientFD, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
 
+                self.connectionSemaphore.wait()
                 self.workerQueue.async { [weak self] in
-                    defer { Darwin.close(clientFD) }
+                    defer {
+                        Darwin.close(clientFD)
+                        self?.connectionSemaphore.signal()
+                    }
                     self?.handleClient(fd: clientFD)
                 }
             }
@@ -379,10 +384,17 @@ public final class LocalHTTPIngestServer: @unchecked Sendable {
         let rawPath = String(reqParts[1])
 
         var headers: [String: String] = [:]
+        var hasContentLength = false
         for line in headerLines.dropFirst() {
             guard let colon = line.firstIndex(of: ":") else { continue }
             let key = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
             let val = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            if key == "content-length" {
+                if hasContentLength, headers[key] != val {
+                    return .badRequest("Conflicting Content-Length headers", origin: headers["origin"] ?? "")
+                }
+                hasContentLength = true
+            }
             headers[key] = val
         }
 
@@ -392,14 +404,23 @@ public final class LocalHTTPIngestServer: @unchecked Sendable {
 
         var body = Data(buffer[sep.upperBound...])
         let transferEncoding = headers["transfer-encoding"]?.lowercased() ?? ""
+        let isChunked = transferEncoding.contains("chunked")
 
-        if transferEncoding.contains("chunked") {
-            guard let decoded = readChunkedBody(fd: fd, initial: body, maxBytes: maxAllowedBody, chunk: &chunk) else {
+        if isChunked && hasContentLength {
+            return .badRequest("Conflicting Transfer-Encoding and Content-Length headers", origin: origin)
+        }
+
+        if isChunked {
+            switch readChunkedBody(fd: fd, initial: body, maxBytes: maxAllowedBody, chunk: &chunk) {
+            case .ok(let decoded):
+                body = decoded
+            case .payloadTooLarge:
                 return .payloadTooLarge(maxBytes: maxAllowedBody, origin: origin)
+            case .badRequest(let msg):
+                return .badRequest(msg, origin: origin)
             }
-            body = decoded
-        } else if let lenStr = headers["content-length"], let contentLength = Int(lenStr) {
-            if contentLength < 0 {
+        } else if let lenStr = headers["content-length"] {
+            guard let contentLength = Int(lenStr), contentLength >= 0 else {
                 return .badRequest("Invalid Content-Length", origin: origin)
             }
             if contentLength > maxAllowedBody {
@@ -429,10 +450,17 @@ public final class LocalHTTPIngestServer: @unchecked Sendable {
         return .request(ParsedHTTPRequest(method: method, path: rawPath, headers: headers, body: body))
     }
 
-    private func readChunkedBody(fd: Int32, initial: Data, maxBytes: Int, chunk: inout [UInt8]) -> Data? {
+    private enum ChunkedReadResult {
+        case ok(Data)
+        case payloadTooLarge
+        case badRequest(String)
+    }
+
+    private func readChunkedBody(fd: Int32, initial: Data, maxBytes: Int, chunk: inout [UInt8]) -> ChunkedReadResult {
         var rawBuffer = initial
         var decoded = Data()
         let crlf = Data([0x0D, 0x0A])
+        let maxChunkHeaderLineBytes = 4096
 
         func fillMore() -> Bool {
             while true {
@@ -453,25 +481,37 @@ public final class LocalHTTPIngestServer: @unchecked Sendable {
         while true {
             var lineRange = rawBuffer.range(of: crlf)
             while lineRange == nil {
-                if !fillMore() { return decoded }
+                if rawBuffer.count > maxChunkHeaderLineBytes {
+                    return .badRequest("Chunk header line too large")
+                }
+                if !fillMore() { return .badRequest("Unexpected EOF in chunk header") }
                 lineRange = rawBuffer.range(of: crlf)
             }
-            guard let lr = lineRange else { return decoded }
+            guard let lr = lineRange else { return .badRequest("Malformed chunk header") }
             let sizeText = String(data: rawBuffer[rawBuffer.startIndex..<lr.lowerBound], encoding: .ascii)?
                 .split(separator: ";").first?.trimmingCharacters(in: .whitespaces) ?? ""
             rawBuffer.removeSubrange(rawBuffer.startIndex..<lr.upperBound)
-            guard let chunkSize = Int(sizeText, radix: 16), chunkSize >= 0 else { return decoded }
-            if chunkSize == 0 {
-                return decoded
+            guard !sizeText.isEmpty,
+                  let chunkSize = Int(sizeText, radix: 16),
+                  chunkSize >= 0 else {
+                return .badRequest("Invalid chunk size")
             }
-            if decoded.count + chunkSize > maxBytes {
-                return nil
+            if chunkSize == 0 {
+                return .ok(decoded)
+            }
+            if chunkSize > maxBytes || decoded.count > maxBytes - chunkSize {
+                return .payloadTooLarge
             }
             while rawBuffer.count < chunkSize + 2 {
-                if !fillMore() { return decoded }
+                if !fillMore() { return .badRequest("Unexpected EOF in chunk payload") }
             }
-            decoded.append(rawBuffer.prefix(chunkSize))
-            rawBuffer.removeSubrange(rawBuffer.startIndex..<rawBuffer.index(rawBuffer.startIndex, offsetBy: chunkSize + 2))
+            let dataEnd = rawBuffer.index(rawBuffer.startIndex, offsetBy: chunkSize)
+            let crlfEnd = rawBuffer.index(dataEnd, offsetBy: 2)
+            guard rawBuffer[dataEnd..<crlfEnd] == crlf else {
+                return .badRequest("Missing CRLF after chunk payload")
+            }
+            decoded.append(rawBuffer[rawBuffer.startIndex..<dataEnd])
+            rawBuffer.removeSubrange(rawBuffer.startIndex..<crlfEnd)
         }
     }
 

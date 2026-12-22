@@ -314,19 +314,44 @@ final class Phase2Tests: XCTestCase {
         XCTAssertTrue(stats.contains("Episodes (5m)"))
     }
 
-    // MARK: - AC-25: 50 Red-Team Secrets
+    // MARK: - AC-25: 50 Red-Team Secrets Covering All 13 Pattern Rules (6 Categories) + Read-Time Zero-Oracle
 
-    func testRedTeam50SecretsZeroLeakage() {
+    func testRedTeam50SecretsZeroLeakage() throws {
         var secrets: [String] = []
-        for i in 0..<6 { secrets.append("sk-proj-RedTeamKey\(i)AbCdEfGhIjKlMnOpQrSt") }
-        for i in 0..<6 { secrets.append("sk-ant-api03-RedTeam\(i)AbCdEfGhIjKlMnOp") }
-        for i in 0..<6 { secrets.append("ghp_RedTeamGitHubToken\(i)1234567890abcd") }
-        for i in 0..<6 { secrets.append("AKIAIOSFODNN7REDTM0\(i)") }
-        for i in 0..<6 { secrets.append("AIzaSyARedTeamGoogleKey1234567890abcd0\(i)") }
-        for i in 0..<5 { secrets.append("xoxb-123456789\(i)-9876543210-redteamABC") }
-        for i in 0..<5 { secrets.append("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2Vy\(i)MDAwIn0.signature\(i)ABCDEFGHIJ") }
-        for i in 0..<5 { secrets.append("redteam.user\(i)@example.org") }
-        for i in 0..<5 { secrets.append("+86 1380013800\(i)") }
+        // 1. PEM private keys (4)
+        secrets.append("-----BEGIN PRIVATE KEY-----")
+        secrets.append("-----BEGIN RSA PRIVATE KEY-----")
+        secrets.append("-----BEGIN OPENSSH PRIVATE KEY-----")
+        secrets.append("-----BEGIN EC PRIVATE KEY-----")
+        // 2. JWT tokens (4)
+        for i in 0..<4 { secrets.append("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2Vy\(i)MDAwIn0.signature\(i)ABCDEFGHIJ") }
+        // 3. Anthropic API keys (4)
+        for i in 0..<4 { secrets.append("sk-ant-api03-RedTeam\(i)AbCdEfGhIjKlMnOp") }
+        // 4. OpenAI / Stripe keys (4)
+        for i in 0..<4 { secrets.append("sk-proj-RedTeamKey\(i)AbCdEfGhIjKlMnOpQrSt") }
+        // 5. GitHub PATs (4)
+        for i in 0..<4 { secrets.append("ghp_RedTeamGitHubToken\(i)1234567890abcd") }
+        // 6. AWS Access Key IDs (4)
+        for i in 0..<4 { secrets.append("AKIAIOSFODNN7REDTM0\(i)") }
+        // 7. Google API keys (4)
+        for i in 0..<4 { secrets.append("AIzaSyARedTeamGoogleKey1234567890abcd0\(i)") }
+        // 8. Slack tokens (4)
+        for i in 0..<4 { secrets.append("xoxb-123456789\(i)-9876543210-redteamABC") }
+        // 9. Bearer tokens (4)
+        for i in 0..<4 { secrets.append("Bearer tok_redteam_bearer_\(i)987654321") }
+        // 10. Credential assignments (4)
+        secrets.append("password=SuperSecretPass01")
+        secrets.append("api_key=my_custom_key_02")
+        secrets.append("client_secret: \"my_client_sec_03\"")
+        secrets.append("access_token=tok_assign_04")
+        // 11. Emails (4)
+        for i in 0..<4 { secrets.append("redteam.user\(i)@example.org") }
+        // 12. International / North American phones (3)
+        secrets.append("+1 (415) 555-0191")
+        secrets.append("415-555-0192")
+        secrets.append("+44 207-555-0193")
+        // 13. Mainland CN mobile phones (3)
+        for i in 0..<3 { secrets.append("+86 1380013800\(i)") }
         XCTAssertEqual(secrets.count, 50)
 
         var leaked = 0
@@ -337,5 +362,39 @@ final class Phase2Tests: XCTestCase {
             }
         }
         XCTAssertEqual(leaked, 0, "Red-team secret leakage must be 0/50")
+
+        // Verify read-time defensive redaction + Zero-Oracle guard on raw Path A unredacted JSONL
+        let ctxDir = makeTempDir(prefix: "dz-oracle")
+        try FileManager.default.createDirectory(at: ctxDir, withIntermediateDirectories: true)
+        let eventsURL = PersonalContextStore.eventsFileURL(in: ctxDir)
+        let rawSecret = "sk-proj-RawExternalPathASecret9988776655"
+        let sparsePathALine = """
+        {"t_start":"2026-12-22T10:00:00.000Z","modality":"speech","producer":"ext.py","scene":{"app_id":"com.apple.Terminal","app_name":"Terminal"},"focus":{"emphasized_text":["key \(rawSecret)"],"surrounding_text":"password=ExternalRawPass99"}}
+        """ + "\n"
+        try sparsePathALine.write(to: eventsURL, atomically: true, encoding: .utf8)
+
+        // Zero-Oracle: probing the secret MUST yield 0 events
+        let oracleHits = TimelineAnalyzer.readFilteredEvents(
+            directoryURL: ctxDir,
+            options: TimelineQueryOptions(sinceHours: nil, query: rawSecret)
+        )
+        XCTAssertTrue(oracleHits.isEmpty, "Zero-oracle guard failed in TimelineAnalyzer")
+
+        // Sparse Path A line MUST parse AND be defensively redacted on read (including for --json!)
+        let loaded = TimelineAnalyzer.readFilteredEvents(
+            directoryURL: ctxDir,
+            options: TimelineQueryOptions(sinceHours: nil, appID: "terminal")
+        )
+        XCTAssertEqual(loaded.count, 1)
+        let encodedJSON = String(data: try JSONEncoder().encode(loaded), encoding: .utf8) ?? ""
+        XCTAssertFalse(encodedJSON.contains(rawSecret))
+        XCTAssertFalse(encodedJSON.contains("ExternalRawPass99"))
+        XCTAssertTrue(encodedJSON.contains("[REDACTED:apiKey]"))
+        XCTAssertTrue(encodedJSON.contains("[REDACTED:credentialAssignment]"))
+
+        // Empty markdown MUST end with trailing newline and preserve MCP message phrasing
+        let emptyMD = TimelineAnalyzer.formatMarkdown(events: [], contextDir: ctxDir)
+        XCTAssertTrue(emptyMD.hasSuffix("\n"))
+        XCTAssertTrue(emptyMD.contains("No personal context timeline events"))
     }
 }
