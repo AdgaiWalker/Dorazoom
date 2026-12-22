@@ -61,6 +61,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     private weak var sectionContentContainer: NSView?
     private var sectionViews: [SettingsNavigationSectionID: NSView] = [:]
     private var contextStatsGeneration: UInt64 = 0
+#if !DORAZOOM_APP_STORE
+    private var skillSyncGeneration: UInt64 = 0
+#endif
 
     var windowLevel: NSWindow.Level? { window?.level }
     var usesSplitNavigation: Bool { window?.contentViewController is NSSplitViewController }
@@ -132,56 +135,67 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
 #if !DORAZOOM_APP_STORE
     func setAutoRegisterAISkills(_ enabled: Bool) {
         mutate { $0.autoRegisterAISkills = enabled }
+        skillSyncGeneration &+= 1
+        let expectedGeneration = skillSyncGeneration
         let bundleURL = Bundle.main.bundleURL
         let bundleID = Bundle.main.bundleIdentifier
         let version = AppInfo.version
-        Task.detached(priority: .utility) { [weak self] in
+        let isSilent = AppPresentation.isSilentTestMode
+        SkillSelfRegistrar.syncQueue.async { [weak self] in
             let report: SkillSyncReport
             if enabled {
                 report = SkillSelfRegistrar.syncIfEligible(
                     autoRegisterEnabled: true,
-                    isSilentTestMode: AppPresentation.isSilentTestMode,
+                    isSilentTestMode: isSilent,
                     bundleURL: bundleURL,
                     bundleIdentifier: bundleID,
                     version: version
                 )
             } else {
-                report = AppPresentation.isSilentTestMode
+                report = isSilent
                     ? .skipped(reason: "silent_test_mode", version: version, cliPath: SkillSelfRegistrar.helperURL(forBundleURL: bundleURL).path, symlinkPath: SkillSelfRegistrar.defaultSymlinkURL().path)
                     : SkillSelfRegistrar.uninstall()
             }
-            await MainActor.run { [weak self] in
-                self?.uiState.skillSyncReport = report
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.skillSyncGeneration == expectedGeneration else { return }
+                self.uiState.skillSyncReport = report
             }
         }
     }
 
     func syncAISkillsNow() {
+        skillSyncGeneration &+= 1
+        let expectedGeneration = skillSyncGeneration
         let bundleURL = Bundle.main.bundleURL
         let bundleID = Bundle.main.bundleIdentifier
         let version = AppInfo.version
         let enabled = settings.autoRegisterAISkills
-        Task.detached(priority: .utility) { [weak self] in
+        let isSilent = AppPresentation.isSilentTestMode
+        SkillSelfRegistrar.syncQueue.async { [weak self] in
             let report = SkillSelfRegistrar.syncIfEligible(
                 autoRegisterEnabled: enabled,
-                isSilentTestMode: AppPresentation.isSilentTestMode,
+                isSilentTestMode: isSilent,
                 bundleURL: bundleURL,
                 bundleIdentifier: bundleID,
                 version: version
             )
-            await MainActor.run { [weak self] in
-                self?.uiState.skillSyncReport = report
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.skillSyncGeneration == expectedGeneration else { return }
+                self.uiState.skillSyncReport = report
             }
         }
     }
 
     private func refreshSkillStatusAsync() {
+        skillSyncGeneration &+= 1
+        let expectedGeneration = skillSyncGeneration
         let cliPath = SkillSelfRegistrar.helperURL(forBundleURL: Bundle.main.bundleURL).path
         let version = AppInfo.version
-        Task.detached(priority: .utility) { [weak self] in
+        SkillSelfRegistrar.syncQueue.async { [weak self] in
             let report = SkillSelfRegistrar.status(expectedCLIPath: cliPath, version: version)
-            await MainActor.run { [weak self] in
-                self?.uiState.skillSyncReport = report
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.skillSyncGeneration == expectedGeneration else { return }
+                self.uiState.skillSyncReport = report
             }
         }
     }

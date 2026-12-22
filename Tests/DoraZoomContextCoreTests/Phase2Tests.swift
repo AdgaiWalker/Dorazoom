@@ -93,6 +93,48 @@ final class Phase2Tests: XCTestCase {
         _ = SkillSelfRegistrar.uninstall(homeDirectoryURL: home, environment: [:])
         XCTAssertEqual(try String(contentsOf: claudeSkill, encoding: .utf8), "# User Custom\nDo not touch.\n")
         XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: codexSkill.path), customTarget.path)
+
+        // Parent skills/dorazoom directory symlink must also be skipped across sync/status/uninstall
+        let cursorDir = home.appendingPathComponent(".cursor/skills/dorazoom", isDirectory: true)
+        let userSkillFolder = home.appendingPathComponent("my-dorazoom-folder", isDirectory: true)
+        try fm.createDirectory(at: cursorDir.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createDirectory(at: userSkillFolder, withIntermediateDirectories: true)
+        try "keep dir".write(to: userSkillFolder.appendingPathComponent("SKILL.md"), atomically: true, encoding: .utf8)
+        try fm.createSymbolicLink(at: cursorDir, withDestinationURL: userSkillFolder)
+
+        let rSync = SkillSelfRegistrar.sync(cliPath: "/Applications/DoraZoom.app/Contents/Helpers/dorazoom", homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(rSync.targets.first { $0.hostID == "cursor" }?.action, .skippedUserOwned)
+        let rStatus = SkillSelfRegistrar.status(homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(rStatus.targets.first { $0.hostID == "cursor" }?.action, .skippedUserOwned)
+        let rUninstall = SkillSelfRegistrar.uninstall(homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(rUninstall.targets.first { $0.hostID == "cursor" }?.action, .skippedUserOwned)
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: cursorDir.path), userSkillFolder.path)
+    }
+
+    func testHelperTargetOwnershipAndBundleVersionResolution() throws {
+        XCTAssertTrue(SkillSelfRegistrar.isDoraZoomHelperTarget("/Applications/DoraZoom.app/Contents/Helpers/dorazoom"))
+        XCTAssertTrue(SkillSelfRegistrar.isDoraZoomHelperTarget("/Users/u/Applications/DoraZoom Dev.app/Contents/Helpers/dorazoom"))
+        XCTAssertFalse(SkillSelfRegistrar.isDoraZoomHelperTarget("/Applications/OtherApp.app/Contents/Helpers/dorazoom"))
+        XCTAssertFalse(SkillSelfRegistrar.isDoraZoomHelperTarget("/Applications/FakeDoraZoom.app/Contents/Helpers/dorazoom"))
+        XCTAssertFalse(SkillSelfRegistrar.isDoraZoomHelperTarget("/Users/u/DoraZoom/OtherApp.app/Contents/Helpers/dorazoom"))
+        XCTAssertFalse(SkillSelfRegistrar.isDoraZoomHelperTarget("/usr/local/bin/dorazoom"))
+
+        let tmp = makeTempDir(prefix: "dz-ver")
+        let fakeApp = tmp.appendingPathComponent("DoraZoom.app/Contents", isDirectory: true)
+        let helper = fakeApp.appendingPathComponent("Helpers/dorazoom")
+        try FileManager.default.createDirectory(at: helper.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\n".utf8).write(to: helper)
+        let plist = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>9.8.7</string></dict></plist>
+        """
+        try plist.write(to: fakeApp.appendingPathComponent("Info.plist"), atomically: true, encoding: .utf8)
+        let symDir = tmp.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: symDir, withIntermediateDirectories: true)
+        let sym = symDir.appendingPathComponent("dorazoom")
+        try FileManager.default.createSymbolicLink(at: sym, withDestinationURL: helper)
+        XCTAssertEqual(DoraZoomContextInfo.resolveVersion(executablePath: sym.path), "9.8.7")
     }
 
     func testCLISymlinkUpdateAndConflictProtection() throws {

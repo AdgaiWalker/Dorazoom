@@ -26,8 +26,8 @@ private func isoNow() -> String {
 }
 
 private func resolvedSelfCLIPath() -> String {
-    let raw = CommandLine.arguments.first ?? "/Applications/DoraZoom.app/Contents/Helpers/dorazoom"
-    return URL(fileURLWithPath: raw).resolvingSymlinksInPath().path
+    let path = DoraZoomContextInfo.currentExecutablePath()
+    return path.isEmpty ? "/Applications/DoraZoom.app/Contents/Helpers/dorazoom" : path
 }
 
 private func printHelp() {

@@ -127,6 +127,9 @@ public enum SkillSelfRegistrar {
     public static let sentinelLine = "[dorazoom:skill] end of guide"
     public static let devBundleIdentifier = "com.duola.dorazoom.dev"
 
+    /// Serial queue coordinating async app-launch and Settings sync/uninstall calls.
+    public static let syncQueue = DispatchQueue(label: "com.duola.dorazoom.skill-sync", qos: .utility)
+
     /// Anchor-gated host matrix: a target is written ONLY when its anchor already exists.
     public static let knownHosts: [SkillHostDefinition] = [
         SkillHostDefinition(id: "agents", displayName: "Shared Agents", anchorRelativePath: ".agents", skillsRootRelativePath: ".agents/skills"),
@@ -313,13 +316,13 @@ public enum SkillSelfRegistrar {
             let skillURL = target.skillFileURL
             let skillDir = skillURL.deletingLastPathComponent()
 
-            if isSymlink(atPath: skillURL.path) {
+            if isSymlink(atPath: skillDir.path) || isSymlink(atPath: skillURL.path) {
                 results.append(SkillTargetResult(
                     hostID: target.hostID,
                     displayName: target.displayName,
                     skillFilePath: skillURL.path,
                     action: .skippedUserOwned,
-                    reason: "user_symlink"
+                    reason: isSymlink(atPath: skillDir.path) ? "user_dir_symlink" : "user_symlink"
                 ))
                 continue
             }
@@ -414,8 +417,9 @@ public enum SkillSelfRegistrar {
         var results: [SkillTargetResult] = []
         for target in targets {
             let url = target.skillFileURL
-            if isSymlink(atPath: url.path) {
-                results.append(SkillTargetResult(hostID: target.hostID, displayName: target.displayName, skillFilePath: url.path, action: .skippedUserOwned, reason: "user_symlink"))
+            let skillDir = url.deletingLastPathComponent()
+            if isSymlink(atPath: skillDir.path) || isSymlink(atPath: url.path) {
+                results.append(SkillTargetResult(hostID: target.hostID, displayName: target.displayName, skillFilePath: url.path, action: .skippedUserOwned, reason: isSymlink(atPath: skillDir.path) ? "user_dir_symlink" : "user_symlink"))
             } else if !fm.fileExists(atPath: url.path) {
                 results.append(SkillTargetResult(hostID: target.hostID, displayName: target.displayName, skillFilePath: url.path, action: .missing))
             } else if let existing = try? String(contentsOf: url, encoding: .utf8),
@@ -463,8 +467,8 @@ public enum SkillSelfRegistrar {
             let url = target.skillFileURL
             let skillDir = url.deletingLastPathComponent()
 
-            if isSymlink(atPath: url.path) {
-                results.append(SkillTargetResult(hostID: target.hostID, displayName: target.displayName, skillFilePath: url.path, action: .skippedUserOwned, reason: "user_symlink"))
+            if isSymlink(atPath: skillDir.path) || isSymlink(atPath: url.path) {
+                results.append(SkillTargetResult(hostID: target.hostID, displayName: target.displayName, skillFilePath: url.path, action: .skippedUserOwned, reason: isSymlink(atPath: skillDir.path) ? "user_dir_symlink" : "user_symlink"))
                 continue
             }
             guard fm.fileExists(atPath: url.path) else {
@@ -503,8 +507,18 @@ public enum SkillSelfRegistrar {
 
     public static func isDoraZoomHelperTarget(_ destination: String) -> Bool {
         let normalized = destination.replacingOccurrences(of: "\\", with: "/")
-        return normalized.hasSuffix("/Contents/Helpers/dorazoom")
-            && (normalized.contains("/DoraZoom") || normalized.contains(".app/Contents/Helpers/dorazoom"))
+        let components = normalized.split(separator: "/", omittingEmptySubsequences: true)
+        guard components.count >= 4 else { return false }
+        let tail = components.suffix(4)
+        let appComponent = tail[tail.startIndex]
+        let contentsComponent = tail[tail.index(after: tail.startIndex)]
+        let helpersComponent = tail[tail.index(tail.startIndex, offsetBy: 2)]
+        let binaryComponent = tail[tail.index(tail.startIndex, offsetBy: 3)]
+        return appComponent.hasPrefix("DoraZoom")
+            && appComponent.hasSuffix(".app")
+            && contentsComponent == "Contents"
+            && helpersComponent == "Helpers"
+            && binaryComponent == "dorazoom"
     }
 
     // MARK: - Private Helpers
