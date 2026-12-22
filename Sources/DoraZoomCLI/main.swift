@@ -417,13 +417,20 @@ private func handleDoctor(_ rest: [String]) {
     exit(0)
 }
 
-private func handleMCPStub(_ rest: [String]) {
+private func handleMCP(_ rest: [String]) {
+    if rest.contains("--help") || rest.contains("-h") {
+        print(NativeMCPServer.renderHelp(), terminator: "")
+        exit(0)
+    }
     if rest.contains("--stats") {
         print(TimelineAnalyzer.formatStats(), terminator: "")
         exit(0)
     }
-    writeStderr("error: native 'dorazoom mcp' server lands in Phase 3")
-    exit(3)
+    if rest.contains("--print-config") {
+        print(NativeMCPServer.renderPrintConfig(cliPath: resolvedSelfCLIPath()), terminator: "")
+        exit(0)
+    }
+    NativeMCPServer.runStdio(args: rest)
 }
 
 let args = Array(CommandLine.arguments.dropFirst())
@@ -455,7 +462,7 @@ case "skills":
 case "doctor":
     handleDoctor(rest)
 case "mcp":
-    handleMCPStub(rest)
+    handleMCP(rest)
 default:
     writeStderr("error: unknown command '\(args.joined(separator: " "))'")
     writeStderr("Run 'dorazoom --help' for usage.")
