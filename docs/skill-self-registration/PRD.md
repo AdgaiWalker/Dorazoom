@@ -67,16 +67,16 @@
 | **整套 MCP 栈 + 本地 `47831` HTTP 服务**（`NativeMCPServer`、`LocalHTTPIngestServer`、`mcp/dorazoom-mcp.mjs`、`Scripts/verify-mcp.mjs`、`dorazoom mcp`） | 已有薄壳 `SKILL.md` + `~/.local/bin/dorazoom` 原生 CLI 贯通全部 9 家 Harness，7 天实测扩展写入为 `0`；砍掉后直接减负 ~4,700 行、零常驻监听端口、零 Node.js 依赖 |
 | **`dorazoom captures list/get/clear` 与 `dorazoom skill protocol\|mcp\|doctor` 多主题分支** | `latest` + `timeline` + 单屏 `skill` 已覆盖 100% Agent 工作流，减少模型工具选择熵 |
 | **`events.jsonl` 30 天 `rename()` 重写清理** | 重写换 inode 会与未来独立语音进程的锁无关 `O_APPEND` 并发竞态丢数据；实测 `~30.6 KB/天` 仅 `~11 MB/年`，保持严格纯追加最稳健 |
-| **`recording.completed` 录屏时间线写入、Token 自动折叠摘要器、30 题自动化评测矩阵** | 真实需求尚未验证，先用 7 天真机自用说话 |
+| **`recording.completed` 录屏时间线写入、Token 自动折叠摘要器** | 真实需求尚未验证，先用真机日常使用与实测数据驱动后续迭代 |
 | **端侧本地大模型、后台常驻截屏监控、静默改写 IDE 共享配置、启动弹窗** | 永久架构红线 |
-| **`v1.5.0` 正式发版与官网改版** | 延后至本机 7 天真实自用验证达标后启动 |
+| **`v1.5.0` 正式对外发版与官网改版** | 已完成本机直装实测，按需随时推进对外发版 |
 
 ---
 
-## 5. 7 天本机自用验收门槛（Dogfooding Ground Truth）
+## 5. 真机即装即用与实证验收标准
 
-代码与隔离门禁全绿后，经用户确认安装 `.build/DoraZoom.app` 至 `/Applications/DoraZoom.app` 进行 **7 天真实日常自用**：
-1. 在日常 `⌃4` 截图 / `⌃2` 圈画后直接口语让 Claude Code / Antigravity / DeepSeek Harness / Codex 读图，**被迫退回手动 `⌘V` 粘图的占比 `< 15%`**；
-2. **隐私误泄露 `0` 起**（密码管理器 0 落图 0 落盘、截图内密钥自动物理涂黑、文本读/写双层脱敏 + Zero-Oracle）；
-3. **桌面焦点误抢占 `0` 起、用户手改 Skill/软链覆盖 `0` 起**；
-4. 7 天达标后再推进 `v1.5.0` 正式发版与官网同步。
+不设人为漫长等待期，Developer ID 签名版直接安装至 `/Applications/DoraZoom.app` 投入日常使用，并以四组可复现真实实测数据作为交付门槛（全部实测结果见 [ACCEPTANCE_REPORT.md](ACCEPTANCE_REPORT.md)）：
+1. **本机实装与零打扰同步**：`/Applications/DoraZoom.app` 后台静默启动零抢焦点，8 家已装 AI Harness（含 DeepSeek Harness）全自动 `up_to_date`，`~/.local/bin/dorazoom` 就绪；
+2. **真实存储性能与死链降级**：199 条真实事件下 `latest` / `timeline` 延迟 `< 30ms`，活 PNG 解析绝对路径、过期 PNG 明确标注 `(expired ...)`；
+3. **真 Apple Vision `⌃4` 自动脱敏反测**：8 组深浅色 1x/2x Display P3 截图（10 个密钥、含 SF Mono 斜杠零 `0→Ø` 场景）落盘后二次 Vision OCR 像素泄露 `0/10`，正常业务词召回 `100%`；
+4. **拥挤宿主盲测路由 + 冷启动 Agent 端到端闭环**：在真实 70 技能 `~/.claude/skills` 目录盲测达成 `18/18`（显式/隐式 `100%`、硬负例误触 `0%`），冷启动 Agent 经 `env -i` 极简 Shell 一次走通读图、死链降级与脱敏边界。

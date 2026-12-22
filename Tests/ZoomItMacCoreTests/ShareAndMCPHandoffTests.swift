@@ -393,4 +393,228 @@ final class ShareAndMCPHandoffTests: XCTestCase {
         XCTAssertGreaterThan(outside.0, 200)
         XCTAssertEqual(outside.3, 255)
     }
+
+    func testSnipAutoRedactionRealVisionEndToEndBenchmark() async throws {
+        struct SnipCase {
+            let label: String
+            let dark: Bool
+            let retina: Bool
+            let lines: [String]
+            let secretCanaries: [String]
+            let benignKeywords: [String]
+        }
+
+        let cases: [SnipCase] = [
+            SnipCase(
+                label: "dark_1x_openai",
+                dark: true,
+                retina: false,
+                lines: [
+                    "ERROR AuthService failed HTTP 502 BadGateway",
+                    "OPENAI_KEY=sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz123456",
+                    "RetryWorker scheduled attempt 3 in 30s"
+                ],
+                secretCanaries: ["sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz123456"],
+                benignKeywords: ["AuthService", "BadGateway", "RetryWorker"]
+            ),
+            SnipCase(
+                label: "light_2x_anthropic",
+                dark: false,
+                retina: true,
+                lines: [
+                    "Build pipeline failed at PaymentGateway step",
+                    "token: sk-ant-api03-ZxYvWuTsRqPoNmLkJiHgFeDc",
+                    "Timeout reached after 15000ms on cluster east"
+                ],
+                secretCanaries: ["sk-ant-api03-ZxYvWuTsRqPoNmLkJiHgFeDc"],
+                benignKeywords: ["PaymentGateway", "Timeout", "cluster"]
+            ),
+            SnipCase(
+                label: "dark_2x_github_aws",
+                dark: true,
+                retina: true,
+                lines: [
+                    "DeployRunner syncing release artifact v1.4.1",
+                    "GH_TOKEN=ghp_1234567890abcdefghij1234567890ab",
+                    "AWS_ID=AKIAIOSFODNN7EXAMPLE region us-west-2"
+                ],
+                secretCanaries: ["ghp_1234567890abcdefghij1234567890ab", "AKIAIOSFODNN7EXAMPLE"],
+                benignKeywords: ["DeployRunner", "release", "us-west-2"]
+            ),
+            SnipCase(
+                label: "light_1x_contact_pass",
+                dark: false,
+                retina: false,
+                lines: [
+                    "InvoiceService exported monthly ledger report",
+                    "Owner alice.dev@example.org phone +86 13800138000",
+                    "DB password=SuperSecretPass99 status healthy"
+                ],
+                secretCanaries: ["alice.dev@example.org", "13800138000", "SuperSecretPass99"],
+                benignKeywords: ["InvoiceService", "monthly", "healthy"]
+            ),
+            SnipCase(
+                label: "dark_2x_jwt_slack",
+                dark: true,
+                retina: true,
+                lines: [
+                    "WebhookHandler rejected stale signature header",
+                    "JWT eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3OCJ9.AbCdEfGhIjKlMnOpQrSt",
+                    "Slack xoxb-1234567890-9876543210-SecretTokABC"
+                ],
+                secretCanaries: ["eyJhbGciOiJIUzI1NiJ9", "xoxb-1234567890-9876543210-SecretTokABC"],
+                benignKeywords: ["WebhookHandler", "signature"]
+            ),
+            SnipCase(
+                label: "light_2x_google_clean_mix",
+                dark: false,
+                retina: true,
+                lines: [
+                    "SearchIndexer rebuilt 420 documents cleanly",
+                    "GOOGLE_KEY AIzaSyA1234567890abcdefghijklmnopqrs123",
+                    "Latency p95 improved from 540ms to 18ms"
+                ],
+                secretCanaries: ["AIzaSyA1234567890abcdefghijklmnopqrs123"],
+                benignKeywords: ["SearchIndexer", "documents", "improved"]
+            ),
+            SnipCase(
+                label: "dark_1x_clean_no_secret",
+                dark: true,
+                retina: false,
+                lines: [
+                    "Compiler finished Swift module DoraZoomContextCore",
+                    "Zero warnings in TimelineAnalyzer at 2026-12-22",
+                    "Host 192.168.100.123 passed health probe"
+                ],
+                secretCanaries: [],
+                benignKeywords: ["Compiler", "TimelineAnalyzer", "health"]
+            ),
+            SnipCase(
+                label: "light_2x_clean_no_secret",
+                dark: false,
+                retina: true,
+                lines: [
+                    "ReleaseManager verified Developer ID signature",
+                    "All 8 local AI harnesses synchronized cleanly",
+                    "Symlink status up_to_date without conflicts"
+                ],
+                secretCanaries: [],
+                benignKeywords: ["ReleaseManager", "signature", "synchronized"]
+            )
+        ]
+
+        func renderTextScreenshot(lines: [String], dark: Bool, retina: Bool) throws -> CGImage {
+            let scale: CGFloat = retina ? 2.0 : 1.0
+            let logicalW: CGFloat = 1080
+            let logicalH: CGFloat = 260
+            let pxW = Int(logicalW * scale)
+            let pxH = Int(logicalH * scale)
+            let cs = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+            let ctx = try XCTUnwrap(CGContext(
+                data: nil,
+                width: pxW,
+                height: pxH,
+                bitsPerComponent: 8,
+                bytesPerRow: pxW * 4,
+                space: cs,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            let rep = NSGraphicsContext(cgContext: ctx, flipped: true)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = rep
+            ctx.translateBy(x: 0, y: CGFloat(pxH))
+            ctx.scaleBy(x: scale, y: -scale)
+
+            let bg = dark ? NSColor(calibratedRed: 0.11, green: 0.12, blue: 0.15, alpha: 1.0)
+                          : NSColor(calibratedRed: 0.98, green: 0.98, blue: 0.99, alpha: 1.0)
+            bg.setFill()
+            NSRect(x: 0, y: 0, width: logicalW, height: logicalH).fill()
+
+            let fg = dark ? NSColor(calibratedRed: 0.93, green: 0.94, blue: 0.96, alpha: 1.0)
+                          : NSColor(calibratedRed: 0.10, green: 0.11, blue: 0.13, alpha: 1.0)
+            let font = NSFont.monospacedSystemFont(ofSize: 18, weight: .medium)
+            let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: fg]
+            for (idx, line) in lines.enumerated() {
+                (line as NSString).draw(at: NSPoint(x: 32, y: 36 + CGFloat(idx) * 64), withAttributes: attrs)
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            return try XCTUnwrap(ctx.makeImage())
+        }
+
+        let spoolDir = try makeTempDirectory()
+        var totalSecrets = 0
+        var pixelLeaks = 0
+        var totalBenign = 0
+        var recoveredBenign = 0
+        var p3Preserved = 0
+        var latenciesMs: [Double] = []
+
+        for sample in cases {
+            let img = try renderTextScreenshot(lines: sample.lines, dark: sample.dark, retina: sample.retina)
+            let size = CGSize(width: img.width, height: img.height)
+
+            let t0 = CFAbsoluteTimeGetCurrent()
+            let scan = await SecretRedactionScanner.recognizeWordBoxesAndSecrets(
+                in: img,
+                contentSize: size,
+                includeSecretScan: true
+            )
+            XCTAssertTrue(scan.scanSucceeded, "Vision scan failed for \(sample.label)")
+            let safeImg = try XCTUnwrap(SecretRedactionScanner.redactImageForHandoff(
+                img,
+                secretRects: scan.secretRects,
+                contentSize: size
+            ))
+            let written = try XCTUnwrap(MCPHandoffSpool.write(
+                image: safeImg,
+                calloutCount: 0,
+                privacyCount: scan.secretRects.count,
+                source: "macos",
+                directoryURL: spoolDir
+            ))
+            latenciesMs.append((CFAbsoluteTimeGetCurrent() - t0) * 1000.0)
+
+            // Re-load saved PNG from disk and run adversarial Vision re-OCR on the persisted pixels
+            let pngData = try Data(contentsOf: written.imageURL)
+            let imgSource = try XCTUnwrap(CGImageSourceCreateWithData(pngData as CFData, nil))
+            let diskImg = try XCTUnwrap(CGImageSourceCreateImageAtIndex(imgSource, 0, nil))
+            if (diskImg.colorSpace?.name as String?) == (CGColorSpace.displayP3 as String) {
+                p3Preserved += 1
+            }
+            let reOCR = await SecretRedactionScanner.recognizeWordBoxesAndSecrets(
+                in: diskImg,
+                contentSize: CGSize(width: diskImg.width, height: diskImg.height),
+                includeSecretScan: true
+            )
+            let persistedText = reOCR.tokens.map(\.text).joined(separator: " ")
+
+            for canary in sample.secretCanaries {
+                totalSecrets += 1
+                // Check both full canary and a distinct 10-char core slice so partial leaks are caught too
+                let coreSlice = String(canary.dropFirst(min(4, canary.count)).prefix(10))
+                if persistedText.contains(canary) || (!coreSlice.isEmpty && persistedText.contains(coreSlice)) || !reOCR.secretRects.isEmpty {
+                    pixelLeaks += 1
+                }
+            }
+            for kw in sample.benignKeywords {
+                totalBenign += 1
+                if persistedText.localizedCaseInsensitiveContains(kw) {
+                    recoveredBenign += 1
+                }
+            }
+        }
+
+        latenciesMs.sort()
+        let p50 = latenciesMs[latenciesMs.count / 2]
+        let p95 = latenciesMs[min(latenciesMs.count - 1, Int(Double(latenciesMs.count) * 0.95))]
+        let recall = totalBenign > 0 ? Double(recoveredBenign) / Double(totalBenign) : 1.0
+        print(String(
+            format: "[SNIP_REDACTION_VISION_BENCH] samples=%d secrets=%d post_redaction_pixel_leaks=%d benign_recall=%.3f (%d/%d) p3_preserved=%d/%d P50=%.1fms P95=%.1fms",
+            cases.count, totalSecrets, pixelLeaks, recall, recoveredBenign, totalBenign, p3Preserved, cases.count, p50, p95
+        ))
+
+        XCTAssertEqual(pixelLeaks, 0, "Post-redaction saved PNG must leak 0 secrets under Vision re-OCR")
+        XCTAssertEqual(p3Preserved, cases.count, "All saved snip PNGs must preserve Display P3")
+        XCTAssertGreaterThanOrEqual(recall, 0.90, "Non-secret context text recall must remain >= 90%")
+    }
 }

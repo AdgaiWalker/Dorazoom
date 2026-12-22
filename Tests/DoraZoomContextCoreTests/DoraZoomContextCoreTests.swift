@@ -51,7 +51,9 @@ final class DoraZoomContextCoreTests: XCTestCase {
             ("email", "alice.dev@example.com"),
             ("phone_us", "+1 (415) 555-0199"),
             ("phone_cn", "+86 13800138000"),
-            ("assignment", "my_super_s3cret_pass")
+            ("assignment", "my_super_s3cret_pass"),
+            ("jwt_slashed_zero_ocr", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMØNTY30CJ9.AbCdEfGhIjKlMnOpQrSt"),
+            ("openai_endash_ocr", "sk–proj–AbCdEfGhIjKlMnOpQrStUvWxYz123456")
         ]
 
         for sample in samples {

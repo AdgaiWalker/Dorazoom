@@ -170,18 +170,20 @@ public enum SecretTextRedactor {
     /// Detects merged, non-overlapping secret spans in `text` using UTF-16 ranges.
     public static func detectSpans(in text: String) -> [SecretTextSpan] {
         guard text.utf8.count >= 6 else { return [] }
-        var mutableText = text
-        let candidateMask: UInt16 = mutableText.withUTF8 { ruleCandidateMask(for: $0) }
+        let scanText = normalizeOCRLookalikesPreservingUTF16(text)
+        var mutableScan = scanText
+        let candidateMask: UInt16 = mutableScan.withUTF8 { ruleCandidateMask(for: $0) }
         guard candidateMask != 0 else { return [] }
 
         let nsText = text as NSString
-        let fullRange = NSRange(location: 0, length: nsText.length)
+        let nsScan = scanText as NSString
+        let fullRange = NSRange(location: 0, length: nsScan.length)
         var rawSpans: [SecretTextSpan] = []
 
         for (index, pair) in compiledRules.enumerated() {
             guard (candidateMask & (1 << UInt16(index))) != 0 else { continue }
             let (rule, regex) = pair
-            let results = regex.matches(in: text, options: [], range: fullRange)
+            let results = regex.matches(in: scanText, options: [], range: fullRange)
             for result in results {
                 let targetRange = result.range(at: rule.redactGroup)
                 guard targetRange.location != NSNotFound, targetRange.length > 0 else { continue }
@@ -190,9 +192,9 @@ public enum SecretTextRedactor {
                 if let valueGroup = rule.valueGroup {
                     let valRange = result.range(at: valueGroup)
                     guard valRange.location != NSNotFound, valRange.length > 0 else { continue }
-                    validationValue = nsText.substring(with: valRange)
+                    validationValue = nsScan.substring(with: valRange)
                 } else {
-                    validationValue = matched
+                    validationValue = nsScan.substring(with: targetRange)
                 }
 
                 guard isValidSecret(category: rule.category, value: validationValue) else { continue }
@@ -205,6 +207,32 @@ public enum SecretTextRedactor {
         }
 
         return mergeOverlappingSpans(rawSpans, in: nsText)
+    }
+
+    /// Maps common single-UTF16-unit Apple Vision OCR misreads on monospaced developer fonts
+    /// (`Ø`/`ø` for slashed zero `0`; en/em/minus dash for `-`) while preserving exact 1:1
+    /// UTF-16 indices so regex ranges map identically back to the original string and Vision boxes.
+    private static func normalizeOCRLookalikesPreservingUTF16(_ text: String) -> String {
+        var needsNormalization = false
+        for u in text.utf16 {
+            if u == 0x00D8 || u == 0x00F8 || u == 0x2013 || u == 0x2014 || u == 0x2212 {
+                needsNormalization = true
+                break
+            }
+        }
+        guard needsNormalization else { return text }
+        var units = Array(text.utf16)
+        for i in units.indices {
+            switch units[i] {
+            case 0x00D8, 0x00F8: // Ø, ø -> 0
+                units[i] = 0x0030
+            case 0x2013, 0x2014, 0x2212: // –, —, − -> -
+                units[i] = 0x002D
+            default:
+                break
+            }
+        }
+        return String(utf16CodeUnits: units, count: units.count)
     }
 
     // MARK: - Internal Fast-Path Prefilters & Validators

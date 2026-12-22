@@ -141,8 +141,11 @@ public enum PersonalContextStore {
 
     /// Parses either a strict `PersonalContextEvent` JSON line or a sparse external
     /// `personal-context/v1` producer line (e.g. Path A scripts omitting optional fields).
-    public static func parseFlexibleEvent(from data: Data) -> PersonalContextEvent? {
-        if let strict = try? JSONDecoder().decode(PersonalContextEvent.self, from: data) {
+    public static func parseFlexibleEvent(
+        from data: Data,
+        decoder: JSONDecoder = JSONDecoder()
+    ) -> PersonalContextEvent? {
+        if let strict = try? decoder.decode(PersonalContextEvent.self, from: data) {
             return strict
         }
         guard let raw = try? JSONSerialization.jsonObject(with: data, options: []),

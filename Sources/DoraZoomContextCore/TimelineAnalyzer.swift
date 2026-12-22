@@ -151,23 +151,25 @@ public enum TimelineAnalyzer {
         }
 
         let needle = options.query?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let hasQuery = needle.map { !$0.isEmpty } ?? false
         let appFilter = options.appID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let modFilterRaw = options.modality?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let modFilter = (modFilterRaw == "all" || modFilterRaw?.isEmpty == true) ? nil : modFilterRaw
-        var matched: [PersonalContextEvent] = []
+        let decoder = JSONDecoder()
+        var matched: [(event: PersonalContextEvent, startMs: Double)] = []
         for line in raw.split(separator: "\n", omittingEmptySubsequences: true) {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty,
                   let data = trimmed.data(using: .utf8),
-                  let rawEvt = PersonalContextStore.parseFlexibleEvent(from: data) else {
+                  let rawEvt = PersonalContextStore.parseFlexibleEvent(from: data, decoder: decoder) else {
                 continue
             }
             if PersonalContextStore.isBlacklisted(bundleID: rawEvt.scene.appID) {
                 continue
             }
-            if let cutoffMs {
-                let iv = eventIntervalMs(rawEvt)
-                if iv.endMs < cutoffMs { continue }
+            let iv = eventIntervalMs(rawEvt)
+            if let cutoffMs, iv.endMs < cutoffMs {
+                continue
             }
             if let appFilter, !appFilter.isEmpty {
                 let idLower = rawEvt.scene.appID.lowercased()
@@ -179,11 +181,10 @@ public enum TimelineAnalyzer {
             if let modFilter, rawEvt.modality.lowercased() != modFilter {
                 continue
             }
-            // Defensive read-time fail-closed redaction + Zero-Oracle query guard:
-            // redact BEFORE matching query so probing secrets yields 0 hits and `--json`
-            // consumers never receive unredacted external Path A writes.
-            let evt = PersonalContextStore.redactedCopy(of: rawEvt)
-            if let needle, !needle.isEmpty {
+            if hasQuery, let needle {
+                // Defensive read-time fail-closed redaction + Zero-Oracle query guard:
+                // redact BEFORE matching query so probing secrets yields 0 hits.
+                let evt = PersonalContextStore.redactedCopy(of: rawEvt)
                 let haystack = [
                     evt.scene.appID,
                     evt.scene.appName,
@@ -196,16 +197,20 @@ public enum TimelineAnalyzer {
                     evt.focus.surroundingText
                 ].joined(separator: "\n").lowercased()
                 if !haystack.contains(needle) { continue }
+                matched.append((evt, iv.startMs))
+            } else {
+                matched.append((rawEvt, iv.startMs))
             }
-            matched.append(evt)
         }
 
-        matched.sort { eventIntervalMs($0).startMs < eventIntervalMs($1).startMs }
+        matched.sort { $0.startMs < $1.startMs }
         let limit = max(1, options.limit)
-        if matched.count > limit {
-            matched = Array(matched.suffix(limit))
+        let slice = matched.count > limit ? Array(matched.suffix(limit)) : matched
+        if hasQuery {
+            return slice.map(\.event)
         }
-        return matched
+        // Always defensively redact returned events before Markdown or `--json` output.
+        return slice.map { PersonalContextStore.redactedCopy(of: $0.event) }
     }
 
     public static func resolveArtifactState(
@@ -256,7 +261,10 @@ public enum TimelineAnalyzer {
         alignWindowSeconds: Double = 15,
         handoffDir: URL = MCPHandoffStore.defaultDirectoryURL
     ) -> TimelineAnalysisResult {
-        let sorted = events.sorted { eventIntervalMs($0).startMs < eventIntervalMs($1).startMs }
+        let sorted = events
+            .map { (event: $0, startMs: eventIntervalMs($0).startMs) }
+            .sorted { $0.startMs < $1.startMs }
+            .map(\.event)
         let episodes = clusterEpisodes(events: sorted, gapMinutes: episodeGapMinutes)
         let alignments = computeCrossModalAlignments(events: sorted, windowSeconds: alignWindowSeconds)
         var artifactStates: [String: TimelineArtifactState] = [:]
@@ -280,7 +288,9 @@ public enum TimelineAnalyzer {
         gapMinutes: Double = 5
     ) -> [TimelineEpisode] {
         guard !events.isEmpty else { return [] }
-        let sorted = events.sorted { eventIntervalMs($0).startMs < eventIntervalMs($1).startMs }
+        let sortedPairs = events
+            .map { (event: $0, iv: eventIntervalMs($0)) }
+            .sorted { $0.iv.startMs < $1.iv.startMs }
         let gapMs = max(1, gapMinutes) * 60_000.0
 
         var episodes: [TimelineEpisode] = []
@@ -291,8 +301,9 @@ public enum TimelineAnalyzer {
         var currentFlow: [String] = []
         var currentEvents: [PersonalContextEvent] = []
 
-        for evt in sorted {
-            let iv = eventIntervalMs(evt)
+        for pair in sortedPairs {
+            let evt = pair.event
+            let iv = pair.iv
             let label = appLabel(for: evt)
             if currentEvents.isEmpty || (iv.startMs - currentEndMs) > gapMs {
                 if !currentEvents.isEmpty {
@@ -598,6 +609,9 @@ public enum TimelineAnalyzer {
     }
 
     private static func parseISO8601Ms(_ iso: String) -> Double? {
+        if let fast = parseFastRFC3339Ms(iso) {
+            return fast
+        }
         let frac = ISO8601DateFormatter()
         frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let d = frac.date(from: iso) { return d.timeIntervalSince1970 * 1000.0 }
@@ -605,6 +619,73 @@ public enum TimelineAnalyzer {
         plain.formatOptions = [.withInternetDateTime]
         if let d = plain.date(from: iso) { return d.timeIntervalSince1970 * 1000.0 }
         return nil
+    }
+
+    /// Zero-allocation RFC-3339 / ISO-8601 parser (`YYYY-MM-DDTHH:MM:SS[.fff...](Z|±HH:MM)`).
+    private static func parseFastRFC3339Ms(_ iso: String) -> Double? {
+        let b = Array(iso.utf8)
+        guard b.count >= 20,
+              b[4] == 45, b[7] == 45,
+              (b[10] == 84 || b[10] == 116 || b[10] == 32),
+              b[13] == 58, b[16] == 58 else {
+            return nil
+        }
+        func d2(_ i: Int) -> Int? {
+            let a = Int(b[i]) - 48, c = Int(b[i + 1]) - 48
+            guard a >= 0, a <= 9, c >= 0, c <= 9 else { return nil }
+            return a * 10 + c
+        }
+        guard let yHi = d2(0), let yLo = d2(2),
+              let month = d2(5), let day = d2(8),
+              let hour = d2(11), let minute = d2(14), let second = d2(17),
+              month >= 1, month <= 12, day >= 1, day <= 31,
+              hour <= 23, minute <= 59, second <= 60 else {
+            return nil
+        }
+        let year = yHi * 100 + yLo
+        var idx = 19
+        var fracMs = 0.0
+        if idx < b.count && b[idx] == 46 {
+            idx += 1
+            var scale = 100.0
+            var digits = 0
+            while idx < b.count {
+                let d = Int(b[idx]) - 48
+                guard d >= 0, d <= 9 else { break }
+                if scale >= 0.001 {
+                    fracMs += Double(d) * scale
+                    scale /= 10.0
+                }
+                digits += 1
+                idx += 1
+            }
+            guard digits > 0 else { return nil }
+        }
+        guard idx < b.count else { return nil }
+        var tzOffsetSec = 0
+        if b[idx] == 90 || b[idx] == 122 {
+            guard idx + 1 == b.count else { return nil }
+        } else if b[idx] == 43 || b[idx] == 45 {
+            let sign = b[idx] == 43 ? 1 : -1
+            idx += 1
+            guard idx + 5 == b.count, b[idx + 2] == 58,
+                  let tzH = d2(idx), let tzM = d2(idx + 3),
+                  tzH <= 23, tzM <= 59 else {
+                return nil
+            }
+            tzOffsetSec = sign * (tzH * 3600 + tzM * 60)
+        } else {
+            return nil
+        }
+
+        let yr = month <= 2 ? year - 1 : year
+        let era = (yr >= 0 ? yr : yr - 399) / 400
+        let yoe = yr - era * 400
+        let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        let days = era * 146097 + doe - 719468
+        let totalSec = Double(days) * 86_400.0 + Double(hour * 3600 + minute * 60 + second - tzOffsetSec)
+        return totalSec * 1000.0 + fracMs
     }
 
     private static func octalModeString(of url: URL) -> String {
