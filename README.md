@@ -23,7 +23,7 @@ DoraZoom 是面向 macOS 14+ 的原生菜单栏屏幕缩放、圈画标注、本
 
 1. **`⌃2` 随手圈画**：在当前屏幕上直接用圈、箭头、数字步骤标出想改的地方，无需切窗口。
 2. **`D` 本地自动脱敏**：全本地 Vision OCR 自动识别并遮盖 API Key、Token、邮箱、手机号等敏感信息（Fail-Closed 多层模糊兜底，绝不上传云端）。
-3. **`⏎` 智能裁切并复制给 AI**：自动按标注区域智能扩边裁切并写入剪贴板，同时原子写入本地 MCP 交接目录（`~/.dorazoom/handoff/`），`⌘V` 直接粘贴或由 AI Agent 直接读取。
+3. **`⏎` 智能裁切并复制给 AI**：自动按标注区域智能扩边裁切并写入剪贴板，同时原子写入本地交接目录（`~/.dorazoom/handoff/`，支持 `⌃2` 标注与 `⌃4` 自动脱敏区域截图），`⌘V` 直接粘贴或由本机 AI Agent 直接读取。
 4. **`⌘⇧L` 一键分享链接**：生成 7 天后自动销毁的隐私优先分享链接（`https://s.dorazoom.iwalk.pro/s/<id>`）并自动复制到剪贴板。
 
 ## 免费下载与安装
@@ -44,15 +44,18 @@ brew install --cask AdgaiWalker/tap/dorazoom
 
 [查看 v1.4.1 更新说明](https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.4.1)
 
-### 接入本地 AI IDE（MCP 桥接）
+### 接入本机 AI Agent（零配置 Skill 自注册 + 原生 CLI）
 
-无需手动粘贴截图，运行以下命令即可输出 Cursor、Claude Code、Codex 与 Antigravity 的一键 MCP 配置片段：
+打开 `DoraZoom.app` 后会自动向本机已安装的 AI Harness（Claude Code、Codex、Cursor、Antigravity、DeepSeek Harness、Gemini CLI、OpenCode、Windsurf、Shared Agents）静默写入薄壳 `skills/dorazoom/SKILL.md` 并建立 `~/.local/bin/dorazoom` 软链，无需配置 MCP、无需安装 Node.js 或常驻本地端口：
 
 ```sh
-node mcp/dorazoom-mcp.mjs --print-config
+dorazoom skill          # 打印当前版本实时用法与本地存储健康状态
+dorazoom latest --json  # 读取最新自动脱敏截图路径与视觉焦点
+dorazoom timeline       # 按 5 分钟工作流聚类查看近期截图与操作时间线
+dorazoom doctor         # 核验权限（0700/0600）、软链与 Skill 同步状态
 ```
 
-接入后除 `dorazoom_get_latest_capture` 读取最新标注图外，还可通过 **`dorazoom_get_timeline`**（支持 `since_hours`、`query`、`app_id`、`modality`、工作流 Episode 聚类与跨模态 `±15s` 时间对齐）检索本地 `~/.personal-context/events.jsonl`（权限 `0600`，桌面与浏览器扩展标注自动脱敏合流，所有读取留痕于 `audit.jsonl`）。语音或其他本地产品接入规范见 [mcp/PERSONAL_CONTEXT_PROTOCOL.md](mcp/PERSONAL_CONTEXT_PROTOCOL.md)。
+本地 `~/.personal-context/events.jsonl`（权限 `0600`，单行 `<= 3800B` 无锁 `O_APPEND` 追加，所有读取留痕于 `audit.jsonl`）采用开放协议，语音或其他独立本地工具的接入规范见 [docs/PERSONAL_CONTEXT_PROTOCOL.md](docs/PERSONAL_CONTEXT_PROTOCOL.md)。
 
 ## 核心特性
 

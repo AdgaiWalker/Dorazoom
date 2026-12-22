@@ -44,10 +44,9 @@ EOF
 esac
 
 run_layer3_headless() {
-    echo "=== [Layer 3] Running Extension / Share Worker / MCP E2E ==="
+    echo "=== [Layer 3] Running Extension / Share Worker E2E ==="
     node "$REPO_ROOT/Scripts/verify-extension.mjs"
     node "$REPO_ROOT/Scripts/verify-share-worker.mjs"
-    node "$REPO_ROOT/Scripts/verify-mcp.mjs"
 
     echo "=== [Layer 3] Verifying Live Website & Downloads (https://dorazoom.goodloop.si/) ==="
     SITE_HTML="$(curl -fsSL https://dorazoom.goodloop.si/)"

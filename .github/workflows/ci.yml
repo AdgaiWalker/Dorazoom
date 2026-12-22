@@ -37,7 +37,6 @@ jobs:
           python3 Scripts/audit-appstore-metadata.py --forbid-audit-prose
           node Scripts/verify-extension.mjs
           node Scripts/verify-share-worker.mjs
-          node Scripts/verify-mcp.mjs
           Scripts/phase7-preflight.sh --self-test
           Scripts/audit-install-surface.sh --self-test
 

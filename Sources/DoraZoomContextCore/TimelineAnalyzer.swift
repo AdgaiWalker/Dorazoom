@@ -79,10 +79,23 @@ public struct TimelineEpisode: Codable, Equatable, Sendable {
     }
 }
 
+public struct TimelineArtifactState: Codable, Equatable, Sendable {
+    public var ref: String
+    public var exists: Bool
+    public var path: String?
+
+    public init(ref: String, exists: Bool, path: String?) {
+        self.ref = ref
+        self.exists = exists
+        self.path = path
+    }
+}
+
 public struct TimelineAnalysisResult: Codable, Equatable, Sendable {
     public var events: [PersonalContextEvent]
     public var episodes: [TimelineEpisode]
     public var alignmentsByEventID: [String: [TimelineAlignmentMatch]]
+    public var artifactStatesByEventID: [String: TimelineArtifactState]
     public var episodeGapMinutes: Double
     public var alignWindowSeconds: Double
 
@@ -90,12 +103,14 @@ public struct TimelineAnalysisResult: Codable, Equatable, Sendable {
         events: [PersonalContextEvent],
         episodes: [TimelineEpisode],
         alignmentsByEventID: [String: [TimelineAlignmentMatch]],
+        artifactStatesByEventID: [String: TimelineArtifactState] = [:],
         episodeGapMinutes: Double,
         alignWindowSeconds: Double
     ) {
         self.events = events
         self.episodes = episodes
         self.alignmentsByEventID = alignmentsByEventID
+        self.artifactStatesByEventID = artifactStatesByEventID
         self.episodeGapMinutes = episodeGapMinutes
         self.alignWindowSeconds = alignWindowSeconds
     }
@@ -104,13 +119,14 @@ public struct TimelineAnalysisResult: Codable, Equatable, Sendable {
         case events
         case episodes
         case alignmentsByEventID = "alignments_by_event_id"
+        case artifactStatesByEventID = "artifact_states_by_event_id"
         case episodeGapMinutes = "episode_gap_minutes"
         case alignWindowSeconds = "align_window_seconds"
     }
 }
 
 /// Pure Foundation timeline reader, episode clusterer, cross-modal aligner,
-/// Markdown/JSON renderer, and `--stats` formatter shared by CLI and native MCP.
+/// artifact resolver, and Markdown/JSON renderer.
 public enum TimelineAnalyzer {
     public static func readFilteredEvents(
         directoryURL: URL? = nil,
@@ -192,18 +208,68 @@ public enum TimelineAnalyzer {
         return matched
     }
 
+    public static func resolveArtifactState(
+        ref: String,
+        handoffDir: URL = MCPHandoffStore.defaultDirectoryURL
+    ) -> TimelineArtifactState {
+        let trimmed = ref.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return TimelineArtifactState(ref: ref, exists: false, path: nil)
+        }
+        let baseDir = handoffDir.standardizedFileURL
+        let basePrefix = baseDir.path.hasSuffix("/") ? baseDir.path : baseDir.path + "/"
+        let fm = FileManager.default
+
+        if trimmed.contains("/") {
+            let candidate = URL(fileURLWithPath: trimmed).standardizedFileURL
+            var isDir: ObjCBool = false
+            if candidate.path.hasPrefix(basePrefix),
+               candidate.path.lowercased().hasSuffix(".png"),
+               fm.fileExists(atPath: candidate.path, isDirectory: &isDir),
+               !isDir.boolValue {
+                return TimelineArtifactState(ref: trimmed, exists: true, path: candidate.path)
+            }
+            return TimelineArtifactState(ref: trimmed, exists: false, path: nil)
+        }
+
+        guard trimmed != ".", trimmed != "..", !trimmed.hasPrefix(".") else {
+            return TimelineArtifactState(ref: trimmed, exists: false, path: nil)
+        }
+        let direct = baseDir.appendingPathComponent(trimmed).standardizedFileURL
+        var isDir: ObjCBool = false
+        if direct.path.hasPrefix(basePrefix),
+           fm.fileExists(atPath: direct.path, isDirectory: &isDir),
+           !isDir.boolValue {
+            return TimelineArtifactState(ref: trimmed, exists: true, path: direct.path)
+        }
+        if let rec = MCPHandoffStore.get(id: trimmed, directoryURL: baseDir),
+           fm.fileExists(atPath: rec.imageURL.path, isDirectory: &isDir),
+           !isDir.boolValue {
+            return TimelineArtifactState(ref: trimmed, exists: true, path: rec.imageURL.standardizedFileURL.path)
+        }
+        return TimelineArtifactState(ref: trimmed, exists: false, path: nil)
+    }
+
     public static func analyze(
         events: [PersonalContextEvent],
         episodeGapMinutes: Double = 5,
-        alignWindowSeconds: Double = 15
+        alignWindowSeconds: Double = 15,
+        handoffDir: URL = MCPHandoffStore.defaultDirectoryURL
     ) -> TimelineAnalysisResult {
         let sorted = events.sorted { eventIntervalMs($0).startMs < eventIntervalMs($1).startMs }
         let episodes = clusterEpisodes(events: sorted, gapMinutes: episodeGapMinutes)
         let alignments = computeCrossModalAlignments(events: sorted, windowSeconds: alignWindowSeconds)
+        var artifactStates: [String: TimelineArtifactState] = [:]
+        for evt in sorted {
+            if let ref = evt.artifactRef, !ref.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                artifactStates[evt.id] = resolveArtifactState(ref: ref, handoffDir: handoffDir)
+            }
+        }
         return TimelineAnalysisResult(
             events: sorted,
             episodes: episodes,
             alignmentsByEventID: alignments,
+            artifactStatesByEventID: artifactStates,
             episodeGapMinutes: max(1, episodeGapMinutes),
             alignWindowSeconds: max(0, min(120, alignWindowSeconds))
         )
@@ -306,6 +372,7 @@ public enum TimelineAnalyzer {
     public static func formatMarkdown(
         events: [PersonalContextEvent],
         contextDir: URL,
+        handoffDir: URL = MCPHandoffStore.defaultDirectoryURL,
         options: TimelineQueryOptions = TimelineQueryOptions()
     ) -> String {
         let filterDesc = buildFilterDescription(options)
@@ -317,7 +384,8 @@ public enum TimelineAnalyzer {
         let analysis = analyze(
             events: events,
             episodeGapMinutes: options.episodeGapMinutes,
-            alignWindowSeconds: options.alignWindowSeconds
+            alignWindowSeconds: options.alignWindowSeconds,
+            handoffDir: handoffDir
         )
         let alignLabel = formatNumber(analysis.alignWindowSeconds)
         var lines: [String] = []
@@ -336,6 +404,7 @@ public enum TimelineAnalyzer {
                 for evt in ep.events {
                     appendEventMarkdown(
                         evt,
+                        artifactState: analysis.artifactStatesByEventID[evt.id],
                         alignments: analysis.alignmentsByEventID[evt.id] ?? [],
                         alignLabel: alignLabel,
                         into: &lines
@@ -347,6 +416,7 @@ public enum TimelineAnalyzer {
             for evt in analysis.events {
                 appendEventMarkdown(
                     evt,
+                    artifactState: analysis.artifactStatesByEventID[evt.id],
                     alignments: analysis.alignmentsByEventID[evt.id] ?? [],
                     alignLabel: alignLabel,
                     into: &lines
@@ -357,7 +427,7 @@ public enum TimelineAnalyzer {
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
     }
 
-    /// Formats `--stats` output byte-compatible with `mcp/dorazoom-mcp.mjs` (zero raw text).
+    /// Formats local personal-context store statistics (zero raw text).
     public static func formatStats(directoryURL: URL? = nil) -> String {
         let dir = directoryURL ?? PersonalContextStore.defaultDirectoryURL
         let eventsURL = PersonalContextStore.eventsFileURL(in: dir)
@@ -441,6 +511,7 @@ public enum TimelineAnalyzer {
 
     private static func appendEventMarkdown(
         _ evt: PersonalContextEvent,
+        artifactState: TimelineArtifactState?,
         alignments: [TimelineAlignmentMatch],
         alignLabel: String,
         into lines: inout [String]
@@ -470,8 +541,12 @@ public enum TimelineAnalyzer {
         if !surrounding.isEmpty {
             lines.append("- **Context**: \(surrounding)")
         }
-        if let ref = evt.artifactRef, !ref.isEmpty {
-            lines.append("- **Artifact**: `\(ref)`")
+        if let state = artifactState {
+            if state.exists, let absPath = state.path {
+                lines.append("- **Artifact**: `\(absPath)`")
+            } else {
+                lines.append("- **Artifact**: `\(redactSafe(state.ref))` (expired — pruned from 20-capture ring buffer; rely on text focus above)")
+            }
         }
         for match in alignments.prefix(3) {
             lines.append("- **Aligned \(match.modality) (±\(alignLabel)s)**: \(match.snippet)")

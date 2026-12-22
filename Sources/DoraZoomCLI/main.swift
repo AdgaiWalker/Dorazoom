@@ -35,15 +35,11 @@ private func printHelp() {
     DoraZoom CLI \(DoraZoomContextInfo.version)
 
     Usage:
-      dorazoom skill [core|protocol|mcp|doctor]
+      dorazoom skill
       dorazoom latest [--json]
       dorazoom timeline [--minutes N] [--limit N] [--app <bundle_id>] [--modality all|visual_focus|speech] [--query <text>] [--raw-events] [--json]
-      dorazoom captures list [--limit N] [--json]
-      dorazoom captures get <id> [--json]
-      dorazoom captures clear [--yes] [--json]
       dorazoom skills sync|status|uninstall [--json]
       dorazoom doctor [--json]
-      dorazoom mcp [--print-config] [--stats] [--no-http] [--port N]
       dorazoom --version
       dorazoom --help
     """
@@ -113,55 +109,6 @@ private struct LatestOutput: Codable {
     }
 }
 
-private struct CaptureItemOutput: Codable {
-    let id: String
-    let createdAt: String
-    let source: String
-    let width: Int
-    let height: Int
-    let calloutCount: Int
-    let privacyCount: Int
-    let url: String?
-    let title: String?
-    let note: String?
-    let imagePath: String
-    let metadataPath: String
-
-    enum CodingKeys: String, CodingKey {
-        case id, source, width, height, url, title, note
-        case createdAt = "created_at"
-        case calloutCount = "callout_count"
-        case privacyCount = "privacy_count"
-        case imagePath = "image_path"
-        case metadataPath = "metadata_path"
-    }
-
-    init(_ rec: MCPHandoffCaptureRecord) {
-        self.id = rec.metadata.id
-        self.createdAt = rec.metadata.createdAt
-        self.source = rec.metadata.source
-        self.width = rec.metadata.width
-        self.height = rec.metadata.height
-        self.calloutCount = rec.metadata.calloutCount
-        self.privacyCount = rec.metadata.privacyCount
-        self.url = rec.metadata.url.map(TimelineAnalyzer.redactSafe)
-        self.title = rec.metadata.title.map(TimelineAnalyzer.redactSafe)
-        self.note = rec.metadata.note.map(TimelineAnalyzer.redactSafe)
-        self.imagePath = rec.imageURL.path
-        self.metadataPath = rec.metadataURL.path
-    }
-}
-
-private struct ClearOutput: Codable {
-    let ok: Bool
-    let removedCount: Int
-
-    enum CodingKeys: String, CodingKey {
-        case ok
-        case removedCount = "removed_count"
-    }
-}
-
 private struct DoctorOutput: Codable {
     let version: String
     let cliPath: String
@@ -189,13 +136,11 @@ private func octalMode(_ url: URL) -> String {
 }
 
 private func handleSkill(_ rest: [String]) {
-    let topicStr = rest.first ?? "core"
-    guard let topic = SkillGuideTopic(rawValue: topicStr) else {
-        writeStderr("error: unknown skill topic '\(topicStr)' (expected: core, protocol, mcp, doctor)")
+    guard rest.isEmpty else {
+        writeStderr("error: 'dorazoom skill' takes no subtopics; run 'dorazoom skill' for the live guide")
         exit(2)
     }
     let output = SkillGuideRenderer.render(
-        topic: topic,
         cliPath: resolvedSelfCLIPath(),
         version: DoraZoomContextInfo.version
     )
@@ -290,8 +235,14 @@ private func handleLatest(_ rest: [String]) {
     }
     lines.append("- **Image**: `\(latest.imageURL.path)`")
     lines.append("- **Metadata**: `\(latest.metadataURL.path)`")
-    if let focus = matchedFocus, !focus.emphasizedText.isEmpty {
-        lines.append("- **Emphasized Focus**: \(focus.emphasizedText.map(TimelineAnalyzer.redactSafe).joined(separator: " | "))")
+    if let focus = matchedFocus {
+        if !focus.emphasizedText.isEmpty {
+            lines.append("- **Emphasized Focus**: \(focus.emphasizedText.map(TimelineAnalyzer.redactSafe).joined(separator: " | "))")
+        }
+        let surrounding = TimelineAnalyzer.redactSafe(focus.surroundingText).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !surrounding.isEmpty {
+            lines.append("- **Context**: \(surrounding)")
+        }
     }
     print(lines.joined(separator: "\n"))
     exit(0)
@@ -333,98 +284,27 @@ private func handleTimeline(_ rest: [String]) {
         returnedCount: events.count
     ), directoryURL: contextDir)
 
+    let handoffDir = MCPHandoffStore.defaultDirectoryURL
     if asJSON {
         let analysis = TimelineAnalyzer.analyze(
             events: events,
             episodeGapMinutes: options.episodeGapMinutes,
-            alignWindowSeconds: options.alignWindowSeconds
+            alignWindowSeconds: options.alignWindowSeconds,
+            handoffDir: handoffDir
         )
         printJSON(analysis)
         exit(0)
     }
-    print(TimelineAnalyzer.formatMarkdown(events: events, contextDir: contextDir, options: options), terminator: "")
+    print(
+        TimelineAnalyzer.formatMarkdown(
+            events: events,
+            contextDir: contextDir,
+            handoffDir: handoffDir,
+            options: options
+        ),
+        terminator: ""
+    )
     exit(0)
-}
-
-private func handleCaptures(_ rest: [String]) {
-    let asJSON = rest.contains("--json")
-    let sub = rest.first ?? "list"
-    switch sub {
-    case "list":
-        let limit = parsePositiveIntFlag(rest, flag: "--limit") ?? MCPHandoffStore.maxEntries
-        let records = MCPHandoffStore.list(limit: limit)
-        if asJSON {
-            printJSON(records.map(CaptureItemOutput.init))
-            exit(0)
-        }
-        if records.isEmpty {
-            print("No DoraZoom captures found.")
-            exit(0)
-        }
-        for rec in records {
-            print("\(rec.metadata.id)\t\(rec.metadata.createdAt)\t\(rec.metadata.width)x\(rec.metadata.height)\t\(rec.metadata.source)\t\(rec.imageURL.path)")
-        }
-        exit(0)
-
-    case "get":
-        guard rest.count >= 2, !rest[1].hasPrefix("-") else {
-            writeStderr("error: usage: dorazoom captures get <id> [--json]")
-            exit(2)
-        }
-        let targetID = rest[1]
-        let rec = MCPHandoffStore.get(id: targetID)
-        PersonalContextStore.appendAudit(PersonalContextAuditEntry(
-            ts: isoNow(),
-            reader: "cli.get_capture",
-            client: "cli",
-            tool: "cli.get_capture",
-            returnedCount: rec == nil ? 0 : 1
-        ))
-        guard let rec else {
-            writeStderr("error: capture '\(targetID)' not found")
-            exit(1)
-        }
-        if asJSON {
-            printJSON(CaptureItemOutput(rec))
-            exit(0)
-        }
-        print("# DoraZoom Capture (\(rec.metadata.id))")
-        print("- **Created**: \(rec.metadata.createdAt)")
-        print("- **Source**: \(rec.metadata.source)")
-        print("- **Dimensions**: \(rec.metadata.width)x\(rec.metadata.height)")
-        if let title = rec.metadata.title, !title.isEmpty {
-            print("- **Title**: \(TimelineAnalyzer.redactSafe(title))")
-        }
-        if let url = rec.metadata.url, !url.isEmpty {
-            print("- **URL**: \(TimelineAnalyzer.redactSafe(url))")
-        }
-        print("- **Image**: `\(rec.imageURL.path)`")
-        exit(0)
-
-    case "clear":
-        guard rest.contains("--yes") else {
-            writeStderr("error: pass --yes to clear local handoff captures")
-            exit(2)
-        }
-        let removed = MCPHandoffStore.clear()
-        PersonalContextStore.appendAudit(PersonalContextAuditEntry(
-            ts: isoNow(),
-            reader: "cli.clear",
-            client: "cli",
-            tool: "cli.clear",
-            returnedCount: removed
-        ))
-        if asJSON {
-            printJSON(ClearOutput(ok: true, removedCount: removed))
-        } else {
-            print("Cleared \(removed) capture(s).")
-        }
-        exit(0)
-
-    default:
-        writeStderr("error: unknown captures subcommand '\(sub)' (expected: list, get, clear)")
-        exit(2)
-    }
 }
 
 private func handleSkills(_ rest: [String]) {
@@ -500,22 +380,6 @@ private func handleDoctor(_ rest: [String]) {
     exit(0)
 }
 
-private func handleMCP(_ rest: [String]) {
-    if rest.contains("--help") || rest.contains("-h") {
-        print(NativeMCPServer.renderHelp(), terminator: "")
-        exit(0)
-    }
-    if rest.contains("--stats") {
-        print(TimelineAnalyzer.formatStats(), terminator: "")
-        exit(0)
-    }
-    if rest.contains("--print-config") {
-        print(NativeMCPServer.renderPrintConfig(cliPath: resolvedSelfCLIPath()), terminator: "")
-        exit(0)
-    }
-    NativeMCPServer.runStdio(args: rest)
-}
-
 let args = Array(CommandLine.arguments.dropFirst())
 
 if args.isEmpty || args == ["--help"] || args == ["-h"] || args == ["help"] {
@@ -538,14 +402,10 @@ case "latest":
     handleLatest(rest)
 case "timeline":
     handleTimeline(rest)
-case "captures":
-    handleCaptures(rest)
 case "skills":
     handleSkills(rest)
 case "doctor":
     handleDoctor(rest)
-case "mcp":
-    handleMCP(rest)
 default:
     writeStderr("error: unknown command '\(args.joined(separator: " "))'")
     writeStderr("Run 'dorazoom --help' for usage.")

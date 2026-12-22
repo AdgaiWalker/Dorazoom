@@ -116,7 +116,7 @@ final class DoraZoomContextCoreTests: XCTestCase {
             PersonalContextAuditEntry(
                 ts: "2026-12-22T05:00:00.000Z",
                 reader: "unit.test",
-                tool: "dorazoom_get_timeline",
+                tool: "cli.timeline",
                 returnedCount: 1
             ),
             directoryURL: dir
@@ -241,7 +241,7 @@ final class DoraZoomContextCoreTests: XCTestCase {
         XCTAssertEqual(MCPHandoffStore.list(directoryURL: dir).count, 1)
 
         let removed = MCPHandoffStore.clear(directoryURL: dir)
-        XCTAssertEqual(removed, 1) // 1 logical capture removed (consistent with MCP dorazoom_clear_captures)
+        XCTAssertEqual(removed, 1) // 1 logical capture removed
         XCTAssertNil(MCPHandoffStore.latest(directoryURL: dir))
         XCTAssertTrue(MCPHandoffStore.list(directoryURL: dir).isEmpty)
     }

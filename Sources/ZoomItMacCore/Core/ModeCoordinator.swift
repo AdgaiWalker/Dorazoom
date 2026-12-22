@@ -619,14 +619,38 @@ final class ModeCoordinator {
         case .saveImage: "snip.save"
         case .copyImage: "snip.copy"
         }
+        let shouldSpoolImage = (action == .copyImage || action == .saveImage)
         let size = CGSize(width: image.width, height: image.height)
         Task.detached(priority: .userInitiated) {
-            let tokens = await SecretRedactionScanner.recognizeWordBoxes(in: image, contentSize: size)
-            let byLine = Dictionary(grouping: tokens, by: \.lineIndex)
+            let scan = await SecretRedactionScanner.recognizeWordBoxesAndSecrets(
+                in: image,
+                contentSize: size,
+                includeSecretScan: shouldSpoolImage
+            )
+            let byLine = Dictionary(grouping: scan.tokens, by: \.lineIndex)
             let orderedLines = byLine.keys.sorted().map { idx in
                 (byLine[idx] ?? []).sorted { $0.boundingBox.minX < $1.boundingBox.minX }.map(\.text).joined(separator: " ")
             }.filter { !$0.isEmpty }
             let focus = PersonalContextStore.snipFocus(fromOrderedLines: orderedLines, isOCR: action == .recognizeText)
+
+            var artifactRef: String?
+            var visualPrivacyCount = 0
+            if shouldSpoolImage,
+               scan.scanSucceeded,
+               let safeImage = SecretRedactionScanner.redactImageForHandoff(
+                   image,
+                   secretRects: scan.secretRects,
+                   contentSize: size
+               ) {
+                visualPrivacyCount = scan.secretRects.count
+                artifactRef = MCPHandoffSpool.write(
+                    image: safeImage,
+                    calloutCount: 0,
+                    privacyCount: visualPrivacyCount,
+                    source: "macos"
+                )?.metadata.imageFile
+            }
+
             PersonalContextStore.append(
                 tStart: tStart,
                 tEnd: tEnd,
@@ -634,8 +658,8 @@ final class ModeCoordinator {
                 intent: intent,
                 focus: focus,
                 habit: nil,
-                visualPrivacyCount: 0,
-                artifactRef: nil
+                visualPrivacyCount: visualPrivacyCount,
+                artifactRef: artifactRef
             )
         }
     }

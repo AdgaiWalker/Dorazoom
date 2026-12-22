@@ -30,8 +30,6 @@ FORBIDDEN_SYMBOLS=(
     "DemoTypeController"
     "AppControllerC13startDemoType"
     "SkillSelfRegistrar"
-    "LocalHTTPIngestServer"
-    "NativeMCPServer"
 )
 
 # Present in any real build. Release archives may strip the normal symbol table,

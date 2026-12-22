@@ -75,47 +75,62 @@ enum SecretRedactionScanner {
     /// Runs Vision `VNRecognizeTextRequest` off the main actor and returns
     /// sub-line token/word bounding boxes in top-left `contentSize` coordinates.
     static func recognizeWordBoxes(in image: CGImage, contentSize: CGSize) async -> [DeicticTokenBox] {
-        guard contentSize.width > 0, contentSize.height > 0 else { return [] }
-        return await withCheckedContinuation { (continuation: CheckedContinuation<[DeicticTokenBox], Never>) in
+        await recognizeWordBoxesAndSecrets(in: image, contentSize: contentSize, includeSecretScan: false).tokens
+    }
+
+    /// Runs Vision OCR off the main actor and returns both sub-line token boxes
+    /// and padded top-left rectangles for any detected secrets. When `includeSecretScan`
+    /// is true, runs an additional exact-character (`usesLanguageCorrection = false`)
+    /// pass in the same `VNImageRequestHandler` so API keys/tokens are never missed,
+    /// and returns `scanSucceeded == false` if Vision throws (Fail-Closed).
+    static func recognizeWordBoxesAndSecrets(
+        in image: CGImage,
+        contentSize: CGSize,
+        includeSecretScan: Bool = true
+    ) async -> (tokens: [DeicticTokenBox], secretRects: [CGRect], scanSucceeded: Bool) {
+        guard contentSize.width.isFinite, contentSize.height.isFinite,
+              contentSize.width > 0, contentSize.height > 0 else {
+            return ([], [], false)
+        }
+        return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let request = VNRecognizeTextRequest()
-                request.recognitionLevel = .accurate
-                request.usesLanguageCorrection = true
+                let tokenRequest = VNRecognizeTextRequest()
+                tokenRequest.recognitionLevel = .accurate
+                tokenRequest.usesLanguageCorrection = true
                 // Allow small 11-14pt UI labels on 1x displays (default threshold drops small CJK rows).
-                request.minimumTextHeight = 0.006
+                tokenRequest.minimumTextHeight = 0.006
                 if #available(macOS 13.0, *) {
-                    request.automaticallyDetectsLanguage = true
+                    tokenRequest.automaticallyDetectsLanguage = true
                 }
 
-                // Vision's CJK text detector drops 11-14pt glyphs on 1x displays (<20px tall);
-                // upscaling 1x-density images to 2x restores Retina-grade small CJK recall.
-                let ocrImage: CGImage = {
-                    let scaleX = CGFloat(image.width) / max(1, contentSize.width)
-                    guard scaleX < 1.5, image.width <= 2600, image.height <= 1600 else { return image }
-                    let upW = image.width * 2, upH = image.height * 2
-                    let cs = SharedGPUContext.preferredColorSpace(for: image)
-                    guard let ctx = CGContext(
-                        data: nil, width: upW, height: upH, bitsPerComponent: 8, bytesPerRow: upW * 4,
-                        space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                    ) else { return image }
-                    ctx.interpolationQuality = .high
-                    ctx.draw(image, in: CGRect(x: 0, y: 0, width: upW, height: upH))
-                    return ctx.makeImage() ?? image
-                }()
+                var requests: [VNRequest] = [tokenRequest]
+                let secretRequest: VNRecognizeTextRequest?
+                if includeSecretScan {
+                    let exact = VNRecognizeTextRequest()
+                    exact.recognitionLevel = .accurate
+                    // Keep exact characters for API keys/tokens instead of autocorrecting them.
+                    exact.usesLanguageCorrection = false
+                    exact.minimumTextHeight = 0.006
+                    requests.append(exact)
+                    secretRequest = exact
+                } else {
+                    secretRequest = nil
+                }
 
+                let ocrImage = upscaledForOCRIfNeeded(image, contentSize: contentSize)
                 let handler = VNImageRequestHandler(cgImage: ocrImage, options: [:])
                 do {
-                    try handler.perform([request])
+                    try handler.perform(requests)
                 } catch {
-                    continuation.resume(returning: [])
+                    continuation.resume(returning: ([], [], false))
                     return
                 }
 
-                let observations = request.results ?? []
+                let tokenObservations = tokenRequest.results ?? []
                 var tokens: [DeicticTokenBox] = []
-                tokens.reserveCapacity(observations.count * 4)
+                tokens.reserveCapacity(tokenObservations.count * 4)
 
-                for (lineIdx, obs) in observations.enumerated() {
+                for (lineIdx, obs) in tokenObservations.enumerated() {
                     guard let candidate = obs.topCandidates(1).first else { continue }
                     let text = candidate.string
                     guard !text.isEmpty else { continue }
@@ -153,9 +168,120 @@ enum SecretRedactionScanner {
                     }
                 }
 
-                continuation.resume(returning: tokens)
+                var secretRects: [CGRect] = []
+                if includeSecretScan {
+                    secretRects.append(contentsOf: extractSecretRects(from: secretRequest?.results ?? [], contentSize: contentSize))
+                    secretRects.append(contentsOf: extractSecretRects(from: tokenObservations, contentSize: contentSize))
+                }
+
+                continuation.resume(returning: (tokens, secretRects, true))
             }
         }
+    }
+
+    /// Fail-Closed Display-P3 pixel redaction for background handoff PNGs.
+    /// Returns `image` untouched (zero-copy) when `secretRects` is empty; otherwise paints
+    /// opaque black over every detected secret rect and returns `nil` on any rendering failure
+    /// so raw unredacted pixels can never be written to disk.
+    static func redactImageForHandoff(
+        _ image: CGImage,
+        secretRects: [CGRect],
+        contentSize: CGSize
+    ) -> CGImage? {
+        if secretRects.isEmpty {
+            return image
+        }
+        guard image.width > 0, image.height > 0,
+              contentSize.width.isFinite, contentSize.height.isFinite,
+              contentSize.width > 0, contentSize.height > 0 else {
+            return nil
+        }
+
+        let width = image.width
+        let height = image.height
+        let colorSpace = SharedGPUContext.preferredColorSpace(for: image)
+        guard let ctx = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: width * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return nil
+        }
+
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let sx = CGFloat(width) / contentSize.width
+        let sy = CGFloat(height) / contentSize.height
+
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: CGFloat(height))
+        ctx.scaleBy(x: sx, y: -sy)
+        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+        for rawRect in secretRects {
+            let rect = rawRect.standardized
+            if rect.width > 0, rect.height > 0 {
+                ctx.fill(rect)
+            }
+        }
+        ctx.restoreGState()
+
+        return ctx.makeImage()
+    }
+
+    private static func upscaledForOCRIfNeeded(_ image: CGImage, contentSize: CGSize) -> CGImage {
+        // Vision's CJK text detector drops 11-14pt glyphs on 1x displays (<20px tall);
+        // upscaling 1x-density images to 2x restores Retina-grade small CJK recall.
+        let scaleX = CGFloat(image.width) / max(1, contentSize.width)
+        guard scaleX < 1.5, image.width <= 2600, image.height <= 1600 else { return image }
+        let upW = image.width * 2, upH = image.height * 2
+        let cs = SharedGPUContext.preferredColorSpace(for: image)
+        guard let ctx = CGContext(
+            data: nil, width: upW, height: upH, bitsPerComponent: 8, bytesPerRow: upW * 4,
+            space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return image }
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: upW, height: upH))
+        return ctx.makeImage() ?? image
+    }
+
+    private static func extractSecretRects(
+        from observations: [VNRecognizedTextObservation],
+        contentSize: CGSize
+    ) -> [CGRect] {
+        var detected: [CGRect] = []
+        detected.reserveCapacity(8)
+        for obs in observations {
+            guard let candidate = obs.topCandidates(1).first else { continue }
+            let text = candidate.string
+            let spans = SecretTextRedactor.detectSpans(in: text)
+            guard !spans.isEmpty else { continue }
+            let lineRect = contentRect(fromVisionNormalizedBox: obs.boundingBox, contentSize: contentSize)
+            guard lineRect.width > 0, lineRect.height > 0 else { continue }
+
+            var exactSubBoxes: [Range<Int>: CGRect] = [:]
+            for span in spans {
+                if let swiftRange = Range(span.utf16Range, in: text),
+                   let visionSub = try? candidate.boundingBox(for: swiftRange)?.boundingBox {
+                    let converted = contentRect(fromVisionNormalizedBox: visionSub, contentSize: contentSize)
+                    if converted.width > 0, converted.height > 0 {
+                        exactSubBoxes[span.utf16Range.location..<(span.utf16Range.location + span.utf16Range.length)] = converted
+                    }
+                }
+            }
+
+            let observation = RecognizedTextBox(text: text, boundingBox: lineRect, subBoxes: exactSubBoxes)
+            for span in spans {
+                let rawRect = subBox(for: span.utf16Range, in: observation)
+                let padded = paddedRedactionRect(rawRect, lineHeight: lineRect.height)
+                if padded.width > 0, padded.height > 0 {
+                    detected.append(padded)
+                }
+            }
+        }
+        return detected
     }
 
     private static func whitespaceTokenRanges(in text: String) -> [Range<String.Index>] {
@@ -192,21 +318,7 @@ enum SecretRedactionScanner {
                 // Keep exact characters for API keys/tokens instead of autocorrecting them.
                 request.usesLanguageCorrection = false
 
-                // Vision's CJK text detector drops 11-14pt glyphs on 1x displays (<20px tall);
-                // upscaling 1x-density images to 2x restores Retina-grade small CJK recall.
-                let ocrImage: CGImage = {
-                    let scaleX = CGFloat(image.width) / max(1, contentSize.width)
-                    guard scaleX < 1.5, image.width <= 2600, image.height <= 1600 else { return image }
-                    let upW = image.width * 2, upH = image.height * 2
-                    let cs = SharedGPUContext.preferredColorSpace(for: image)
-                    guard let ctx = CGContext(
-                        data: nil, width: upW, height: upH, bitsPerComponent: 8, bytesPerRow: upW * 4,
-                        space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                    ) else { return image }
-                    ctx.interpolationQuality = .high
-                    ctx.draw(image, in: CGRect(x: 0, y: 0, width: upW, height: upH))
-                    return ctx.makeImage() ?? image
-                }()
+                let ocrImage = upscaledForOCRIfNeeded(image, contentSize: contentSize)
 
                 let handler = VNImageRequestHandler(cgImage: ocrImage, options: [:])
                 do {
@@ -216,39 +328,7 @@ enum SecretRedactionScanner {
                     return
                 }
 
-                let observations = request.results ?? []
-                var detected: [CGRect] = []
-                detected.reserveCapacity(8)
-
-                for obs in observations {
-                    guard let candidate = obs.topCandidates(1).first else { continue }
-                    let text = candidate.string
-                    let spans = SecretTextRedactor.detectSpans(in: text)
-                    guard !spans.isEmpty else { continue }
-                    let lineRect = contentRect(fromVisionNormalizedBox: obs.boundingBox, contentSize: contentSize)
-                    guard lineRect.width > 0, lineRect.height > 0 else { continue }
-
-                    var exactSubBoxes: [Range<Int>: CGRect] = [:]
-                    for span in spans {
-                        if let swiftRange = Range(span.utf16Range, in: text),
-                           let visionSub = try? candidate.boundingBox(for: swiftRange)?.boundingBox {
-                            let converted = contentRect(fromVisionNormalizedBox: visionSub, contentSize: contentSize)
-                            if converted.width > 0, converted.height > 0 {
-                                exactSubBoxes[span.utf16Range.location..<(span.utf16Range.location + span.utf16Range.length)] = converted
-                            }
-                        }
-                    }
-
-                    let observation = RecognizedTextBox(text: text, boundingBox: lineRect, subBoxes: exactSubBoxes)
-                    for span in spans {
-                        let rawRect = subBox(for: span.utf16Range, in: observation)
-                        let padded = paddedRedactionRect(rawRect, lineHeight: lineRect.height)
-                        if padded.width > 0, padded.height > 0 {
-                            detected.append(padded)
-                        }
-                    }
-                }
-
+                let detected = extractSecretRects(from: request.results ?? [], contentSize: contentSize)
                 continuation.resume(returning: detected)
             }
         }

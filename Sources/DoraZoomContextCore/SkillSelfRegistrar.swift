@@ -140,7 +140,8 @@ public enum SkillSelfRegistrar {
         // Only write ~/.gemini/skills if that exact directory already exists.
         SkillHostDefinition(id: "gemini-cli", displayName: "Gemini CLI", anchorRelativePath: ".gemini/skills", skillsRootRelativePath: ".gemini/skills"),
         SkillHostDefinition(id: "opencode", displayName: "OpenCode", anchorRelativePath: ".config/opencode", skillsRootRelativePath: ".config/opencode/skills"),
-        SkillHostDefinition(id: "windsurf", displayName: "Windsurf", anchorRelativePath: ".windsurf", skillsRootRelativePath: ".windsurf/skills")
+        SkillHostDefinition(id: "windsurf", displayName: "Windsurf", anchorRelativePath: ".windsurf", skillsRootRelativePath: ".windsurf/skills"),
+        SkillHostDefinition(id: "deepseek-harness", displayName: "DeepSeek Harness", anchorRelativePath: ".dsh", skillsRootRelativePath: ".dsh/skills")
     ]
 
     public static func helperURL(forBundleURL bundleURL: URL) -> URL {
@@ -216,7 +217,7 @@ public enum SkillSelfRegistrar {
         let frontmatter = [
             "---",
             "name: dorazoom",
-            "description: Read the user's recent DoraZoom annotated screenshots, circled/arrowed focus text, and local personal-context timeline (`~/.personal-context/events.jsonl`) on macOS. Trigger whenever the user refers to what they just circled, highlighted, screenshotted, annotated, or worked on in DoraZoom, or asks to inspect/sync DoraZoom visual context or MCP setup. Re-run the skill command after conversation compaction or DoraZoom upgrades.",
+            "description: \"Read the user's recent macOS DoraZoom screenshots, region snips, red circles/arrows/callouts, OCR text, and local personal-context timeline (~/.personal-context/events.jsonl). Trigger whenever the user refers to what they just snipped, circled, highlighted, or screenshotted on macOS (e.g. '看我刚才截的图', '看我圈的地方', '刚才那张截图', '还原一下我刚才截的几张图/操作顺序', 'check what I just circled/snipped', 'DoraZoom'). Do NOT trigger when asked to open a browser to screenshot a webpage, analyze arbitrary video files, or edit screenshot code.\"",
             "metadata:",
             "  managed_by: \"\(managedByValue)\"",
             "  schema: \"\(schemaVersion)\"",

@@ -338,4 +338,59 @@ final class ShareAndMCPHandoffTests: XCTestCase {
         XCTAssertEqual(plan.capturePolicy, .excluded)
         XCTAssertFalse(plan.text.isEmpty)
     }
+
+    func testRedactImageForHandoffBurnsOpaqueBlackInDisplayP3AndFailsClosed() throws {
+        let src = try makeDisplayP3Image(width: 120, height: 80)
+        let contentSize = CGSize(width: 120, height: 80)
+
+        // 1. Empty secret rects -> zero-copy original returned
+        let untouched = try XCTUnwrap(SecretRedactionScanner.redactImageForHandoff(src, secretRects: [], contentSize: contentSize))
+        XCTAssertTrue(untouched === src)
+
+        // 2. Invalid contentSize with secret rects -> Fail-Closed nil (never raw pixels)
+        XCTAssertNil(SecretRedactionScanner.redactImageForHandoff(
+            src,
+            secretRects: [CGRect(x: 10, y: 10, width: 30, height: 20)],
+            contentSize: .zero
+        ))
+
+        // 3. Top-left secret rect (x: 10..50, y: 10..30) -> opaque black burned, Display P3 preserved, outside pixels intact
+        let redacted = try XCTUnwrap(SecretRedactionScanner.redactImageForHandoff(
+            src,
+            secretRects: [CGRect(x: 10, y: 10, width: 40, height: 20)],
+            contentSize: contentSize
+        ))
+        XCTAssertEqual(redacted.colorSpace?.name as String?, CGColorSpace.displayP3 as String)
+
+        let bytesPerRow = redacted.width * 4
+        var buf = [UInt8](repeating: 0, count: bytesPerRow * redacted.height)
+        let cs = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+        let ctx = try XCTUnwrap(CGContext(
+            data: &buf,
+            width: redacted.width,
+            height: redacted.height,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        ctx.draw(redacted, in: CGRect(x: 0, y: 0, width: redacted.width, height: redacted.height))
+
+        func pixelRGBA(topLeftX x: Int, topLeftY y: Int) -> (UInt8, UInt8, UInt8, UInt8) {
+            let offset = y * bytesPerRow + x * 4
+            return (buf[offset], buf[offset + 1], buf[offset + 2], buf[offset + 3])
+        }
+
+        // Inside top-left rect (25, 20) must be opaque black (0, 0, 0, 255)
+        let inside = pixelRGBA(topLeftX: 25, topLeftY: 20)
+        XCTAssertEqual(inside.0, 0)
+        XCTAssertEqual(inside.1, 0)
+        XCTAssertEqual(inside.2, 0)
+        XCTAssertEqual(inside.3, 255)
+
+        // Outside secret rect (100, 60) must keep original bright red (~235, 64, 46, 255)
+        let outside = pixelRGBA(topLeftX: 100, topLeftY: 60)
+        XCTAssertGreaterThan(outside.0, 200)
+        XCTAssertEqual(outside.3, 255)
+    }
 }

@@ -63,7 +63,6 @@ jobs:
           python3 Scripts/audit-appkit-localization.py Sources/ZoomItMacCore
           node Scripts/verify-extension.mjs
           node Scripts/verify-share-worker.mjs
-          node Scripts/verify-mcp.mjs
           swift test
           swift run ZoomItMacSelfTest
 

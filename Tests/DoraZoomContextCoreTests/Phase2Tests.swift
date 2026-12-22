@@ -25,16 +25,22 @@ final class Phase2Tests: XCTestCase {
     func testHostProbingGeminiDedupIdempotencyUpgradeAndUninstall() throws {
         let home = makeTempDir(prefix: "dz-home")
         let fm = FileManager.default
-        // Pre-create ONLY .claude, .codex, .agents, .gemini/config (NO .gemini/skills, .cursor, .windsurf, .config/opencode)
-        for rel in [".claude", ".codex", ".agents", ".gemini/config"] {
+        // Pre-create ONLY .claude, .codex, .agents, .gemini/config, .dsh (NO .gemini/skills, .cursor, .windsurf, .config/opencode)
+        for rel in [".claude", ".codex", ".agents", ".gemini/config", ".dsh"] {
             try fm.createDirectory(at: home.appendingPathComponent(rel), withIntermediateDirectories: true)
         }
         let cliPath = "/Applications/DoraZoom.app/Contents/Helpers/dorazoom"
 
-        // AC-08 & AC-09: First sync
+        // AC-08 & AC-09: First sync (including DeepSeek Harness ~/.dsh/skills)
         let r1 = SkillSelfRegistrar.sync(cliPath: cliPath, version: "1.4.1", homeDirectoryURL: home, environment: [:])
-        XCTAssertEqual(r1.syncedCount, 4)
-        for rel in [".claude/skills/dorazoom/SKILL.md", ".codex/skills/dorazoom/SKILL.md", ".agents/skills/dorazoom/SKILL.md", ".gemini/config/skills/dorazoom/SKILL.md"] {
+        XCTAssertEqual(r1.syncedCount, 5)
+        for rel in [
+            ".claude/skills/dorazoom/SKILL.md",
+            ".codex/skills/dorazoom/SKILL.md",
+            ".agents/skills/dorazoom/SKILL.md",
+            ".gemini/config/skills/dorazoom/SKILL.md",
+            ".dsh/skills/dorazoom/SKILL.md"
+        ] {
             XCTAssertTrue(fm.fileExists(atPath: home.appendingPathComponent(rel).path), "Missing \(rel)")
         }
         for absent in [".gemini/skills", ".cursor", ".windsurf", ".config/opencode"] {
@@ -68,8 +74,9 @@ final class Phase2Tests: XCTestCase {
         try "keep me".write(to: unrelated, atomically: true, encoding: .utf8)
 
         let un = SkillSelfRegistrar.uninstall(homeDirectoryURL: home, environment: [:])
-        XCTAssertEqual(un.targets.filter { $0.action == .removed }.count, 4)
+        XCTAssertEqual(un.targets.filter { $0.action == .removed }.count, 5)
         XCTAssertFalse(fm.fileExists(atPath: target.deletingLastPathComponent().path))
+        XCTAssertFalse(fm.fileExists(atPath: home.appendingPathComponent(".dsh/skills/dorazoom").path))
         XCTAssertTrue(fm.fileExists(atPath: unrelated.path))
         XCTAssertEqual(un.symlinkState, .removed)
     }
@@ -241,8 +248,11 @@ final class Phase2Tests: XCTestCase {
         XCTAssertEqual(parsed.fields["version"], "1.4.1")
         XCTAssertEqual(parsed.fields["content_sha256"], rendered.bodySHA256)
         XCTAssertEqual(SkillSelfRegistrar.sha256Hex(of: parsed.body), rendered.bodySHA256)
+        XCTAssertTrue(rendered.content.contains("看我刚才截的图"))
+        XCTAssertTrue(rendered.content.contains("Do NOT trigger"))
+        XCTAssertFalse(rendered.content.localizedCaseInsensitiveContains("mcp"))
 
-        // AC-20: Live status never leaks raw text
+        // AC-20: Live status never leaks raw text; single-screen guide stays <= maxGuideChars and omits MCP/captures
         let ctxDir = makeTempDir(prefix: "dz-ctx")
         let handoffDir = makeTempDir(prefix: "dz-ho")
         let canary = "UNIQUE_PRIVATE_CANARY_TOKEN_987654"
@@ -254,15 +264,63 @@ final class Phase2Tests: XCTestCase {
             directoryURL: ctxDir
         )
 
-        for topic in SkillGuideTopic.allCases {
-            let guide = SkillGuideRenderer.render(topic: topic, handoffDir: handoffDir, contextDir: ctxDir)
-            XCTAssertTrue(guide.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(SkillGuideRenderer.sentinelLine))
-            XCTAssertFalse(guide.contains(canary), "Guide must never leak private text")
-            if topic == .core {
-                XCTAssertLessThanOrEqual(guide.count, SkillGuideRenderer.maxCoreChars)
-                XCTAssertTrue(guide.contains("1 events"))
-            }
-        }
+        let guide = SkillGuideRenderer.render(handoffDir: handoffDir, contextDir: ctxDir)
+        XCTAssertTrue(guide.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(SkillGuideRenderer.sentinelLine))
+        XCTAssertFalse(guide.contains(canary), "Guide must never leak private text")
+        XCTAssertLessThanOrEqual(guide.count, SkillGuideRenderer.maxGuideChars)
+        XCTAssertTrue(guide.contains("1 events"))
+        XCTAssertFalse(guide.contains("dorazoom mcp"))
+        XCTAssertFalse(guide.contains("47831"))
+        XCTAssertFalse(guide.contains("dorazoom captures"))
+    }
+
+    func testTimelineArtifactLiveAbsolutePathExpiredDegradationAndTraversalBlock() throws {
+        let handoffDir = makeTempDir(prefix: "dz-ho-art")
+        let ctxDir = makeTempDir(prefix: "dz-ctx-art")
+        try FileManager.default.createDirectory(at: handoffDir, withIntermediateDirectories: true)
+        let liveFile = handoffDir.appendingPathComponent("20261222-live.png")
+        try Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]).write(to: liveFile)
+
+        let eLive = PersonalContextEvent(
+            schema: "personal-context/v1", id: "e_live",
+            tStart: "2026-12-22T10:00:00.000Z", tEnd: "2026-12-22T10:00:01.000Z",
+            modality: "visual_focus", producer: "dorazoom.macos",
+            scene: PersonalContextScene(appID: "com.apple.Terminal", appName: "Terminal"),
+            intent: "snip.copy",
+            focus: DeicticFocusResult(emphasizedText: [], typedNotes: [], callouts: [], gestureKinds: ["snip_region"], surroundingText: "live snip"),
+            artifactRef: "20261222-live.png"
+        )
+        let eExpired = PersonalContextEvent(
+            schema: "personal-context/v1", id: "e_exp",
+            tStart: "2026-12-22T10:01:00.000Z", tEnd: "2026-12-22T10:01:01.000Z",
+            modality: "visual_focus", producer: "dorazoom.macos",
+            scene: PersonalContextScene(appID: "com.apple.Terminal", appName: "Terminal"),
+            intent: "snip.copy",
+            focus: DeicticFocusResult(emphasizedText: [], typedNotes: [], callouts: [], gestureKinds: ["snip_region"], surroundingText: "older snip"),
+            artifactRef: "20261210-evicted.png"
+        )
+        let eTraversal = PersonalContextEvent(
+            schema: "personal-context/v1", id: "e_trav",
+            tStart: "2026-12-22T10:02:00.000Z", tEnd: "2026-12-22T10:02:01.000Z",
+            modality: "visual_focus", producer: "ext.py",
+            scene: PersonalContextScene(appID: "com.apple.Terminal", appName: "Terminal"),
+            intent: "snip.copy",
+            focus: .empty,
+            artifactRef: "/etc/hosts"
+        )
+
+        let analysis = TimelineAnalyzer.analyze(events: [eLive, eExpired, eTraversal], handoffDir: handoffDir)
+        XCTAssertEqual(analysis.artifactStatesByEventID["e_live"]?.exists, true)
+        XCTAssertEqual(analysis.artifactStatesByEventID["e_live"]?.path, liveFile.standardizedFileURL.path)
+        XCTAssertEqual(analysis.artifactStatesByEventID["e_exp"]?.exists, false)
+        XCTAssertNil(analysis.artifactStatesByEventID["e_exp"]?.path)
+        XCTAssertEqual(analysis.artifactStatesByEventID["e_trav"]?.exists, false)
+        XCTAssertNil(analysis.artifactStatesByEventID["e_trav"]?.path)
+
+        let md = TimelineAnalyzer.formatMarkdown(events: [eLive, eExpired, eTraversal], contextDir: ctxDir, handoffDir: handoffDir)
+        XCTAssertTrue(md.contains("- **Artifact**: `\(liveFile.standardizedFileURL.path)`"))
+        XCTAssertTrue(md.contains("- **Artifact**: `20261210-evicted.png` (expired — pruned from 20-capture ring buffer; rely on text focus above)"))
+        XCTAssertTrue(md.contains("- **Artifact**: `/etc/hosts` (expired"))
     }
 
     // MARK: - AC-23 Timeline Clustering, Cross-Modal Alignment & Dedup
