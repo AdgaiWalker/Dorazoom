@@ -122,14 +122,10 @@ jobs:
 
           APP=".build/DoraZoom.app"
           [[ -d "$APP" ]]
-          if [[ "$SIGNED" == "true" ]]; then
-            codesign --force --deep --options runtime --timestamp \
-              --entitlements Scripts/ZoomIt.entitlements \
-              --sign "$SIGN_IDENTITY" \
-              "$APP"
-          fi
+          codesign --verify --strict --verbose=2 "$APP/Contents/Helpers/dorazoom"
           codesign --verify --deep --strict --verbose=2 "$APP"
           lipo "$APP/Contents/MacOS/DoraZoom" -verify_arch arm64 x86_64
+          lipo "$APP/Contents/Helpers/dorazoom" -verify_arch arm64 x86_64
           [[ "$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")" == "$VERSION" ]]
 
       - name: Package DMG, ZIP, Notarize & SHA-256 checksums

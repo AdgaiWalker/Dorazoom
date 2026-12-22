@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (v1.5.0 预备)
+## v1.5.0 — 2026-12-22
 
 - **零 MCP 三支柱极简架构**：彻底移除原生/Node.js MCP 服务与 `127.0.0.1:47831` 本地 HTTP 监听（`NativeMCPServer`、`LocalHTTPIngestServer`、`mcp/dorazoom-mcp.mjs`、`Scripts/verify-mcp.mjs`、`Phase3MCPTests` 与冗余 `captures` / 多主题 `skill` 分支，净减 ~5,000 行），零本地常驻端口、零 Node.js 依赖。
 - **9 家 AI Harness 静默 Skill 自注册与原生零 AppKit CLI**：启动后台自动探测并幂等同步薄壳 `skills/dorazoom/SKILL.md` 与 `~/.local/bin/dorazoom` 软链（覆盖 Claude Code、Codex、Cursor、Antigravity、DeepSeek Harness `~/.dsh/skills`、Gemini CLI、OpenCode、Windsurf、Shared Agents）；独立 CLI `Contents/Helpers/dorazoom` 仅链接纯 Foundation/Darwin，体积缩小 21.6%，`dorazoom skill` 直接内联最新交接 PNG 绝对路径并写入 `audit.jsonl` 留痕，将新会话首次看图从 4 轮压至 3 轮。
