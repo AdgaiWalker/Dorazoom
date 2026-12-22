@@ -7,7 +7,7 @@
 | 场景与意图 | 触发微行为（零打字点火） | AI/系统静默注入与自治预执行 | 人的操控手柄（手改硬锁 / 急停切手动） | 三界驻车点 & 事件标识 |
 | :--- | :--- | :--- | :--- | :--- |
 | 安装与接入复制 | 点击首屏命令条 `复制`（`#primary-cta`）或协议代码块 `复制` | 静息态零教程；本地确定性剥离 `$ ` 提示符写入剪贴板，气泡播报 `已复制` 并在 `1.8s` 后自动退场 | 不禁用按钮，支持随时重复点击与键盘焦点停留；剪贴板受限时静默降级 `execCommand` | 零外部副作用（`L0`） · `ui.copy_cmd` |
-| 实时圈画到协议映射 | 在画布拖动圈画、切工具或修改单行备注 | 浏览器纯本地计算并实时刷新 `personal-context/v1` JSON 预览；静息态不展示 PNG 导出条与预览图 | 备注框手改即锁 `data-user-dirty="true"` 防 `ux:background-sync` / `refreshState()` 覆写；IME `500ms` 防误提交；撤销/清空立即可逆 | 本地渲染（`L0`）；点击 `导出 PNG` 按需显现导出条 · `ui.canvas_mark` |
+| 实时圈画到协议映射 | 在画布拖动圈画、切工具或修改单行备注 | 浏览器纯本地计算并实时刷新 `personal-context/v1` 脱敏 JSON 预览；静息态不展示 PNG 导出条与预览图 | 备注框手改即锁 `data-user-dirty="true"` 防 `ux:background-sync` / `refreshState()` 覆写；IME `500ms` 防误提交；撤销/清空立即可逆 | 本地渲染（`L0`）；点击 `复制给 AI` 复制上下文并按需显现图导出条 · `ui.canvas_mark` |
 | 协议查阅与演示回放 | 切换 `MCP / Schema / HTTP` Tab 或点击 `演示` / 折叠边界 | Tab 原位复用面板并支持 `hidden="until-found"` 页内搜索；演示视频按需加载原生 `<dialog closedby="any">` | 方向键 / `Home` / `End` 切 Tab；`Esc` 或点击遮罩无损关闭弹窗并交回焦点 | 媒体加载按需（`L1`） · `ui.protocol_tab` |
 
 ## 2. Harness 内外动作与 L0–L4 授权边界全量盘点
