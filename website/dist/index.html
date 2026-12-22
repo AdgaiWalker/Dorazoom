@@ -87,7 +87,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visib
   outline: 2.5px solid var(--focus);
   outline-offset: 3px;
 }
-svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 code, pre, kbd, .mono { font-family: var(--font-mono); }
 .ux-tabular, .metric-val { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 [hidden] { display: none !important; }
@@ -108,10 +108,12 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 }
 .skip-link:focus { inset-block-start: 12px; }
 
-.shell {
-  max-width: 1120px;
+/* Generous 16%–20% desktop breathing margins */
+.shell,
+.nav-wrap {
+  width: 100%;
   margin-inline: auto;
-  padding-inline: 28px;
+  padding-inline: max(16vw, calc((100vw - 1020px) / 2));
 }
 
 /* Asymmetric Press Clutch (60ms press / 450ms spring release) */
@@ -129,21 +131,18 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   border: none;
 }
 
-/* Header: ultra-quiet, 56px, zero clutter */
+/* Header: ultra-quiet, 60px */
 .header {
   position: sticky;
   inset-block-start: 0;
   z-index: 40;
-  height: 58px;
+  height: 60px;
   background: rgba(250, 250, 249, 0.90);
   backdrop-filter: blur(16px);
   border-block-end: var(--ux-ring-hairline) solid var(--line);
 }
 .nav-wrap {
   height: 100%;
-  max-width: 1120px;
-  margin-inline: auto;
-  padding-inline: 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -165,19 +164,6 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   align-items: center;
   gap: 8px;
 }
-.nav-link {
-  min-height: 38px;
-  min-width: 38px;
-  padding-inline: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  color: var(--muted);
-  border-radius: var(--ux-radius-inner);
-  transition: color var(--ux-dur-snap) var(--ux-ease-out);
-}
-.nav-link:hover { color: var(--ink); }
 .lang-switch {
   display: inline-flex;
   align-items: center;
@@ -210,29 +196,22 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 }
 .nav-version:hover { background: #262933; }
 
-/* Hero + Immediate Stage (borderless shell — zero boxed template) */
+/* Hero + Immediate Stage (borderless shell, generous vertical rhythm) */
 .hero {
-  padding: 44px 0 36px;
+  padding: 68px 0 64px;
   border: 0;
   box-shadow: none;
 }
 .hero-head {
   text-align: center;
-  max-width: 740px;
+  max-width: 680px;
   margin-inline: auto;
 }
 .hero h1 {
-  font-size: clamp(32px, 5vw, 56px);
-  line-height: 1.15;
+  font-size: clamp(32px, 4.6vw, 54px);
+  line-height: 1.14;
   letter-spacing: -0.04em;
   font-weight: 650;
-}
-.hero-sub {
-  margin: 12px auto 0;
-  max-width: 680px;
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--muted);
 }
 .circled {
   position: relative;
@@ -260,23 +239,23 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   to { stroke-dashoffset: 0; }
 }
 
-/* Primary action: direct DMG + single-stroke Homebrew install bar */
+/* Clear action hierarchy: Primary dark DMG + quiet secondary brew copy */
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   justify-content: center;
-  gap: 10px;
-  margin: 20px auto 0;
+  gap: 12px;
+  margin: 28px auto 0;
 }
 .hero-dmg {
   min-height: 46px;
-  min-width: 124px;
-  padding: 0 18px;
+  min-width: 132px;
+  padding: 0 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   border-radius: var(--ux-radius-outer);
   background: var(--dark);
   color: var(--white);
@@ -285,14 +264,14 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   white-space: nowrap;
 }
 .hero-dmg:hover { background: #262933; }
-.hero-dmg svg { width: 15px; height: 15px; }
+.hero-dmg svg { width: 16px; height: 16px; }
 .install-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex: 1 1 340px;
-  max-width: 470px;
+  flex: 1 1 320px;
+  max-width: 452px;
   min-width: 0;
   padding: 4px 4px 4px 14px;
   background: var(--white);
@@ -300,7 +279,7 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   border-radius: var(--ux-radius-outer);
 }
 .install-bar code {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ink);
   white-space: nowrap;
   overflow-x: auto;
@@ -309,7 +288,7 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 .install-bar code::-webkit-scrollbar { display: none; }
 .prompt-glyph { color: var(--accent); margin-inline-end: 6px; user-select: none; }
 
-/* Copy button + live region outside button */
+/* Copy button: quiet secondary surface inside install bar, green on copied */
 .copy {
   position: relative;
   display: inline-flex;
@@ -319,18 +298,18 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 .copy-button {
   min-inline-size: 40px;
   min-block-size: 38px;
-  padding: 0 14px;
+  padding: 0 13px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   border-radius: var(--ux-radius-inner);
-  background: var(--dark);
-  color: var(--white);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
 }
-.copy-button:hover { background: #262933; }
+.copy-button:hover { background: #e5e7ec; }
 .copy-button svg { width: 15px; height: 15px; }
 .copy-button .icon-check { display: none; }
 .copy-button[data-copied] { background: var(--ok); color: var(--white); }
@@ -358,49 +337,52 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   transform: translateY(0);
 }
 
-/* Trust micro-anchor + secondary links */
-.trust-line {
-  margin-top: 12px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--muted);
-}
+/* Single quiet Lucide-icon discovery bar */
 .quick-links {
-  margin-top: 4px;
+  margin-top: 14px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 12px;
+  gap: 4px 16px;
   font-size: 13px;
   color: var(--muted);
 }
+.quick-links .meta-chip {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.quick-links .meta-chip svg { width: 15px; height: 15px; color: var(--ok); }
 .quick-links a,
 .quick-links button {
   min-height: 38px;
   min-width: 38px;
-  padding-inline: 8px;
+  padding-inline: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   color: var(--muted);
   transition: color var(--ux-dur-snap) var(--ux-ease-out);
 }
+.quick-links svg { width: 14px; height: 14px; }
 .quick-links a:hover,
-.quick-links button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.quick-links button:hover { color: var(--ink); }
 .quick-links .video-trigger { color: var(--ink); font-weight: 500; }
-.quick-links .video-trigger svg { width: 13px; height: 13px; color: var(--accent); }
+.quick-links .video-trigger svg { color: var(--accent); }
 
-/* Stage: Live Canvas <-> Live personal-context/v1 JSON (zero extra chrome) */
+/* Stage: Live Canvas <-> Live personal-context/v1 JSON */
 .stage-wrap {
-  margin-top: 28px;
+  margin-top: 44px;
   border: 0;
   box-shadow: none;
 }
 .stage-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.32fr) minmax(300px, 0.9fr);
+  grid-template-columns: minmax(0, 1.24fr) minmax(300px, 0.96fr);
   border: var(--ux-ring-hairline) solid var(--line);
   border-radius: var(--ux-radius-outer);
   overflow: hidden;
@@ -409,11 +391,11 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 .drawing-pane {
   container-type: inline-size;
   container-name: drawing;
-  padding: 14px;
+  padding: 20px;
   background: var(--surface);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
   min-width: 0;
 }
 .canvas-container {
@@ -498,25 +480,16 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   color: var(--muted);
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
-.canvas-meta button {
-  min-height: 38px;
-  min-width: 38px;
-  padding-inline: 8px;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+.canvas-meta svg { width: 14px; height: 14px; }
 
 /* Right dark inspector pane — pure signal */
 .context-pane {
   display: flex;
   flex-direction: column;
-  padding: 14px;
-  gap: 10px;
+  padding: 20px;
+  gap: 14px;
   background: var(--dark);
   color: #e6e9ef;
   border-inline-start: var(--ux-ring-hairline) solid var(--line);
@@ -528,9 +501,15 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   justify-content: space-between;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--muted-dark);
 }
+.pane-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pane-file svg { width: 14px; height: 14px; }
 .live-pill {
   display: inline-flex;
   align-items: center;
@@ -551,7 +530,7 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   background: var(--dark-surface);
   overflow: hidden;
 }
-.context-pane .code-box { flex: 1; min-height: 356px; }
+.context-pane .code-box { flex: 1; min-height: 344px; }
 .code-box pre {
   margin: 0;
   padding-block: 12px;
@@ -564,7 +543,7 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   tab-size: 2;
 }
 .context-pane .code-box pre {
-  padding-inline: 12px 44px;
+  padding: 12px 14px;
   font-size: 11.5px;
   max-height: 388px;
 }
@@ -604,28 +583,33 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 .btn-export {
   flex: none;
   min-height: 38px;
-  min-width: 78px;
+  min-width: 96px;
   padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border-radius: var(--ux-radius-inner);
   background: var(--accent);
   color: var(--white);
   font-size: 13px;
   font-weight: 500;
 }
+.btn-export svg { width: 14px; height: 14px; }
 .btn-export:hover { background: #c93329; }
 
-/* On-demand export drawer — hidden at rest (TB-02) */
+/* Behavior-triggered export drawer — hidden at rest (TB-02) */
 .export-drawer {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 88px 1fr;
   gap: 10px;
   align-items: center;
-  padding-top: 8px;
+  padding-top: 10px;
   border-block-start: var(--ux-ring-hairline) solid var(--line-dark);
 }
 .export-drawer img {
-  width: 96px;
-  height: 60px;
+  width: 88px;
+  height: 55px;
   object-fit: cover;
   border-radius: 6px;
   background: #0b0d11;
@@ -641,17 +625,22 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   min-height: 36px;
   min-width: 72px;
   padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.10);
+  background: #23262f;
   color: #eef1f6;
   font-size: 12px;
 }
-.export-btns button:hover { background: rgba(255, 255, 255, 0.18); }
+.export-btns button svg { width: 14px; height: 14px; }
+.export-btns button:hover { background: #303542; }
 
-/* Protocol Band — code speaks, zero fluff paragraphs */
+/* Protocol Band — layout & Lucide icons speak */
 .protocol-band {
-  margin-top: 48px;
-  padding: 56px 0;
+  margin-top: 20px;
+  padding: 72px 0;
   background: var(--dark);
   color: #f3f5f8;
 }
@@ -663,38 +652,40 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   flex-wrap: wrap;
 }
 .band-head h2 {
-  font-size: clamp(22px, 2.8vw, 30px);
+  font-size: clamp(22px, 2.6vw, 28px);
   letter-spacing: -0.03em;
   font-weight: 600;
 }
 .compat-line {
-  margin-top: 4px;
   font-family: var(--font-mono);
   font-size: 12.5px;
   color: var(--muted-dark);
 }
-.band-head .mono { font-size: 12px; color: var(--muted-dark); }
 
 .tablist {
   display: flex;
-  gap: 20px;
+  gap: 24px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin-top: 18px;
+  margin-top: 24px;
   border-block-end: var(--ux-ring-hairline) solid var(--line-dark);
 }
 .tablist::-webkit-scrollbar { display: none; }
 .tablist button {
   position: relative;
   flex: none;
-  min-height: 42px;
+  min-height: 44px;
   min-width: 48px;
-  padding: 0 4px;
+  padding: 0 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--muted-dark);
   white-space: nowrap;
 }
+.tablist button svg { width: 15px; height: 15px; }
 .tablist button:hover { color: #e6e9ef; }
 .tablist button[aria-selected="true"] { color: var(--white); }
 .tablist button[aria-selected="true"]::after {
@@ -704,31 +695,40 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   border-block-end: 2px solid var(--accent-dark);
 }
 
-.protocol-panels { display: grid; margin-top: 20px; }
+.protocol-panels { display: grid; margin-top: 24px; }
 .protocol-panels > [role="tabpanel"] { grid-area: 1 / 1; min-width: 0; }
 .protocol-layout {
   display: grid;
-  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.45fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.35fr);
+  gap: 32px;
   align-items: start;
 }
-.spec-dl { display: grid; gap: 14px; }
+.spec-dl { display: grid; gap: 16px; }
 .spec-dl div {
   border-block-start: var(--ux-ring-hairline) solid var(--line-dark);
-  padding-block-start: 10px;
+  padding-block-start: 12px;
 }
-.spec-dl dt { font-family: var(--font-mono); font-size: 12.5px; color: var(--white); }
-.spec-dl dd { margin-top: 2px; font-size: 13px; color: var(--muted-dark); }
+.spec-dl dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--white);
+}
+.spec-dl dt svg { width: 14px; height: 14px; color: var(--muted-dark); flex: none; }
+.spec-dl dd { margin-top: 4px; padding-inline-start: 22px; font-size: 13px; color: var(--muted-dark); }
 .protocol-band .code-box pre { max-height: 300px; }
 
-/* Single compact proof & hotkey strip */
+/* Compact proof strip */
 .proof-strip {
-  margin-top: 32px;
-  padding-top: 20px;
+  margin-top: 36px;
+  padding-top: 22px;
   border-block-start: var(--ux-ring-hairline) solid var(--line-dark);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: center;
   gap: 12px 24px;
   font-family: var(--font-mono);
   font-size: 12px;
@@ -736,25 +736,26 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 }
 .proof-strip strong { color: var(--white); font-weight: 600; }
 .proof-strip a {
-  min-height: 36px;
+  min-height: 38px;
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   color: var(--white);
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
+.proof-strip a svg { width: 14px; height: 14px; }
+.proof-strip a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 /* Install & On-Demand Boundaries */
 .install-section {
-  padding: 52px 0 36px;
+  padding: 68px 0 44px;
 }
 .install-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding-block-end: 28px;
+  gap: 20px;
+  padding-block-end: 32px;
   border-block-end: var(--ux-ring-hairline) solid var(--line);
 }
 .install-title h2 { font-size: 24px; font-weight: 650; letter-spacing: -0.03em; }
@@ -763,26 +764,28 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 .dl-btn {
   min-height: 40px;
   min-width: 64px;
-  padding: 0 16px;
+  padding: 0 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   border-radius: var(--ux-radius-inner);
   font-size: 13px;
   font-weight: 500;
 }
+.dl-btn svg { width: 14px; height: 14px; }
 .dl-btn-primary { background: var(--dark); color: var(--white); }
 .dl-btn-primary:hover { background: #262933; }
 .dl-btn-ghost { background: var(--white); color: var(--ink); border: var(--ux-ring-hairline) solid var(--line); }
 .dl-btn-ghost:hover { background: var(--surface); }
 
-/* Single collapsed disclosure for upgrade & honest boundaries (TB-02) */
+/* Single collapsed disclosure (TB-02) */
 .boundary-disclosure {
-  padding: 14px 0;
+  padding: 16px 0;
   border-block-end: var(--ux-ring-hairline) solid var(--line);
 }
 .boundary-disclosure summary {
-  min-height: 38px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -793,14 +796,13 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   color: var(--ink);
 }
 .boundary-disclosure summary::-webkit-details-marker { display: none; }
-.boundary-disclosure summary::after {
-  content: "+";
-  font-family: var(--font-mono);
-  font-size: 18px;
+.boundary-disclosure summary svg {
+  width: 16px;
+  height: 16px;
   color: var(--muted);
   transition: transform var(--ux-dur-snap) var(--ux-ease-out);
 }
-.boundary-disclosure[open] summary::after { transform: rotate(45deg); }
+.boundary-disclosure[open] summary svg { transform: rotate(180deg); }
 .boundary-body {
   padding-top: 12px;
   display: grid;
@@ -813,7 +815,7 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 
 /* Single-line footer */
 .footer {
-  padding: 20px 0 32px;
+  padding-block: 24px 40px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -895,21 +897,22 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
   .tool-sep { display: none; }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 1024px) {
+  .shell, .nav-wrap { padding-inline: 10vw; }
   .stage-grid, .protocol-layout { grid-template-columns: 1fr; }
   .context-pane { border-inline-start: 0; border-block-start: var(--ux-ring-hairline) solid var(--line); }
   .boundary-body { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .shell, .nav-wrap { padding-inline: 18px; }
-  .nav-link { display: none; }
-  .hero { padding: 30px 0 24px; }
+  .shell, .nav-wrap { padding-inline: 20px; }
+  .hero { padding: 36px 0 32px; }
   .hero h1 { font-size: clamp(27px, 7.6vw, 38px); }
-  .hero-sub { font-size: 14px; }
   .hero-dmg { width: 100%; }
   .install-bar { padding-inline-start: 12px; max-width: none; }
   .install-bar code { font-size: 11.5px; }
-  .protocol-band { padding: 40px 0; }
+  .drawing-pane, .context-pane { padding: 14px; }
+  .protocol-band { padding: 48px 0; }
+  .install-section { padding: 48px 0 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -934,7 +937,6 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
         <span>DoraZoom</span>
       </a>
       <div class="nav-right">
-        <a class="nav-link" href="#protocol">协议</a>
         <div class="lang-switch" role="group" aria-label="Language">
           <a href="?lang=zh" data-language="zh" lang="zh-CN" aria-current="true">中</a>
           <span aria-hidden="true">/</span>
@@ -952,19 +954,18 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
           <h1 id="hero-title">
             <span class="circled">圈一笔<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><path d="M196 18C156-2 38 4 14 34-12 68 38 104 128 102 204 100 222 58 192 26 172 8 118 8 64 16"/></svg></span>，成上下文。
           </h1>
-          <p class="hero-sub">圈选界面自动抽字、抹掉密钥，通过 MCP 直接喂给 Cursor / Claude Code / Codex。</p>
 
           <div class="hero-actions">
             <a class="hero-dmg ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-1.4.1-macOS.dmg">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
               <span>下载 macOS</span>
             </a>
             <div class="install-bar" data-ux-single-stroke>
               <code id="brew-cmd"><span class="prompt-glyph" aria-hidden="true">$</span>brew install --cask AdgaiWalker/tap/dorazoom</code>
               <span class="copy">
                 <button type="button" id="primary-cta" class="copy-button ux-btn-squish" command="--copy" commandfor="brew-cmd" aria-label="复制 Homebrew 安装命令">
-                  <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
-                  <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
+                  <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                   <span>复制</span>
                 </button>
                 <span class="copy-tip" role="status"></span>
@@ -972,16 +973,23 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
             </div>
           </div>
 
-          <p class="trust-line">免费 · MIT 开源 · Apple 公证 · 零云端上传 · macOS 14+</p>
-
           <div class="quick-links">
+            <span class="meta-chip">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span>Apple 公证 · 本地零上传</span>
+            </span>
             <button type="button" class="video-trigger" data-video>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
               <span>33s 实录</span>
             </button>
-            <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-Extension-1.4.1.zip">Chrome 扩展</a>
-            <a href="https://github.com/AdgaiWalker/Dorazoom" target="_blank" rel="noreferrer">GitHub 源码</a>
-            <a href="#protocol">MCP 协议</a>
+            <a href="#protocol">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+              <span>MCP</span>
+            </a>
+            <a href="https://github.com/AdgaiWalker/Dorazoom" target="_blank" rel="noreferrer">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
+              <span>MIT</span>
+            </a>
           </div>
         </div>
 
@@ -995,21 +1003,21 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
 
               <div class="toolbar-row">
                 <div class="toolbar" role="toolbar" aria-label="标注工具" data-ux-single-stroke>
-                  <button type="button" class="tool active" data-tool="ellipse" aria-label="画圈" aria-pressed="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="7" transform="rotate(-12 12 12)"/></svg></button>
-                  <button type="button" class="tool" data-tool="pen" aria-label="画笔" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m5 15 10-10 4 4L9 19l-5 1 1-5ZM13 7l4 4"/></svg></button>
-                  <button type="button" class="tool" data-tool="arrow" aria-label="箭头" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
-                  <button type="button" class="tool" data-tool="callout" aria-label="步骤" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10.5 9.5 12.2 8v8M10.4 16h3.4"/></svg></button>
+                  <button type="button" class="tool active" data-tool="ellipse" aria-label="画圈" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></button>
+                  <button type="button" class="tool" data-tool="pen" aria-label="画笔" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
+                  <button type="button" class="tool" data-tool="arrow" aria-label="箭头" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button>
+                  <button type="button" class="tool" data-tool="callout" aria-label="步骤" aria-pressed="false"><svg viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg></button>
                   <span class="tool-sep" aria-hidden="true"></span>
                   <button type="button" class="color active" data-color="#e03c31" style="--swatch:#e03c31" aria-label="红色" aria-pressed="true"></button>
                   <button type="button" class="color" data-color="#2f55d4" style="--swatch:#2f55d4" aria-label="蓝色" aria-pressed="false"></button>
                   <button type="button" class="color" data-color="#b87806" style="--swatch:#b87806" aria-label="金色" aria-pressed="false"></button>
                   <span class="tool-sep" aria-hidden="true"></span>
-                  <button type="button" class="tool" id="undo" aria-label="撤销"><svg viewBox="0 0 24 24"><path d="m8 5-5 5 5 5M3 10h10a6 6 0 0 1 0 12" transform="translate(0 -2)"/></svg></button>
-                  <button type="button" class="tool" id="clear" aria-label="清空"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6M14 10v6"/></svg></button>
+                  <button type="button" class="tool" id="undo" aria-label="撤销"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+                  <button type="button" class="tool" id="clear" aria-label="清空"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
                 </div>
 
-                <div class="canvas-meta">
-                  <button type="button" id="add-example">加一圈</button>
+                <div class="canvas-meta" aria-label="标注数量">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
                   <span class="ux-tabular" data-tabular id="annotation-count">1</span>
                 </div>
               </div>
@@ -1017,7 +1025,7 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
 
             <aside class="context-pane" aria-label="实时协议输出">
               <div class="pane-top">
-                <span>~/.personal-context/events.jsonl</span>
+                <span class="pane-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/></svg><span>events.jsonl</span></span>
                 <span class="live-pill">live · 0600</span>
               </div>
 
@@ -1031,9 +1039,9 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
   },
   "intent": "annotate.copy",
   "focus": {
-    "emphasized_text": ["502 Timeout", "重试请求"],
+    "emphasized_text": ["502 Timeout", "重试"],
     "surrounding_text": "KEY=[REDACTED_API_KEY]",
-    "typed_notes": ["超时改成 8s 并加 3 次重试"],
+    "typed_notes": ["超时改 8s 并重试"],
     "callouts": [],
     "gesture_kinds": ["ellipse"]
   },
@@ -1041,23 +1049,26 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
 }</code></pre>
                 <span class="copy">
                   <button type="button" class="copy-button ux-btn-squish" command="--copy" commandfor="live-event-json" aria-label="复制事件 JSON">
-                    <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
-                    <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
+                    <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                   </button>
                   <span class="copy-tip" role="status"></span>
                 </span>
               </div>
 
               <div class="note-row">
-                <input type="text" id="prompt-text" class="note-input" maxlength="240" aria-label="补充意图" value="超时改成 8s 并加 3 次重试">
-                <button type="button" class="btn-export ux-btn-squish" id="generate">复制给 AI</button>
+                <input type="text" id="prompt-text" class="note-input" maxlength="240" aria-label="补充意图" value="超时改 8s 并重试">
+                <button type="button" class="btn-export ux-btn-squish" id="generate">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg>
+                  <span id="generate-label">复制给 AI</span>
+                </button>
               </div>
 
               <div class="export-drawer" id="export-drawer" hidden>
-                <img id="attachment-image" width="96" height="60" alt="导出的标注图">
+                <img id="attachment-image" width="88" height="55" alt="导出的标注图">
                 <div class="export-btns">
-                  <button type="button" id="copy-image">复制图</button>
-                  <button type="button" id="save-image">存 PNG</button>
+                  <button type="button" id="copy-image"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg><span>复制图</span></button>
+                  <button type="button" id="save-image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>存 PNG</span></button>
                 </div>
               </div>
             </aside>
@@ -1069,26 +1080,23 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
     <section class="protocol-band" id="protocol" aria-labelledby="protocol-title">
       <div class="shell">
         <div class="band-head">
-          <div>
-            <h2 id="protocol-title">开放协议与 MCP</h2>
-            <p class="compat-line">适配 Cursor · Claude Code · Codex · Antigravity</p>
-          </div>
-          <span class="mono">⌃2 圈画 · D 脱敏 · ⏎ 裁切交接 · ⌘⇧L 7天分享</span>
+          <h2 id="protocol-title">开放协议与 MCP</h2>
+          <span class="compat-line">Cursor · Claude Code · Codex · Antigravity</span>
         </div>
 
         <div class="tablist" role="tablist" aria-label="协议与接入">
-          <button type="button" role="tab" id="tab-mcp" aria-selected="true">MCP</button>
-          <button type="button" role="tab" id="tab-schema" aria-selected="false" tabindex="-1">personal-context/v1</button>
-          <button type="button" role="tab" id="tab-http" aria-selected="false" tabindex="-1">HTTP</button>
+          <button type="button" role="tab" id="tab-mcp" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg><span>MCP</span></button>
+          <button type="button" role="tab" id="tab-schema" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>personal-context/v1</span></button>
+          <button type="button" role="tab" id="tab-http" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/><path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/><path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/></svg><span>HTTP</span></button>
         </div>
 
         <div class="protocol-panels">
           <div role="tabpanel" id="panel-mcp" aria-labelledby="tab-mcp" tabindex="0">
             <div class="protocol-layout">
               <dl class="spec-dl">
-                <div><dt>dorazoom_get_latest_capture</dt><dd>最新标注图与 DOM / CSS 上下文</dd></div>
-                <div><dt>dorazoom_get_timeline</dt><dd>Episode 聚类 · Scene Flow · ±15s 跨模态对齐</dd></div>
-                <div><dt>audit.jsonl (0600)</dt><dd>每次 Agent 读取留痕，写前 6 类脱敏 + 屏蔽密码管理器</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg><span>dorazoom_get_latest_capture</span></dt><dd>标注图 + DOM / CSS</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg><span>dorazoom_get_timeline</span></dt><dd>时间线 · ±15s 跨模态</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg><span>audit.jsonl · 0600</span></dt><dd>读取留痕 · 6 类脱敏</dd></div>
               </dl>
               <div class="code-box" data-ux-single-stroke>
                 <pre role="region" aria-label="MCP 接入命令" tabindex="0"><code id="code-mcp"># Cursor / Claude / Codex / Antigravity
@@ -1107,9 +1115,9 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
           <div role="tabpanel" id="panel-schema" aria-labelledby="tab-schema" hidden="until-found">
             <div class="protocol-layout">
               <dl class="spec-dl">
-                <div><dt>O_APPEND ≤ 3800B</dt><dd>低于 PIPE_BUF，多进程无锁原子追加</dd></div>
-                <div><dt>0700 / 0600</dt><dd>零 SQLite、零后台监控、零云端上传</dd></div>
-                <div><dt>AI 接入护栏</dt><dd>给 Agent 的只读查询提示词自带禁明文底线</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>O_APPEND ≤ 3800B</span></dt><dd>多进程无锁原子落盘</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>0700 / 0600</span></dt><dd>纯本地文件 · 零云端</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>AI 只读护栏</span></dt><dd>禁明文凭据</dd></div>
               </dl>
               <div class="code-box" data-ux-single-stroke>
                 <pre role="region" id="ai-mcp-prompt" data-ai-prompt aria-label="给 Agent 的安全查询提示词" tabindex="0"><code id="code-schema">调用 dorazoom_get_timeline(since_hours=24, limit=5) 总结当前工作流。
@@ -1125,9 +1133,9 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
           <div role="tabpanel" id="panel-http" aria-labelledby="tab-http" hidden="until-found">
             <div class="protocol-layout">
               <dl class="spec-dl">
-                <div><dt>127.0.0.1:47831</dt><dd>供语音、CLI 与 Chrome / Edge 扩展写入</dd></div>
-                <div><dt>Origin 403</dt><dd>拒绝网页跨域写入，自动脱敏并过滤黑名单应用</dd></div>
-                <div><dt>±15s 对齐</dt><dd>把同一时刻的语音与圈画配对给 Agent</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg><span>127.0.0.1:47831</span></dt><dd>语音 · CLI · 扩展写入</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg><span>Origin 403</span></dt><dd>拦截网页跨域</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>±15s 对齐</span></dt><dd>语音与圈画配对</dd></div>
               </dl>
               <div class="code-box" data-ux-single-stroke>
                 <pre role="region" aria-label="HTTP 接入命令" tabindex="0"><code id="code-http">curl -X POST http://127.0.0.1:47831/context/events \
@@ -1143,8 +1151,8 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
         </div>
 
         <div class="proof-strip">
-          <span class="ux-tabular" data-tabular><strong>6</strong> 类密钥本地脱敏 · <strong>0</strong> 明文泄露 · <strong>~140ms</strong> 本地提取 · <strong>0</strong> 外部依赖 · <strong>MIT</strong> 开源</span>
-          <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/mcp/PERSONAL_CONTEXT_PROTOCOL.md" target="_blank" rel="noreferrer">协议全文 ↗</a>
+          <span class="ux-tabular" data-tabular><strong>6</strong> 类脱敏 · <strong>0</strong> 泄露 · <strong>~140ms</strong> · <strong>0</strong> 依赖</span>
+          <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/mcp/PERSONAL_CONTEXT_PROTOCOL.md" target="_blank" rel="noreferrer"><span>协议全文</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
         </div>
       </div>
     </section>
@@ -1154,19 +1162,19 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
         <div class="install-row">
           <div class="install-title">
             <h2 id="install-title">DoraZoom 1.4.1</h2>
-            <p class="mono">macOS 14+ · Universal (arm64 / x86_64) · Apple Notarized · MIT</p>
+            <p class="mono">macOS 14+ · Universal · Apple Notarized · MIT</p>
           </div>
           <div class="dl-group">
-            <a class="dl-btn dl-btn-primary ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-1.4.1-macOS.dmg">DMG</a>
+            <a class="dl-btn dl-btn-primary ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-1.4.1-macOS.dmg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>DMG</span></a>
             <a class="dl-btn dl-btn-ghost ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-1.4.1-macOS.zip">ZIP</a>
-            <a class="dl-btn dl-btn-ghost ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-Extension-1.4.1.zip">扩展 ZIP</a>
+            <a class="dl-btn dl-btn-ghost ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-Extension-1.4.1.zip">扩展</a>
             <a class="dl-btn dl-btn-ghost ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/SHA256SUMS.txt">SHA-256</a>
             <a class="dl-btn dl-btn-ghost ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.4.1">说明</a>
           </div>
         </div>
 
         <details class="boundary-disclosure" id="upgrade-details">
-          <summary>升级提示与边界</summary>
+          <summary><span>升级与边界</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
           <div class="boundary-body" id="upgrade-body">
             <div><strong>从 v1.4.0 升级</strong>：先用上方 DMG 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖一次，之后应用内自动更新恢复。</div>
             <div><strong>脱敏边界</strong>：本地 OCR 覆盖 6 类常见密钥/联系信息并屏蔽密码管理器；自定义隐私请配合手动模糊。</div>
@@ -1208,10 +1216,8 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
   const translations = {
     'DoraZoom — 圈一笔，成上下文': 'DoraZoom — Circle once. Feed AI.',
     '圈选界面自动抽字、抹掉密钥，通过 MCP 直接喂给 Cursor / Claude Code / Codex。Apple 公证、MIT 开源、本地零云端上传。': 'Circle any UI to extract text, auto-redact secrets, and feed Cursor, Claude Code, or Codex via MCP. Apple Notarized, MIT, local-only.',
-    '圈选界面自动抽字、抹掉密钥，通过 MCP 直接喂给 Cursor / Claude Code / Codex。': 'Circle any UI to extract text, redact secrets, and feed Cursor / Claude Code / Codex.',
     '跳到画布': 'Skip to canvas',
     'DoraZoom 首页': 'DoraZoom home',
-    '协议': 'Protocol',
     '圈一笔': 'Circle once',
     '，成上下文。': '. Feed AI.',
     '下载 macOS': 'Download macOS',
@@ -1219,13 +1225,11 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     '复制': 'Copy',
     '已复制': 'Copied',
     '复制失败': 'Failed',
-    '免费 · MIT 开源 · Apple 公证 · 零云端上传 · macOS 14+': 'Free · MIT · Apple Notarized · Local-only · macOS 14+',
+    'Apple 公证 · 本地零上传': 'Apple Notarized · Local-only',
     '33s 实录': '33s Demo',
-    'Chrome 扩展': 'Chrome Ext',
-    'GitHub 源码': 'GitHub',
-    'MCP 协议': 'MCP',
     '拖动画圈': 'Drag to circle',
     '标注工具': 'Tools',
+    '标注数量': 'Marks',
     '画圈': 'Circle',
     '画笔': 'Pen',
     '箭头': 'Arrow',
@@ -1235,45 +1239,40 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     '金色': 'Gold',
     '撤销': 'Undo',
     '清空': 'Clear',
-    '加一圈': '+ Circle',
     '实时协议输出': 'Live protocol output',
     '复制事件 JSON': 'Copy event JSON',
     '补充意图': 'Note',
-    '超时改成 8s 并加 3 次重试': 'Raise timeout to 8s + 3 retries',
+    '超时改 8s 并重试': 'Set 8s timeout + retry',
     '复制给 AI': 'Copy for AI',
-    '刷新并复制': 'Refresh & Copy',
+    '刷新并复制': 'Refresh',
     '已复制上下文给 AI': 'Context copied for AI',
     '导出的标注图': 'Exported PNG',
     '复制图': 'Copy PNG',
     '存 PNG': 'Save PNG',
     '开放协议与 MCP': 'Open Protocol & MCP',
-    '适配 Cursor · Claude Code · Codex · Antigravity': 'Works with Cursor · Claude Code · Codex · Antigravity',
-    '⌃2 圈画 · D 脱敏 · ⏎ 裁切交接 · ⌘⇧L 7天分享': '⌃2 Mark · D Redact · ⏎ Crop & MCP · ⌘⇧L 7d Link',
     '协议与接入': 'Protocol tabs',
-    '最新标注图与 DOM / CSS 上下文': 'Latest PNG + DOM/CSS context',
-    'Episode 聚类 · Scene Flow · ±15s 跨模态对齐': 'Episodes · Scene Flow · ±15s cross-modal sync',
-    '每次 Agent 读取留痕，写前 6 类脱敏 + 屏蔽密码管理器': 'Logged reads · 6-class redaction · blocks password managers',
+    '标注图 + DOM / CSS': 'PNG + DOM / CSS',
+    '时间线 · ±15s 跨模态': 'Timeline · ±15s sync',
+    '读取留痕 · 6 类脱敏': 'Audit log · 6-class redaction',
     '复制 MCP 命令': 'Copy MCP commands',
-    '低于 PIPE_BUF，多进程无锁原子追加': 'Lock-free atomic append under PIPE_BUF',
-    '零 SQLite、零后台监控、零云端上传': 'No SQLite, no background watch, no cloud',
-    'AI 接入护栏': 'Safe Agent prompt',
-    '给 Agent 的只读查询提示词自带禁明文底线': 'Read-only prompt with explicit no-secrets guard',
+    '多进程无锁原子落盘': 'Lock-free atomic append',
+    '纯本地文件 · 零云端': 'Local files · zero cloud',
+    'AI 只读护栏': 'Read-only guard',
+    '禁明文凭据': 'No plaintext secrets',
     '复制安全提示词': 'Copy safe prompt',
-    '供语音、CLI 与 Chrome / Edge 扩展写入': 'Ingest for voice, CLI, and Chrome/Edge extension',
-    '拒绝网页跨域写入，自动脱敏并过滤黑名单应用': 'Blocks web origins · auto-redacts · blocks password managers',
+    '语音 · CLI · 扩展写入': 'Voice · CLI · Extension',
+    '拦截网页跨域': 'Blocks web origins',
     '±15s 对齐': '±15s Sync',
-    '把同一时刻的语音与圈画配对给 Agent': 'Pairs speech and visual marks from the same moment',
+    '语音与圈画配对': 'Pairs speech & marks',
     '复制 HTTP 命令': 'Copy HTTP command',
     '需要支持画布的浏览器。': 'Canvas support required.',
-    '类密钥本地脱敏 ·': 'secret classes redacted ·',
-    '明文泄露 ·': 'plaintext leaks ·',
-    '本地提取 ·': 'local extract ·',
-    '外部依赖 ·': 'external deps ·',
-    '开源': 'open source',
-    '协议全文 ↗': 'Full Spec ↗',
-    '扩展 ZIP': 'Ext ZIP',
+    '类脱敏 ·': 'redacted ·',
+    '泄露 ·': 'leaks ·',
+    '依赖': 'deps',
+    '协议全文': 'Full Spec',
+    '扩展': 'Ext',
     '说明': 'Notes',
-    '升级提示与边界': 'Upgrade & Boundaries',
+    '升级与边界': 'Upgrade & Boundaries',
     '从 v1.4.0 升级': 'From v1.4.0',
     '：先用上方 DMG 或 ': ': install once via DMG or ',
     ' 覆盖一次，之后应用内自动更新恢复。': ' so in-app updates work again.',
@@ -1296,9 +1295,9 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     'HTTP 接入命令': 'HTTP ingest command',
     '关闭视频': 'Close video',
     '下载视频': 'Download video',
-    '重试请求': 'Retry',
-    '编辑配置': 'Edit config',
-    'D · 本地已自动脱敏': 'D · Auto-redacted',
+    '重试': 'Retry',
+    '配置': 'Config',
+    'D · 已脱敏': 'D · Redacted',
     '已复制图': 'PNG copied',
     '已保存': 'Saved',
     'DoraZoom-标注.png': 'DoraZoom-mark.png',
@@ -1484,7 +1483,7 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
   const font = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif';
   const monoFont = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
   let tool = 'ellipse', color = '#e03c31', drawing = null, draggingCallout = null, pointerId = null;
-  let marks = [{ type: 'ellipse', color: '#e03c31', points: [{ x: 396, y: 106 }, { x: 662, y: 158 }] }];
+  let marks = [{ type: 'ellipse', color: '#e03c31', points: [{ x: 398, y: 90 }, { x: 660, y: 145 }] }];
   let revision = 0, exportRevision = -1, exportBlob = null, exportUrl = null;
   const promptInput = $('#prompt-text');
   const defaultNote = promptInput.value;
@@ -1528,43 +1527,37 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
   }
   function drawBase() {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#f8f9fb'; ctx.fillRect(0, 0, W, 36);
+    ctx.fillStyle = '#f8f9fb'; ctx.fillRect(0, 0, W, 38);
     ctx.strokeStyle = '#eceef2'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, 36); ctx.lineTo(W, 36); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 38); ctx.lineTo(W, 38); ctx.stroke();
     for (let i = 0; i < 3; i++) {
-      ctx.beginPath(); ctx.fillStyle = '#d3d7df'; ctx.arc(17 + i * 12, 18, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.fillStyle = '#d3d7df'; ctx.arc(19 + i * 12, 19, 3, 0, Math.PI * 2); ctx.fill();
     }
-    roundRect(220, 7, 280, 22, 5, '#eef0f4');
-    drawText('api.acme.dev / webhooks', 360, 22, 10.5, '#6c7380', 500, 'center', monoFont);
+    roundRect(220, 8, 280, 22, 5, '#eef0f4');
+    drawText('api.acme.dev / webhooks', 360, 23, 10.5, '#6c7380', 500, 'center', monoFont);
 
-    drawText('acme.dev', 48, 72, 17, '#15171c', 700, 'left', monoFont);
-    drawText('Logs', 524, 71, 11, '#8f96a3', 500);
-    drawText('Webhooks', 568, 71, 11, '#15171c', 600);
-    drawText('Keys', 640, 71, 11, '#8f96a3', 500);
+    // Card 1: Failing Webhook (clear visual focus)
+    roundRect(48, 74, 624, 118, 12, '#ffffff', '#e4e7ee');
+    drawText('POST /v1/webhooks', 72, 122, 15.5, '#15171c', 650, 'left', monoFont);
+    roundRect(412, 99, 118, 36, 18, '#ffefed', '#f5c2bc');
+    drawText('502 Timeout', 471, 121, 12.5, '#c93329', 650, 'center', monoFont);
+    roundRect(544, 99, 104, 36, 8, '#15171c');
+    drawText(t('重试'), 596, 121, 12.5, '#ffffff', 550, 'center');
+    drawText('timeout: 3000ms · retry: 1', 72, 166, 12, '#7a828f', 400, 'left', monoFont);
 
-    // Card 1: Failing Webhook Incident
-    roundRect(48, 92, 624, 112, 10, '#ffffff', '#e4e7ee');
-    drawText('POST /v1/webhooks/orders', 68, 134, 14, '#15171c', 650, 'left', monoFont);
-    roundRect(408, 113, 112, 34, 17, '#ffefed', '#f5c2bc');
-    drawText('502 Timeout', 464, 134, 12, '#c93329', 650, 'center', monoFont);
-    roundRect(534, 113, 118, 34, 7, '#15171c');
-    drawText(t('重试请求'), 593, 134, 12, '#ffffff', 550, 'center');
-    drawText('timeout_ms: 3000  ·  retry_limit: 1  ·  region: us-east', 68, 178, 11.5, '#68707d', 400, 'left', monoFont);
+    // Card 2: Fail-Closed Auto-Redacted Secret
+    roundRect(48, 212, 624, 100, 12, '#f8f9fb', '#e4e7ee');
+    drawText('WEBHOOK_SECRET', 72, 246, 12.5, '#4a5260', 600, 'left', monoFont);
+    drawText(t('D · 已脱敏'), 648, 246, 12, '#1f8a4c', 600, 'right');
+    roundRect(72, 262, 236, 34, 7, '#15171c');
+    drawText('[REDACTED_API_KEY]', 190, 283, 12.5, '#6ee7a8', 600, 'center', monoFont);
 
-    // Card 2: Fail-Closed Auto-Redacted Secret Row
-    roundRect(48, 220, 624, 96, 10, '#f8f9fb', '#e4e7ee');
-    drawText('WEBHOOK_SECRET', 68, 250, 12, '#4a5260', 600, 'left', monoFont);
-    drawText(t('D · 本地已自动脱敏'), 652, 250, 11.5, '#1f8a4c', 600, 'right');
-    roundRect(68, 265, 232, 32, 6, '#15171c');
-    drawText('[REDACTED_API_KEY]', 184, 285, 12.5, '#6ee7a8', 600, 'center', monoFont);
-    drawText('0 plaintext bytes · fail-closed', 316, 285, 11.5, '#68707d', 400, 'left', monoFont);
-
-    // Card 3: Queue Config Row
-    roundRect(48, 332, 624, 76, 10, '#ffffff', '#e4e7ee');
-    drawText('Fallback Queue', 68, 364, 13.5, '#1c212b', 600);
-    drawText('dead_letter: disabled  ·  backoff: linear', 68, 388, 11.5, '#68707d', 400, 'left', monoFont);
-    roundRect(544, 351, 108, 36, 7, '#f2f4f7', '#e5e8ee');
-    drawText(t('编辑配置'), 598, 373, 11.5, '#4a5260', 500, 'center');
+    // Card 3: Low-contrast Secondary Config Row
+    roundRect(48, 332, 624, 72, 12, '#ffffff', '#eceef2');
+    drawText('Fallback Queue', 72, 364, 13.5, '#4a5260', 550);
+    drawText('dead_letter: off', 72, 386, 11.5, '#8b93a1', 400, 'left', monoFont);
+    roundRect(560, 350, 88, 36, 7, '#f2f4f7', '#e5e8ee');
+    drawText(t('配置'), 604, 372, 12, '#5d626d', 500, 'center');
   }
   function drawMark(mark) {
     const first = mark.points[0], last = mark.points[mark.points.length - 1];
@@ -1598,12 +1591,12 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
   }
 
   const regions = [
-    { label: '502 Timeout', box: [408, 113, 520, 147] },
-    { label: en ? 'Retry' : '重试请求', box: [534, 113, 652, 147] },
-    { label: 'POST /v1/webhooks/orders', box: [68, 114, 360, 150] },
-    { label: 'timeout_ms: 3000 · retry_limit: 1', box: [68, 164, 480, 194] },
-    { label: 'KEY=[REDACTED_API_KEY]', box: [68, 230, 520, 306] },
-    { label: en ? 'Fallback Queue · Edit config' : 'Fallback Queue · 编辑配置', box: [68, 340, 652, 398] },
+    { label: '502 Timeout', box: [412, 99, 530, 135] },
+    { label: en ? 'Retry' : '重试', box: [544, 99, 648, 135] },
+    { label: 'POST /v1/webhooks', box: [72, 100, 320, 136] },
+    { label: 'timeout: 3000ms · retry: 1', box: [72, 152, 420, 180] },
+    { label: 'KEY=[REDACTED_API_KEY]', box: [72, 224, 520, 304] },
+    { label: en ? 'Fallback Queue · Config' : 'Fallback Queue · 配置', box: [72, 340, 648, 396] },
   ];
   const overlap = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
   const markBox = (m) => {
@@ -1657,7 +1650,7 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
   }
   function invalidate() {
     revision++;
-    if (exportBlob) $('#generate').textContent = t('刷新并复制');
+    if (exportBlob) $('#generate-label').textContent = t('刷新并复制');
     render();
   }
   function getPoint(e) {
@@ -1670,7 +1663,7 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
 
   new ResizeObserver(([entry]) => {
     const compact = entry.contentRect.width < 460;
-    const next = compact ? { x: 40, y: 84, width: 640, height: 244 } : { x: 0, y: 0, width: W, height: H };
+    const next = compact ? { x: 40, y: 66, width: 640, height: 256 } : { x: 0, y: 0, width: W, height: H };
     if (next.width === viewport.width) return;
     drawing = null; draggingCallout = null;
     if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
@@ -1714,18 +1707,22 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     if (e.pointerId !== pointerId) return;
     if (draggingCallout) {
       if (cancel) draggingCallout.mark.points[0] = draggingCallout.origin;
-      draggingCallout = null; pointerId = null; invalidate(); return;
+      draggingCallout = null; pointerId = null; invalidate();
+      if (!cancel) makeExport().catch(() => {});
+      return;
     }
     if (!drawing) return;
+    let added = false;
     if (!cancel) {
-      if (drawing.type === 'callout') marks.push(drawing);
+      if (drawing.type === 'callout') { marks.push(drawing); added = true; }
       else {
         const a = drawing.points[0], b = drawing.points[drawing.points.length - 1];
-        if (Math.hypot(b.x - a.x, b.y - a.y) > 3 || drawing.points.length > 3) marks.push(drawing);
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 3 || drawing.points.length > 3) { marks.push(drawing); added = true; }
       }
       if (marks.length > 150) marks.shift();
     }
     drawing = null; pointerId = null; invalidate();
+    if (added) makeExport().catch(() => {});
   }
   canvas.addEventListener('pointerup', (e) => finishDraw(e));
   canvas.addEventListener('pointercancel', (e) => finishDraw(e, true));
@@ -1749,13 +1746,24 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     });
   }));
   const addExample = () => {
-    marks.push({ type: 'ellipse', color, points: [{ x: 396, y: 106 }, { x: 662, y: 158 }] });
+    marks.push({ type: 'ellipse', color, points: [{ x: 398, y: 90 }, { x: 660, y: 145 }] });
     $('#canvas-hint').classList.add('used');
     invalidate();
+    makeExport().catch(() => {});
   };
-  $('#undo').addEventListener('click', () => { if (marks.length) { marks.pop(); invalidate(); } });
-  $('#clear').addEventListener('click', () => { marks = []; drawing = null; draggingCallout = null; pointerId = null; invalidate(); });
-  $('#add-example').addEventListener('click', addExample);
+  $('#undo').addEventListener('click', () => {
+    if (!marks.length) return;
+    marks.pop();
+    invalidate();
+    if (!marks.length) { $('#export-drawer').hidden = true; $('#generate-label').textContent = t('复制给 AI'); }
+    else if (exportBlob) makeExport().catch(() => {});
+  });
+  $('#clear').addEventListener('click', () => {
+    marks = []; drawing = null; draggingCallout = null; pointerId = null;
+    $('#export-drawer').hidden = true;
+    $('#generate-label').textContent = t('复制给 AI');
+    invalidate();
+  });
   canvas.addEventListener('keydown', (e) => {
     if (['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); setTool({ 1: 'ellipse', 2: 'pen', 3: 'arrow', 4: 'callout' }[e.key]); }
     if (e.key === 'Enter') { e.preventDefault(); addExample(); }
@@ -1774,7 +1782,7 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     exportBlob = blob; exportUrl = URL.createObjectURL(blob); exportRevision = captured;
     $('#attachment-image').src = exportUrl;
     $('#export-drawer').hidden = false;
-    $('#generate').textContent = t('刷新并复制');
+    $('#generate-label').textContent = t('刷新并复制');
     return blob;
   }
   const saveBlob = (blob) => {
