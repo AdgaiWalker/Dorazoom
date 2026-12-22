@@ -117,6 +117,7 @@ struct AppSettings: Equatable, Sendable {
     var saveSnipToDirectory: Bool
     var snipSaveDirectory: String
     var rememberAppHabits: Bool = true
+    var autoRegisterAISkills: Bool = true
 
     static let zoomLevels: [CGFloat] = [1.25, 1.5, 1.75, 2.0, 3.0, 4.0]
 
@@ -143,7 +144,8 @@ struct AppSettings: Equatable, Sendable {
         recordShortcutKeys: false, recordNoiseCancellation: false, microphoneDeviceID: "",
         webcamEnabled: false, webcamDeviceID: "", webcamPosition: 3, webcamSize: 1, webcamShape: 0,
         copySnipToClipboardOnSave: true, includeWindowShadow: true,
-        saveSnipToDirectory: false, snipSaveDirectory: "", rememberAppHabits: true
+        saveSnipToDirectory: false, snipSaveDirectory: "", rememberAppHabits: true,
+        autoRegisterAISkills: true
     )
 
     /// Symmetric pairwise hotkey conflict check across all active slots.
@@ -217,7 +219,8 @@ final class UserDefaultsSettingsStore: SettingsStore {
         ("recordShortcutKeys", \.recordShortcutKeys), ("recordNoiseCancellation", \.recordNoiseCancellation),
         ("webcamEnabled", \.webcamEnabled), ("copySnipToClipboardOnSave", \.copySnipToClipboardOnSave),
         ("includeWindowShadow", \.includeWindowShadow), ("saveSnipToDirectory", \.saveSnipToDirectory),
-        ("rememberAppHabits", \.rememberAppHabits)
+        ("rememberAppHabits", \.rememberAppHabits),
+        ("autoRegisterAISkills", \.autoRegisterAISkills)
     ] }
     private static var intFields: [(String, WritableKeyPath<AppSettings, Int>)] {
         AppSettings.HotKeySlot.allCases.map { ($0.defaultsCodeKey, $0.codeKeyPath) } + [

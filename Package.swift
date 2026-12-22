@@ -14,7 +14,7 @@ let coreSwiftSettings: [SwiftSetting] = isStoreBuild
 
 // `PasteTapBridge` is the C event-tap primitive behind the Control+V
 // compatibility path. It is part of both distribution flavors.
-let coreDependencies: [Target.Dependency] = ["PasteTapBridge"]
+let coreDependencies: [Target.Dependency] = ["DoraZoomContextCore", "PasteTapBridge"]
 
 let package = Package(
     name: "ZoomItMac",
@@ -23,12 +23,19 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
+        .library(name: "DoraZoomContextCore", targets: ["DoraZoomContextCore"]),
         .library(name: "PasteTapBridge", targets: ["PasteTapBridge"]),
         .library(name: "ZoomItMacCore", targets: ["ZoomItMacCore"]),
+        .executable(name: "dorazoom", targets: ["dorazoom"]),
         .executable(name: "ZoomIt", targets: ["ZoomIt"]),
         .executable(name: "ZoomItMacSelfTest", targets: ["ZoomItMacSelfTest"])
     ],
     targets: [
+        .target(
+            name: "DoraZoomContextCore",
+            path: "Sources/DoraZoomContextCore",
+            swiftSettings: coreSwiftSettings
+        ),
         .target(
             name: "PasteTapBridge",
             path: "Sources/PasteTapBridge",
@@ -42,6 +49,14 @@ let package = Package(
                 .process("Resources")
             ],
             swiftSettings: coreSwiftSettings
+        ),
+        .executableTarget(
+            name: "dorazoom",
+            dependencies: ["DoraZoomContextCore"],
+            path: "Sources/DoraZoomCLI",
+            swiftSettings: [
+                .enableUpcomingFeature("StrictConcurrency")
+            ]
         ),
         .executableTarget(
             name: "ZoomIt",
@@ -67,6 +82,14 @@ let package = Package(
             name: "ZoomItMacSelfTest",
             dependencies: ["ZoomItMacCore"],
             path: "Sources/ZoomItMacSelfTest",
+            swiftSettings: [
+                .enableUpcomingFeature("StrictConcurrency")
+            ]
+        ),
+        .testTarget(
+            name: "DoraZoomContextCoreTests",
+            dependencies: ["DoraZoomContextCore"],
+            path: "Tests/DoraZoomContextCoreTests",
             swiftSettings: [
                 .enableUpcomingFeature("StrictConcurrency")
             ]

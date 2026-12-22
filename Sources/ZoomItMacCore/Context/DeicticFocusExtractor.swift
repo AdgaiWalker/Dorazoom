@@ -1,39 +1,6 @@
 import CoreGraphics
+@_exported import DoraZoomContextCore
 import Foundation
-
-struct DeicticCalloutFocus: Codable, Equatable, Sendable {
-    var step: Int
-    var targetText: String
-
-    enum CodingKeys: String, CodingKey {
-        case step
-        case targetText = "target_text"
-    }
-}
-
-struct DeicticFocusResult: Codable, Equatable, Sendable {
-    var emphasizedText: [String]
-    var typedNotes: [String]
-    var callouts: [DeicticCalloutFocus]
-    var gestureKinds: [String]
-    var surroundingText: String
-
-    enum CodingKeys: String, CodingKey {
-        case emphasizedText = "emphasized_text"
-        case typedNotes = "typed_notes"
-        case callouts
-        case gestureKinds = "gesture_kinds"
-        case surroundingText = "surrounding_text"
-    }
-
-    static let empty = DeicticFocusResult(
-        emphasizedText: [],
-        typedNotes: [],
-        callouts: [],
-        gestureKinds: [],
-        surroundingText: ""
-    )
-}
 
 /// Dual-plane token-level deictic focus extractor.
 ///
@@ -45,7 +12,7 @@ struct DeicticFocusResult: Codable, Equatable, Sendable {
 ///    corridor, and numbered callout neighborhood.
 enum DeicticFocusExtractor {
     static let privacyPaddingPt: CGFloat = 6.0
-    static let maxSurroundingChars = 360
+    static let maxSurroundingChars = DeicticFocusResult.maxSurroundingChars
 
     static func extract(
         cleanImage: CGImage,

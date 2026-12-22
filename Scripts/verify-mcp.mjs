@@ -12,6 +12,41 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 const MCP_SCRIPT = path.join(REPO_ROOT, "mcp", "dorazoom-mcp.mjs");
 
+function resolveMcpCommand() {
+  const binOverride = process.env.DORAZOOM_MCP_BIN?.trim() ?? "";
+  if (!binOverride) {
+    return {
+      bin: process.execPath,
+      args: [MCP_SCRIPT],
+      hasOverride: false,
+      isNative: false,
+    };
+  }
+  const rawArgs = process.env.DORAZOOM_MCP_ARGS?.trim() ?? "";
+  let args = [];
+  if (rawArgs.length > 0) {
+    if (rawArgs.startsWith("[")) {
+      const parsed = JSON.parse(rawArgs);
+      assert.ok(
+        Array.isArray(parsed) && parsed.every((a) => typeof a === "string"),
+        "DORAZOOM_MCP_ARGS JSON value must be an array of strings"
+      );
+      args = parsed;
+    } else {
+      args = rawArgs.split(/\s+/).filter(Boolean);
+    }
+  }
+  const isNodeOverride = /^node(\.exe)?$/i.test(path.basename(binOverride));
+  return {
+    bin: binOverride,
+    args,
+    hasOverride: true,
+    isNative: !isNodeOverride,
+  };
+}
+
+const MCP_CMD = resolveMcpCommand();
+
 // Minimal valid 1x1 transparent PNG (67 bytes).
 const TINY_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
@@ -189,7 +224,7 @@ class McpStdioClient {
 }
 
 function spawnMcpServer(spoolDir, port, extraArgs = [], contextDir = null) {
-  const child = spawn(process.execPath, [MCP_SCRIPT, ...extraArgs], {
+  const child = spawn(MCP_CMD.bin, [...MCP_CMD.args, ...extraArgs], {
     env: {
       ...process.env,
       DORAZOOM_HANDOFF_DIR: spoolDir,
@@ -209,10 +244,11 @@ async function main() {
   };
 
   // 1. Verify executable bit and --print-config.
-  const stat = fs.statSync(MCP_SCRIPT);
-  assert.ok((stat.mode & 0o111) !== 0, "mcp/dorazoom-mcp.mjs must be executable (+x)");
+  const targetBinary = MCP_CMD.hasOverride ? MCP_CMD.bin : MCP_SCRIPT;
+  const stat = fs.statSync(targetBinary);
+  assert.ok((stat.mode & 0o111) !== 0, `${targetBinary} must be executable (+x)`);
 
-  const cfgRun = spawnSync(process.execPath, [MCP_SCRIPT, "--print-config"], {
+  const cfgRun = spawnSync(MCP_CMD.bin, [...MCP_CMD.args, "--print-config"], {
     encoding: "utf8",
   });
   assert.equal(cfgRun.status, 0, `--print-config exited ${cfgRun.status}: ${cfgRun.stderr}`);
@@ -220,7 +256,28 @@ async function main() {
   assert.ok(cfgRun.stdout.includes("claude mcp add"), "Missing Claude Code CLI snippet");
   assert.ok(cfgRun.stdout.includes("~/.codex/config.toml"), "Missing Codex TOML snippet");
   assert.ok(cfgRun.stdout.includes("Antigravity"), "Missing Antigravity snippet");
-  assert.ok(cfgRun.stdout.includes(MCP_SCRIPT), "Resolved script path missing in --print-config");
+  if (MCP_CMD.isNative) {
+    assert.ok(
+      cfgRun.stdout.includes(MCP_CMD.bin) ||
+        cfgRun.stdout.includes(path.resolve(MCP_CMD.bin)) ||
+        cfgRun.stdout.includes("Contents/Helpers/dorazoom"),
+      "Native helper path missing in --print-config"
+    );
+    assert.ok(
+      !cfgRun.stdout.includes("dorazoom-mcp.mjs"),
+      "Native --print-config must not reference dorazoom-mcp.mjs"
+    );
+    assert.ok(
+      !cfgRun.stdout.toLowerCase().includes("git clone"),
+      "Native --print-config must not contain 'git clone'"
+    );
+    assert.ok(
+      !/\bnode\b/i.test(cfgRun.stdout),
+      "Native --print-config must not reference node"
+    );
+  } else {
+    assert.ok(cfgRun.stdout.includes(MCP_SCRIPT), "Resolved script path missing in --print-config");
+  }
   pass("--print-config prints Cursor, Claude Code, Codex, and Antigravity snippets");
 
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dorazoom-mcp-verify-"));
@@ -520,7 +577,7 @@ async function main() {
     pass("dorazoom_clear_captures empties spool and reports removed count");
 
     // 13. Verify --help CLI & Chrome extension POST /handoff -> ~/.personal-context/events.jsonl mirroring.
-    const helpRes = spawnSync(process.execPath, [MCP_SCRIPT, "--help"], { encoding: "utf8" });
+    const helpRes = spawnSync(MCP_CMD.bin, [...MCP_CMD.args, "--help"], { encoding: "utf8" });
     assert.equal(helpRes.status, 0, "--help must exit 0");
     assert.ok((helpRes.stdout || "").includes("dorazoom_get_timeline"), "--help output missing dorazoom_get_timeline");
 
@@ -795,7 +852,7 @@ async function main() {
     pass("POST /context/events enforces Origin/blacklist/redaction and dorazoom_get_timeline clusters episodes with ±15s cross-modal alignment");
 
     // 16. Verify --stats CLI reports privacy-safe aggregate metrics.
-    const statsRes = spawnSync(process.execPath, [MCP_SCRIPT, "--stats"], {
+    const statsRes = spawnSync(MCP_CMD.bin, [...MCP_CMD.args, "--stats"], {
       encoding: "utf8",
       env: { ...process.env, PERSONAL_CONTEXT_DIR: contextDir },
     });

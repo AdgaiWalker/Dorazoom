@@ -1,0 +1,299 @@
+import CryptoKit
+import Darwin
+import Foundation
+import XCTest
+@testable import DoraZoomContextCore
+
+final class Phase2Tests: XCTestCase {
+    private func makeTempDir(prefix: String = "dz-p2") -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(prefix)-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        return dir
+    }
+
+    private func makeExecutableHelper(in bundleURL: URL) throws -> URL {
+        let helper = SkillSelfRegistrar.helperURL(forBundleURL: bundleURL)
+        try FileManager.default.createDirectory(at: helper.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\necho 1.5.0\n".utf8).write(to: helper)
+        try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: Int16(0o755))], ofItemAtPath: helper.path)
+        return helper
+    }
+
+    // MARK: - AC-08 / AC-09 / AC-10 / AC-11 / AC-12 / AC-13 / AC-15 / AC-16
+
+    func testHostProbingGeminiDedupIdempotencyUpgradeAndUninstall() throws {
+        let home = makeTempDir(prefix: "dz-home")
+        let fm = FileManager.default
+        // Pre-create ONLY .claude, .codex, .agents, .gemini/config (NO .gemini/skills, .cursor, .windsurf, .config/opencode)
+        for rel in [".claude", ".codex", ".agents", ".gemini/config"] {
+            try fm.createDirectory(at: home.appendingPathComponent(rel), withIntermediateDirectories: true)
+        }
+        let cliPath = "/Applications/DoraZoom.app/Contents/Helpers/dorazoom"
+
+        // AC-08 & AC-09: First sync
+        let r1 = SkillSelfRegistrar.sync(cliPath: cliPath, version: "1.4.1", homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(r1.syncedCount, 4)
+        for rel in [".claude/skills/dorazoom/SKILL.md", ".codex/skills/dorazoom/SKILL.md", ".agents/skills/dorazoom/SKILL.md", ".gemini/config/skills/dorazoom/SKILL.md"] {
+            XCTAssertTrue(fm.fileExists(atPath: home.appendingPathComponent(rel).path), "Missing \(rel)")
+        }
+        for absent in [".gemini/skills", ".cursor", ".windsurf", ".config/opencode"] {
+            XCTAssertFalse(fm.fileExists(atPath: home.appendingPathComponent(absent).path), "Must not create \(absent)")
+        }
+
+        // AC-10: Idempotent zero-write (same inode & mtime)
+        let target = home.appendingPathComponent(".claude/skills/dorazoom/SKILL.md")
+        var st1 = stat()
+        XCTAssertEqual(stat(target.path, &st1), 0)
+        Thread.sleep(forTimeInterval: 1.05)
+        let r2 = SkillSelfRegistrar.sync(cliPath: cliPath, version: "1.4.1", homeDirectoryURL: home, environment: [:])
+        XCTAssertTrue(r2.targets.allSatisfy { $0.action == .upToDate })
+        var st2 = stat()
+        XCTAssertEqual(stat(target.path, &st2), 0)
+        XCTAssertEqual(st1.st_ino, st2.st_ino)
+        XCTAssertEqual(st1.st_mtimespec.tv_sec, st2.st_mtimespec.tv_sec)
+
+        // AC-11: Version upgrade atomic overwrite with zero .tmp-* leftovers
+        let old = SkillSelfRegistrar.renderShellMarkdown(version: "1.4.0", cliPath: cliPath).content
+        try old.write(to: target, atomically: true, encoding: .utf8)
+        let r3 = SkillSelfRegistrar.sync(cliPath: cliPath, version: "1.5.0", homeDirectoryURL: home, environment: [:])
+        let claudeRes = try XCTUnwrap(r3.targets.first { $0.hostID == "claude" })
+        XCTAssertEqual(claudeRes.action, .updated)
+        let dirContents = try fm.contentsOfDirectory(atPath: target.deletingLastPathComponent().path)
+        XCTAssertFalse(dirContents.contains { $0.hasPrefix(".tmp-") })
+
+        // AC-15: Uninstall removes managed files & empty dorazoom/ dirs, leaves unrelated files intact
+        let unrelated = home.appendingPathComponent(".claude/skills/other-skill/SKILL.md")
+        try fm.createDirectory(at: unrelated.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "keep me".write(to: unrelated, atomically: true, encoding: .utf8)
+
+        let un = SkillSelfRegistrar.uninstall(homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(un.targets.filter { $0.action == .removed }.count, 4)
+        XCTAssertFalse(fm.fileExists(atPath: target.deletingLastPathComponent().path))
+        XCTAssertTrue(fm.fileExists(atPath: unrelated.path))
+        XCTAssertEqual(un.symlinkState, .removed)
+    }
+
+    func testUserOwnedFilesAndSymlinksNeverOverwrittenOrDeleted() throws {
+        let home = makeTempDir(prefix: "dz-red")
+        let fm = FileManager.default
+        let claudeSkill = home.appendingPathComponent(".claude/skills/dorazoom/SKILL.md")
+        let codexSkill = home.appendingPathComponent(".codex/skills/dorazoom/SKILL.md")
+        let customTarget = home.appendingPathComponent("my-custom-skill.md")
+        try fm.createDirectory(at: claudeSkill.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createDirectory(at: codexSkill.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "# User Custom\nDo not touch.\n".write(to: claudeSkill, atomically: true, encoding: .utf8)
+        try "# Linked Custom\n".write(to: customTarget, atomically: true, encoding: .utf8)
+        try fm.createSymbolicLink(at: codexSkill, withDestinationURL: customTarget)
+
+        let r = SkillSelfRegistrar.sync(cliPath: "/Applications/DoraZoom.app/Contents/Helpers/dorazoom", homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(r.targets.first { $0.hostID == "claude" }?.action, .skippedUserOwned)
+        XCTAssertEqual(r.targets.first { $0.hostID == "codex" }?.action, .skippedUserOwned)
+
+        _ = SkillSelfRegistrar.uninstall(homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(try String(contentsOf: claudeSkill, encoding: .utf8), "# User Custom\nDo not touch.\n")
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: codexSkill.path), customTarget.path)
+    }
+
+    func testCLISymlinkUpdateAndConflictProtection() throws {
+        let home = makeTempDir(prefix: "dz-sym")
+        let fm = FileManager.default
+        let linkURL = SkillSelfRegistrar.defaultSymlinkURL(homeDirectoryURL: home)
+        let cli1 = "/Applications/DoraZoom.app/Contents/Helpers/dorazoom"
+        let cli2 = "\(home.path)/Applications/DoraZoom.app/Contents/Helpers/dorazoom"
+
+        // 1. Missing -> linked
+        let r1 = SkillSelfRegistrar.sync(cliPath: cli1, homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(r1.symlinkState, .linked)
+        XCTAssertFalse(r1.cliSymlinkConflict)
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: linkURL.path), cli1)
+
+        // 2. Old DoraZoom symlink -> atomically updated
+        let r2 = SkillSelfRegistrar.sync(cliPath: cli2, homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(r2.symlinkState, .linked)
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: linkURL.path), cli2)
+
+        // 3. Regular user script -> conflict, never overwritten
+        try fm.removeItem(at: linkURL)
+        try "#!/bin/sh\necho user-script\n".write(to: linkURL, atomically: true, encoding: .utf8)
+        let r3 = SkillSelfRegistrar.sync(cliPath: cli1, homeDirectoryURL: home, environment: [:])
+        XCTAssertEqual(r3.symlinkState, .conflict)
+        XCTAssertTrue(r3.cliSymlinkConflict)
+        XCTAssertTrue(try String(contentsOf: linkURL, encoding: .utf8).contains("user-script"))
+    }
+
+    func testAllEligibilityGuardsAndCustomSkillDirs() throws {
+        let home = makeTempDir(prefix: "dz-guards")
+        let fm = FileManager.default
+        let stableApp = home.appendingPathComponent("Applications/DoraZoom.app")
+        _ = try makeExecutableHelper(in: stableApp)
+
+        let blockedPaths = [
+            "/Volumes/DoraZoom/DoraZoom.app",
+            "/private/var/folders/xx/AppTranslocation/abc/DoraZoom.app",
+            home.appendingPathComponent("Downloads/DoraZoom.app").path,
+            home.appendingPathComponent("Desktop/DoraZoom.app").path,
+            "/tmp/repo/.build/DoraZoom Dev.app",
+            "/tmp/DerivedData/DoraZoom.app"
+        ]
+        for p in blockedPaths {
+            let reason = SkillSelfRegistrar.eligibilitySkipReason(
+                autoRegisterEnabled: true,
+                isSilentTestMode: false,
+                bundleURL: URL(fileURLWithPath: p),
+                bundleIdentifier: "com.duola.dorazoom",
+                homeDirectoryURL: home,
+                environment: [:]
+            )
+            XCTAssertNotNil(reason, "Path must be blocked: \(p)")
+        }
+
+        // Dev bundle ID blocked unless overridden
+        XCTAssertEqual(
+            SkillSelfRegistrar.eligibilitySkipReason(
+                autoRegisterEnabled: true,
+                isSilentTestMode: false,
+                bundleURL: stableApp,
+                bundleIdentifier: SkillSelfRegistrar.devBundleIdentifier,
+                homeDirectoryURL: home,
+                environment: [:]
+            ),
+            "dev_bundle_identifier"
+        )
+        XCTAssertNil(
+            SkillSelfRegistrar.eligibilitySkipReason(
+                autoRegisterEnabled: true,
+                isSilentTestMode: false,
+                bundleURL: stableApp,
+                bundleIdentifier: SkillSelfRegistrar.devBundleIdentifier,
+                homeDirectoryURL: home,
+                environment: ["DORAZOOM_ALLOW_DEV_SKILL_SYNC": "1"]
+            )
+        )
+
+        // AC-16: DORAZOOM_SKILL_DIRS
+        let a = home.appendingPathComponent("customA")
+        let b = home.appendingPathComponent("customB")
+        let env = ["DORAZOOM_SKILL_DIRS": "\(a.path):\(b.path)"]
+        let synced = SkillSelfRegistrar.sync(cliPath: "/Applications/DoraZoom.app/Contents/Helpers/dorazoom", homeDirectoryURL: home, environment: env)
+        XCTAssertEqual(synced.syncedCount, 2)
+        XCTAssertTrue(fm.fileExists(atPath: a.appendingPathComponent("dorazoom/SKILL.md").path))
+        XCTAssertTrue(fm.fileExists(atPath: b.appendingPathComponent("dorazoom/SKILL.md").path))
+        _ = SkillSelfRegistrar.uninstall(homeDirectoryURL: home, environment: env)
+        XCTAssertFalse(fm.fileExists(atPath: a.appendingPathComponent("dorazoom/SKILL.md").path))
+        XCTAssertFalse(fm.fileExists(atPath: b.appendingPathComponent("dorazoom/SKILL.md").path))
+    }
+
+    // MARK: - AC-17 / AC-19 / AC-20
+
+    func testThinShellFrontmatterHashAndGuideBudgets() throws {
+        let rendered = SkillSelfRegistrar.renderShellMarkdown(
+            version: "1.4.1",
+            cliPath: "/Applications/DoraZoom.app/Contents/Helpers/dorazoom"
+        )
+        XCTAssertLessThanOrEqual(Data(rendered.content.utf8).count, SkillSelfRegistrar.maxShellBytes)
+        let parsed = try XCTUnwrap(SkillSelfRegistrar.parseFrontmatter(rendered.content))
+        XCTAssertEqual(parsed.fields["name"], "dorazoom")
+        XCTAssertEqual(parsed.fields["managed_by"], "dorazoom")
+        XCTAssertEqual(parsed.fields["schema"], "dorazoom-skill-shell/v1")
+        XCTAssertEqual(parsed.fields["version"], "1.4.1")
+        XCTAssertEqual(parsed.fields["content_sha256"], rendered.bodySHA256)
+        XCTAssertEqual(SkillSelfRegistrar.sha256Hex(of: parsed.body), rendered.bodySHA256)
+
+        // AC-20: Live status never leaks raw text
+        let ctxDir = makeTempDir(prefix: "dz-ctx")
+        let handoffDir = makeTempDir(prefix: "dz-ho")
+        let canary = "UNIQUE_PRIVATE_CANARY_TOKEN_987654"
+        PersonalContextStore.append(
+            tStart: Date(),
+            scene: PersonalContextScene(appID: "com.apple.Terminal", appName: "Terminal", windowTitle: canary),
+            intent: "circle_highlight",
+            focus: DeicticFocusResult(emphasizedText: [canary], typedNotes: [], callouts: [], gestureKinds: ["ellipse"], surroundingText: canary),
+            directoryURL: ctxDir
+        )
+
+        for topic in SkillGuideTopic.allCases {
+            let guide = SkillGuideRenderer.render(topic: topic, handoffDir: handoffDir, contextDir: ctxDir)
+            XCTAssertTrue(guide.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(SkillGuideRenderer.sentinelLine))
+            XCTAssertFalse(guide.contains(canary), "Guide must never leak private text")
+            if topic == .core {
+                XCTAssertLessThanOrEqual(guide.count, SkillGuideRenderer.maxCoreChars)
+                XCTAssertTrue(guide.contains("1 events"))
+            }
+        }
+    }
+
+    // MARK: - AC-23 Timeline Clustering, Cross-Modal Alignment & Dedup
+
+    func testTimelineAnalyzerClustersEpisodesAlignsSpeechAndDedupsSnip() {
+        let base = Date(timeIntervalSince1970: 1_765_724_000)
+        func iso(_ offsetSec: TimeInterval) -> String {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return f.string(from: base.addingTimeInterval(offsetSec))
+        }
+
+        let e1 = PersonalContextEvent(
+            schema: "personal-context/v1", id: "e1", tStart: iso(0), tEnd: iso(1),
+            modality: "visual_focus", producer: "dorazoom.macos",
+            scene: PersonalContextScene(appID: "com.todesktop.cursor", appName: "Cursor"),
+            intent: "circle_highlight",
+            focus: DeicticFocusResult(emphasizedText: ["AuthService"], typedNotes: [], callouts: [], gestureKinds: ["ellipse"], surroundingText: "line")
+        )
+        let e2 = PersonalContextEvent(
+            schema: "personal-context/v1", id: "e2", tStart: iso(8), tEnd: iso(9),
+            modality: "speech", producer: "voice.local",
+            scene: PersonalContextScene(appID: "com.todesktop.cursor", appName: "Cursor"),
+            intent: "voice.note",
+            focus: DeicticFocusResult(emphasizedText: [], typedNotes: ["check token refresh"], callouts: [], gestureKinds: [], surroundingText: "")
+        )
+        // Episode 2 (>5 min later), legacy plain snip with redundant emphasized_text
+        let e3 = PersonalContextEvent(
+            schema: "personal-context/v1", id: "e3", tStart: iso(600), tEnd: iso(601),
+            modality: "visual_focus", producer: "dorazoom.macos",
+            scene: PersonalContextScene(appID: "com.apple.Safari", appName: "Safari"),
+            intent: "snip.copy",
+            focus: DeicticFocusResult(emphasizedText: ["DUP_EMPH"], typedNotes: [], callouts: [], gestureKinds: ["snip_region"], surroundingText: "docs page")
+        )
+
+        let analysis = TimelineAnalyzer.analyze(events: [e1, e2, e3], episodeGapMinutes: 5, alignWindowSeconds: 15)
+        XCTAssertEqual(analysis.episodes.count, 2)
+        XCTAssertEqual(analysis.alignmentsByEventID["e1"]?.first?.eventID, "e2")
+        XCTAssertEqual(analysis.alignmentsByEventID["e2"]?.first?.eventID, "e1")
+
+        let md = TimelineAnalyzer.formatMarkdown(events: [e1, e2, e3], contextDir: URL(fileURLWithPath: "/tmp/ctx"))
+        XCTAssertTrue(md.contains("### Episode 1"))
+        XCTAssertTrue(md.contains("### Episode 2"))
+        XCTAssertTrue(md.contains("Aligned speech"))
+        XCTAssertFalse(md.contains("DUP_EMPH"))
+
+        let stats = TimelineAnalyzer.formatStats(directoryURL: makeTempDir(prefix: "dz-empty"))
+        XCTAssertTrue(stats.contains("Personal Context Kernel Stats"))
+        XCTAssertTrue(stats.contains("Episodes (5m)"))
+    }
+
+    // MARK: - AC-25: 50 Red-Team Secrets
+
+    func testRedTeam50SecretsZeroLeakage() {
+        var secrets: [String] = []
+        for i in 0..<6 { secrets.append("sk-proj-RedTeamKey\(i)AbCdEfGhIjKlMnOpQrSt") }
+        for i in 0..<6 { secrets.append("sk-ant-api03-RedTeam\(i)AbCdEfGhIjKlMnOp") }
+        for i in 0..<6 { secrets.append("ghp_RedTeamGitHubToken\(i)1234567890abcd") }
+        for i in 0..<6 { secrets.append("AKIAIOSFODNN7REDTM0\(i)") }
+        for i in 0..<6 { secrets.append("AIzaSyARedTeamGoogleKey1234567890abcd0\(i)") }
+        for i in 0..<5 { secrets.append("xoxb-123456789\(i)-9876543210-redteamABC") }
+        for i in 0..<5 { secrets.append("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2Vy\(i)MDAwIn0.signature\(i)ABCDEFGHIJ") }
+        for i in 0..<5 { secrets.append("redteam.user\(i)@example.org") }
+        for i in 0..<5 { secrets.append("+86 1380013800\(i)") }
+        XCTAssertEqual(secrets.count, 50)
+
+        var leaked = 0
+        for secret in secrets {
+            let res = SecretTextRedactor.redactText("prefix \(secret) suffix")
+            if res.redacted.contains(secret) || res.count == 0 {
+                leaked += 1
+            }
+        }
+        XCTAssertEqual(leaked, 0, "Red-team secret leakage must be 0/50")
+    }
+}

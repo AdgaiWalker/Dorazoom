@@ -29,6 +29,7 @@ fi
 FORBIDDEN_SYMBOLS=(
     "DemoTypeController"
     "AppControllerC13startDemoType"
+    "SkillSelfRegistrar"
 )
 
 # Present in any real build. Release archives may strip the normal symbol table,
@@ -68,6 +69,13 @@ for symbol in "${REQUIRED_SYMBOLS[@]}"; do
         echo "ok:   $symbol present"
     fi
 done
+
+if [[ -e "$APP_PATH/Contents/Helpers/dorazoom" ]]; then
+    echo "FAIL: store archive must not contain Contents/Helpers/dorazoom" >&2
+    failed=1
+else
+    echo "ok:   Contents/Helpers/dorazoom absent"
+fi
 
 if (( failed != 0 )); then
     echo "" >&2

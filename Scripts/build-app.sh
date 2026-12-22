@@ -128,9 +128,11 @@ swift build -c "$CONFIGURATION" $arch_flags $swift_define_flags
 BIN_DIR="$(swift build -c "$CONFIGURATION" $arch_flags $swift_define_flags --show-bin-path)"
 
 rm -rf "$APP_PATH"
-mkdir -p "$APP_PATH/Contents/MacOS" "$APP_PATH/Contents/Resources"
+mkdir -p "$APP_PATH/Contents/MacOS" "$APP_PATH/Contents/Helpers" "$APP_PATH/Contents/Resources"
 
 cp "$BIN_DIR/ZoomIt" "$APP_PATH/Contents/MacOS/$APP_EXECUTABLE_NAME"
+cp "$BIN_DIR/dorazoom" "$APP_PATH/Contents/Helpers/dorazoom"
+chmod 0755 "$APP_PATH/Contents/Helpers/dorazoom"
 # Copy the SwiftPM-generated resources directly into Contents/Resources.
 # A code-signed .app may only contain Contents/ at its root, so the nested
 # ZoomItMac_ZoomItMacCore.bundle cannot live at the app root (codesign fails
@@ -244,23 +246,28 @@ cat > "$APP_PATH/Contents/Info.plist" <<PLIST
 PLIST
 
 if [[ "$SIGN_IDENTITY" == "-" ]]; then
-    # Ad-hoc sign the completed bundle so macOS privacy services see the real
-    # CFBundleIdentifier and sealed bundle layout. The explicit designated
-    # requirement keeps local TCC grants stable across rebuilds without using a
-    # signing certificate. The .dev bundle id keeps this grant separate from the
-    # daily-use app so the two never fight over one TCC record.
-    # Entitlements are embedded even for ad-hoc builds so local
-    # hardened-runtime tests can still reach the camera and microphone.
-    codesign --force --deep --sign - \
+    # Inside-out least-privilege ad-hoc signing:
+    # 1. Sign Contents/Helpers/dorazoom FIRST with zero sensitive entitlements
+    #    (no camera/microphone) and its own designated requirement.
+    codesign --force --sign - \
+        --identifier "$BUNDLE_ID.cli" \
+        --requirements "=designated => identifier \"$BUNDLE_ID.cli\"" \
+        "$APP_PATH/Contents/Helpers/dorazoom" >/dev/null
+    # 2. Sign the outer .app WITHOUT --deep so the helper's zero-entitlement
+    #    signature is preserved.
+    codesign --force --sign - \
         --entitlements "$ENTITLEMENTS" \
         --requirements "=designated => identifier \"$BUNDLE_ID\"" \
         "$APP_PATH" >/dev/null
 else
-    # Official build: sign with the provided Developer ID identity and enable
-    # the hardened runtime so the app can be notarized. codesign derives the
-    # designated requirement from the certificate, so the TCC grant stays
-    # stable across signed updates. The entitlements grant camera/microphone
-    # access under the hardened runtime.
+    # Official build inside-out least-privilege signing:
+    # 1. Sign Contents/Helpers/dorazoom FIRST with Hardened Runtime and NO
+    #    camera/microphone entitlements.
+    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" \
+        --identifier "$BUNDLE_ID.cli" \
+        "$APP_PATH/Contents/Helpers/dorazoom" >/dev/null
+    # 2. Sign the outer .app with Developer ID identity, Hardened Runtime, and
+    #    app entitlements (never --deep, keeping notarization compliant).
     codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" \
         --entitlements "$ENTITLEMENTS" \
         "$APP_PATH" >/dev/null

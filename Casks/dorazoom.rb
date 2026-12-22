@@ -15,6 +15,7 @@ cask "dorazoom" do
   depends_on macos: ">= :sonoma"
 
   app "DoraZoom.app"
+  binary "#{appdir}/DoraZoom.app/Contents/Helpers/dorazoom"
 
   zap trash: [
     "~/Library/Application Support/com.duola.dorazoom",

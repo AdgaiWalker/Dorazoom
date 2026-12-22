@@ -15,6 +15,9 @@ private final class SettingsUIState: ObservableObject {
     @Published var recordingSlot: AppSettings.HotKeySlot?
     @Published var permissionPlan: PermissionCenterPlan?
     @Published var contextStats: PersonalContextStats
+#if !DORAZOOM_APP_STORE
+    @Published var skillSyncReport: SkillSyncReport?
+#endif
     weak var controller: SettingsWindowController?
 
     init(settings: AppSettings, permissionPlan: PermissionCenterPlan?, contextStats: PersonalContextStats = PersonalContextStore.stats()) {
@@ -92,6 +95,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     func show(section: SettingsNavigationSectionID? = nil) {
         settings = settingsStore.load(); permissionPlan = permissionPlanProvider?()
         refreshContextStatsAsync()
+#if !DORAZOOM_APP_STORE
+        refreshSkillStatusAsync()
+#endif
         if window == nil { window = makeWindow() }
         guard let window else { return }
         Self.ensureUsableFrame(window, defaultContentSize: NSSize(width: 860, height: 640), minimumContentSize: NSSize(width: 760, height: 520))
@@ -122,6 +128,64 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         PersonalContextStore.clear()
         uiState.contextStats = .empty
     }
+
+#if !DORAZOOM_APP_STORE
+    func setAutoRegisterAISkills(_ enabled: Bool) {
+        mutate { $0.autoRegisterAISkills = enabled }
+        let bundleURL = Bundle.main.bundleURL
+        let bundleID = Bundle.main.bundleIdentifier
+        let version = AppInfo.version
+        Task.detached(priority: .utility) { [weak self] in
+            let report: SkillSyncReport
+            if enabled {
+                report = SkillSelfRegistrar.syncIfEligible(
+                    autoRegisterEnabled: true,
+                    isSilentTestMode: AppPresentation.isSilentTestMode,
+                    bundleURL: bundleURL,
+                    bundleIdentifier: bundleID,
+                    version: version
+                )
+            } else {
+                report = AppPresentation.isSilentTestMode
+                    ? .skipped(reason: "silent_test_mode", version: version, cliPath: SkillSelfRegistrar.helperURL(forBundleURL: bundleURL).path, symlinkPath: SkillSelfRegistrar.defaultSymlinkURL().path)
+                    : SkillSelfRegistrar.uninstall()
+            }
+            await MainActor.run { [weak self] in
+                self?.uiState.skillSyncReport = report
+            }
+        }
+    }
+
+    func syncAISkillsNow() {
+        let bundleURL = Bundle.main.bundleURL
+        let bundleID = Bundle.main.bundleIdentifier
+        let version = AppInfo.version
+        let enabled = settings.autoRegisterAISkills
+        Task.detached(priority: .utility) { [weak self] in
+            let report = SkillSelfRegistrar.syncIfEligible(
+                autoRegisterEnabled: enabled,
+                isSilentTestMode: AppPresentation.isSilentTestMode,
+                bundleURL: bundleURL,
+                bundleIdentifier: bundleID,
+                version: version
+            )
+            await MainActor.run { [weak self] in
+                self?.uiState.skillSyncReport = report
+            }
+        }
+    }
+
+    private func refreshSkillStatusAsync() {
+        let cliPath = SkillSelfRegistrar.helperURL(forBundleURL: Bundle.main.bundleURL).path
+        let version = AppInfo.version
+        Task.detached(priority: .utility) { [weak self] in
+            let report = SkillSelfRegistrar.status(expectedCLIPath: cliPath, version: version)
+            await MainActor.run { [weak self] in
+                self?.uiState.skillSyncReport = report
+            }
+        }
+    }
+#endif
 
     private func refreshContextStatsAsync() {
         contextStatsGeneration &+= 1
@@ -547,6 +611,30 @@ private struct SettingsSectionBodyView: View {
         }
     }
 
+#if !DORAZOOM_APP_STORE
+    private var aiSkillSummary: String {
+        guard state.settings.autoRegisterAISkills else {
+            return L("settings.ai_skill.summary_disabled", "Auto-registration is off")
+        }
+        guard let report = state.skillSyncReport else {
+            return L("settings.ai_skill.summary_none", "No AI tools synced yet")
+        }
+        if !report.eligible, let reason = report.skipReason {
+            return AppLocalization.format("settings.ai_skill.summary_skipped", defaultValue: "Skipped (%@)", reason)
+        }
+        let names = report.syncedDisplayNames
+        if names.isEmpty {
+            return L("settings.ai_skill.summary_none", "No AI tools synced yet")
+        }
+        return AppLocalization.format(
+            "settings.ai_skill.summary_synced",
+            defaultValue: "Synced %d AI tool(s): %@",
+            names.count,
+            names.joined(separator: ", ")
+        )
+    }
+#endif
+
     @ViewBuilder private var advancedSection: some View {
         SettingsCard(title: L("status_menu.live_zoom", "Live Zoom")) {
             HStack { Text(L("settings.live_zoom.shortcut", "Live Zoom shortcut:")); shortcutButton(.live, 140) }
@@ -575,6 +663,24 @@ private struct SettingsSectionBodyView: View {
                 Button(L("settings.context.clear", "Clear Local History")) { controller.clearPersonalContext() }
                     .controlSize(.small)
                     .accessibilityIdentifier("settings.context.clear")
+            }
+        }
+        SettingsCard(title: L("settings.ai_skill.title", "AI Skill Auto-Registration")) {
+            Toggle(
+                L("settings.ai_skill.toggle", "Auto-register DoraZoom Skill for local AI tools on launch"),
+                isOn: Binding(
+                    get: { state.settings.autoRegisterAISkills },
+                    set: { controller.setAutoRegisterAISkills($0) }
+                )
+            )
+            .accessibilityIdentifier("settings.aiSkill.autoRegister")
+            HStack(spacing: 12) {
+                secondaryText(aiSkillSummary)
+                    .accessibilityIdentifier("settings.aiSkill.summary")
+                Spacer()
+                Button(L("settings.ai_skill.sync_now", "Sync Now")) { controller.syncAISkillsNow() }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("settings.aiSkill.syncNow")
             }
         }
 #endif

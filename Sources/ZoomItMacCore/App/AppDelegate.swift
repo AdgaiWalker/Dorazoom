@@ -13,6 +13,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var permissionDragGuideController: PermissionDragGuidePanelController?
 #if !DORAZOOM_APP_STORE
     private var updateController: AppUpdateController?
+    private var lastSkillSyncReport: SkillSyncReport?
 #endif
     private var permissionPlanProvider: (() -> PermissionCenterPlan)?
     private var settingsProvider: (() -> AppSettings)?
@@ -179,6 +180,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.presentInitialLauncherIfNeeded(isLoginItemLaunch: isLoginLaunch)
 #if !DORAZOOM_APP_STORE
             updater.checkInBackgroundIfDue()
+            if saved.autoRegisterAISkills && !AppPresentation.isSilentTestMode {
+                let bundleURL = Bundle.main.bundleURL
+                let bundleID = Bundle.main.bundleIdentifier
+                let version = AppInfo.version
+                Task.detached(priority: .utility) { [weak self] in
+                    let report = SkillSelfRegistrar.syncIfEligible(
+                        autoRegisterEnabled: true,
+                        isSilentTestMode: false,
+                        bundleURL: bundleURL,
+                        bundleIdentifier: bundleID,
+                        version: version
+                    )
+                    await MainActor.run { [weak self] in
+                        self?.lastSkillSyncReport = report
+                    }
+                }
+            }
 #endif
         }
     }
