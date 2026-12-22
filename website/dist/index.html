@@ -386,8 +386,7 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   color: var(--muted);
 }
 .quick-links .meta-chip svg { width: 15px; height: 15px; color: var(--ok); }
-.quick-links a,
-.quick-links button {
+.quick-links a {
   min-height: 38px;
   min-width: 38px;
   padding-inline: 6px;
@@ -399,10 +398,7 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   transition: color var(--ux-dur-snap) var(--ux-ease-out);
 }
 .quick-links svg { width: 14px; height: 14px; }
-.quick-links a:hover,
-.quick-links button:hover { color: var(--ink); }
-.quick-links .video-trigger { color: var(--ink); font-weight: 500; }
-.quick-links .video-trigger svg { color: var(--accent); }
+.quick-links a:hover { color: var(--ink); }
 
 /* ============================================================
    Authentic Native macOS Desktop Stage (CleanShot X / Screen Studio Craft)
@@ -688,7 +684,7 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
   background: var(--dark-surface);
   overflow: hidden;
 }
-.ai-body .code-box { flex: 1; min-height: 288px; }
+.ai-body .code-box { flex: 1; min-height: 296px; }
 .code-box pre {
   margin: 0;
   padding-block: 12px;
@@ -1020,45 +1016,6 @@ code, pre, kbd, .mono { font-family: var(--font-mono); }
 }
 .footer-links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
-/* Native Modal Video Dialog */
-dialog {
-  padding: 0;
-  border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--ux-radius-outer);
-  max-width: 920px;
-  width: calc(100% - 28px);
-  max-height: 90dvh;
-  background: var(--dark);
-  color: var(--white);
-  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55);
-}
-dialog:modal { overscroll-behavior: contain; }
-dialog::backdrop {
-  background: rgba(10, 12, 18, 0.72);
-  backdrop-filter: blur(8px);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-.dialog-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 14px;
-}
-.dialog-head h1 { font-size: 13px; font-weight: 500; }
-.dialog-head button {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: rgba(255, 255, 255, 0.10);
-  color: var(--white);
-}
-.dialog-head button svg { width: 16px; height: 16px; }
-.dialog-head button:hover { background: rgba(255, 255, 255, 0.20); }
-dialog video { width: 100%; display: block; max-height: 74dvh; background: #000; }
-
 /* Toast */
 .toast {
   position: fixed;
@@ -1124,7 +1081,7 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
   <header class="header">
     <div class="nav-wrap">
       <a class="brand" href="#" aria-label="DoraZoom 首页">
-        <img src="assets/dorazoom-icon.png" width="24" height="24" alt="">
+        <img src="data:image/png;base64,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" width="24" height="24" alt="">
         <span>DoraZoom</span>
       </a>
       <div class="nav-right">
@@ -1169,13 +1126,13 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
               <span>Apple 公证 · 零上传</span>
             </span>
-            <button type="button" class="video-trigger" data-video>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-              <span>33s 实录</span>
-            </button>
             <a href="#protocol">
               <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
               <span>Cursor · Claude · Codex</span>
+            </a>
+            <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-Extension-1.4.1.zip">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.315 8.685a.98.98 0 0 1 .837-.276c.47.07.802.48.968.925a2.501 2.501 0 1 0 3.214-3.214c-.446-.166-.855-.497-.925-.968a.979.979 0 0 1 .276-.837l1.61-1.61a2.404 2.404 0 0 1 1.705-.707c.618 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg>
+              <span>Chrome 扩展</span>
             </a>
             <a href="https://github.com/AdgaiWalker/Dorazoom" target="_blank" rel="noreferrer">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
@@ -1218,20 +1175,24 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
                   <div class="context-chip">
                     <span id="chip-summary">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                      <span id="chip-text">1 处密钥已涂黑</span>
+                      <span id="chip-text">Cursor ← 1 处密钥已涂黑</span>
                     </span>
                     <span class="ux-tabular" data-tabular id="annotation-count">1 圈</span>
                   </div>
 
                   <div class="code-box" data-ux-single-stroke>
                     <pre role="region" aria-label="AI 接收的实时上下文" tabindex="0"><code id="live-event-json">{
-  "target": "Cursor · dorazoom-mcp",
-  "window": "localhost:3000 / checkout",
-  "focused_text": ["502 Timeout", "重试"],
-  "context": "STRIPE_KEY=[REDACTED_API_KEY]",
-  "note": "把超时改成 8s 并加 3 次重试",
-  "gestures": ["ellipse"],
-  "redacted": 1
+  "schema": "personal-context/v1",
+  "scene": {
+    "window_title": "localhost:3000/checkout"
+  },
+  "focus": {
+    "emphasized_text": ["502 Timeout", "重试"],
+    "surrounding_text": "[REDACTED_API_KEY]",
+    "typed_notes": ["超时改 8s 并加 3 次重试"],
+    "gesture_kinds": ["ellipse"]
+  },
+  "redacted_count": 1
 }</code></pre>
                     <span class="copy">
                       <button type="button" class="copy-button ux-btn-squish" command="--copy" commandfor="live-event-json" aria-label="复制上下文 JSON">
@@ -1243,7 +1204,7 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
                   </div>
 
                   <div class="note-row">
-                    <input type="text" id="prompt-text" class="note-input" maxlength="240" aria-label="给 AI 的一句补充" value="把超时改成 8s 并加 3 次重试">
+                    <input type="text" id="prompt-text" class="note-input" maxlength="240" aria-label="给 AI 的一句补充" value="超时改 8s 并加 3 次重试">
                     <button type="button" class="btn-export ux-btn-squish" id="generate">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg>
                       <span id="generate-label">复制给 AI</span>
@@ -1338,14 +1299,11 @@ dialog video { width: 100%; display: block; max-height: 74dvh; background: #000;
               <dl class="spec-dl">
                 <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg><span>dorazoom_get_latest_capture</span></dt><dd>最新标注图 + DOM / CSS</dd></div>
                 <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg><span>dorazoom_get_timeline</span></dt><dd>近期操作时间线 · 0600 落盘</dd></div>
-                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg><span>audit.jsonl</span></dt><dd>每次 Agent 读取留痕</dd></div>
+                <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg><span>audit.jsonl · --stats</span></dt><dd>每次 Agent 读取留痕，可自检统计</dd></div>
               </dl>
               <div class="code-box" data-ux-single-stroke>
-                <pre role="region" aria-label="MCP 接入命令" tabindex="0"><code id="code-mcp"># Cursor / Claude / Codex / Antigravity
-node mcp/dorazoom-mcp.mjs --print-config
-
-# Permissions, events &amp; redaction stats
-node mcp/dorazoom-mcp.mjs --stats</code></pre>
+                <pre role="region" aria-label="MCP 接入命令" tabindex="0"><code id="code-mcp">[ -d ~/.dorazoom-mcp ] || git clone --depth 1 https://github.com/AdgaiWalker/Dorazoom.git ~/.dorazoom-mcp
+node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
                 <span class="copy">
                   <button type="button" class="copy-button ux-btn-squish" command="--copy" commandfor="code-mcp" aria-label="复制 MCP 命令">复制</button>
                   <span class="copy-tip" role="status"></span>
@@ -1438,19 +1396,6 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     </span>
   </footer>
 
-  <dialog id="video-dialog" closedby="any" aria-labelledby="video-title">
-    <div class="dialog-head">
-      <h1 id="video-title">DoraZoom · 33s</h1>
-      <button type="button" id="close-video" aria-label="关闭视频">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18"/></svg>
-      </button>
-    </div>
-    <video id="promo-video" controls playsinline preload="none" width="1920" height="1080">
-      <source src="assets/dorazoom-promo.mp4" type="video/mp4">
-      <a href="assets/dorazoom-promo.mp4">下载视频</a>
-    </video>
-  </dialog>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -1471,7 +1416,7 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     '已复制': 'Copied',
     '复制失败': 'Failed',
     'Apple 公证 · 零上传': 'Apple Notarized · Local-only',
-    '33s 实录': '33s Demo',
+    'Chrome 扩展': 'Chrome Ext',
     '脱敏开启': 'Redaction on',
     '脱敏关闭': 'Redaction off',
     'macOS 交互画布：拖动圈画、画箭头、放步骤编号或按 D 切换脱敏': 'Interactive macOS canvas: drag to circle, draw arrow, number steps, or press D to toggle redaction',
@@ -1479,16 +1424,18 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     '拖动画圈 · 点下方「脱敏」体验实时涂黑': 'Drag to circle · Toggle Redact below',
     'AI 助手实时接收上下文': 'Live context received by AI',
     '目标 AI 工具': 'Target AI client',
+    'Cursor ← 1 处密钥已涂黑': 'Cursor ← 1 secret redacted',
     '1 处密钥已涂黑': '1 secret redacted',
-    '警告：明文密钥裸露': 'Warning: raw key exposed',
+    '明文密钥裸露': 'raw key exposed',
     '1 圈': '1 mark',
     'AI 接收的实时上下文': 'Live context JSON for AI',
     '复制上下文 JSON': 'Copy context JSON',
     '给 AI 的一句补充': 'Note for AI',
-    '把超时改成 8s 并加 3 次重试': 'Set 8s timeout + 3 retries',
+    '超时改 8s 并加 3 次重试': 'Set 8s timeout + 3 retries',
     '复制给 AI': 'Copy for AI',
     '刷新并复制': 'Refresh',
-    '已复制上下文给 AI': 'Copied for AI',
+    '已复制脱敏上下文给 AI': 'Redacted context copied for AI',
+    '未脱敏 · 建议先按 D 涂黑密钥': 'Unredacted · press D to mask key',
     '带圈画与脱敏的截图': 'Annotated redacted PNG',
     '复制图': 'Copy PNG',
     '存 PNG': 'Save PNG',
@@ -1519,7 +1466,7 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     '本地 HTTP': 'Local HTTP',
     '最新标注图 + DOM / CSS': 'Latest PNG + DOM / CSS',
     '近期操作时间线 · 0600 落盘': 'Recent timeline · 0600 local file',
-    '每次 Agent 读取留痕': 'Every Agent read logged',
+    '每次 Agent 读取留痕，可自检统计': 'Audit log · verifiable via --stats',
     'MCP 接入命令': 'MCP setup commands',
     '复制 MCP 命令': 'Copy MCP commands',
     '多进程无锁落盘 · 0700 / 0600': 'Lock-free atomic append · 0700 / 0600',
@@ -1556,8 +1503,6 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     '条款': 'Terms',
     '支持': 'Support',
     'DoraZoom · 未然界域科技工作室': 'DoraZoom · Weiran Field Studio',
-    '关闭视频': 'Close video',
-    '下载视频': 'Download video',
     '重试': 'Retry',
     '配置': 'Config',
     '已涂黑': 'Redacted',
@@ -1878,36 +1823,37 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
   };
 
   function updateLiveEvent() {
-    const gestures = [], seenG = new Set(), focused = [], seenT = new Set();
+    const gestures = [], seenG = new Set(), emphasized = [], seenT = new Set();
     for (const m of marks) {
-      const k = m.type === 'pen' ? 'freehand' : m.type === 'callout' ? `step_${m.number || 1}` : m.type;
+      const k = m.type === 'pen' ? 'freehand_loop' : m.type === 'callout' ? 'numbered_callout' : m.type;
       if (!seenG.has(k)) { seenG.add(k); gestures.push(k); }
       const hit = regions.filter((r) => overlap(markBox(m), r.box)).map((r) => r.label);
       for (const h of hit) {
         const cleaned = h === 'STRIPE_KEY'
           ? (redactOn ? 'STRIPE_KEY=[REDACTED_API_KEY]' : 'STRIPE_KEY=sk_demo_9f8a••••4c2e')
           : h;
-        if (!seenT.has(cleaned)) { seenT.add(cleaned); focused.push(cleaned); }
+        if (!seenT.has(cleaned)) { seenT.add(cleaned); emphasized.push(cleaned); }
       }
     }
     const note = promptInput.value.trim();
     const payload = {
-      target: `${activeClient} · dorazoom-mcp`,
-      window: 'localhost:3000 / checkout',
-      focused_text: focused,
-      context: redactOn ? 'STRIPE_KEY=[REDACTED_API_KEY]' : 'STRIPE_KEY=sk_demo_9f8a••••4c2e',
-      note: note || '',
-      gestures,
-      redacted: redactOn ? 1 : 0,
+      schema: 'personal-context/v1',
+      scene: { window_title: 'localhost:3000/checkout' },
+      focus: {
+        emphasized_text: emphasized,
+        surrounding_text: redactOn ? '[REDACTED_API_KEY]' : 'sk_demo_9f8a••••4c2e',
+        typed_notes: note ? [note] : [],
+        gesture_kinds: gestures,
+      },
+      redacted_count: redactOn ? 1 : 0,
     };
-    $('#live-event-json').textContent = JSON.stringify(payload, null, 2).replace(
-      /\[\n\s+([^\[\]{}]+?)\n\s+\]/g,
-      (_, inner) => `[${inner.split(/,\n\s+/).join(', ')}]`
-    );
+    $('#live-event-json').textContent = JSON.stringify(payload, null, 2)
+      .replace(/\[\n\s+([^\[\]{}]+?)\n\s+\]/g, (_, inner) => `[${inner.split(/,\n\s+/).join(', ')}]`);
 
     const n = marks.length;
     $('#annotation-count').textContent = en ? `${n} ${n === 1 ? 'mark' : 'marks'}` : `${n} 圈`;
-    $('#chip-text').textContent = redactOn ? t('1 处密钥已涂黑') : t('警告：明文密钥裸露');
+    const statusText = redactOn ? t('1 处密钥已涂黑') : t('明文密钥裸露');
+    $('#chip-text').textContent = `${activeClient} ← ${statusText}`;
     $('#chip-summary').classList.toggle('chip-warn', !redactOn);
     $('#win-redact-label').textContent = redactOn ? t('脱敏开启') : t('脱敏关闭');
     if (redactOn) $('#win-redact-status').removeAttribute('data-off');
@@ -1960,7 +1906,8 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
   canvas.addEventListener('pointerdown', (e) => {
     if (pointerId !== null || e.button !== 0 || !e.isPrimary) return;
     e.preventDefault(); canvas.focus({ preventScroll: true });
-    pointerId = e.pointerId; canvas.setPointerCapture(pointerId);
+    pointerId = e.pointerId;
+    try { canvas.setPointerCapture(pointerId); } catch {}
     const pt = getPoint(e);
     $('#canvas-hint').classList.add('used');
     if (tool === 'callout') {
@@ -2028,6 +1975,14 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     updateLiveEvent();
   }));
 
+  function clearExportState() {
+    if (exportUrl) { URL.revokeObjectURL(exportUrl); exportUrl = null; }
+    exportBlob = null;
+    exportRevision = -1;
+    $('#export-drawer').hidden = true;
+    $('#generate-label').textContent = t('复制给 AI');
+  }
+
   const toggleRedact = () => {
     redactOn = !redactOn;
     const btn = $('#toggle-redact');
@@ -2035,27 +1990,27 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     btn.setAttribute('aria-pressed', String(redactOn));
     $('#canvas-hint').classList.add('used');
     invalidate();
-    if (exportBlob) makeExport().catch(() => {});
+    if (exportBlob && marks.length && !$('#export-drawer').hidden) makeExport().catch(() => {});
   };
   $('#toggle-redact').addEventListener('click', toggleRedact);
 
-  $('#undo').addEventListener('click', () => {
+  const undoLastMark = () => {
     if (!marks.length) return;
     marks.pop();
+    if (!marks.length) clearExportState();
     invalidate();
-    if (!marks.length) { $('#export-drawer').hidden = true; $('#generate-label').textContent = t('复制给 AI'); }
-    else if (exportBlob) makeExport().catch(() => {});
-  });
+    if (marks.length && exportBlob && !$('#export-drawer').hidden) makeExport().catch(() => {});
+  };
+  $('#undo').addEventListener('click', undoLastMark);
   $('#clear').addEventListener('click', () => {
     marks = []; drawing = null; draggingCallout = null; pointerId = null;
-    $('#export-drawer').hidden = true;
-    $('#generate-label').textContent = t('复制给 AI');
+    clearExportState();
     invalidate();
   });
   canvas.addEventListener('keydown', (e) => {
     if (['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); setTool({ 1: 'ellipse', 2: 'pen', 3: 'arrow', 4: 'callout' }[e.key]); }
     if (e.key.toLowerCase() === 'd') { e.preventDefault(); toggleRedact(); }
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (marks.length) { marks.pop(); invalidate(); } }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoLastMark(); }
   });
 
   async function makeExport() {
@@ -2066,6 +2021,7 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
     drawBase();
     marks.forEach(drawMark);
     const blob = await new Promise((res, rej) => sceneCanvas.toBlob((r) => r ? res(r) : rej(new Error('PNG error')), 'image/png'));
+    if (captured !== revision || !marks.length) return blob;
     if (exportUrl) URL.revokeObjectURL(exportUrl);
     exportBlob = blob; exportUrl = URL.createObjectURL(blob); exportRevision = captured;
     $('#attachment-image').src = exportUrl;
@@ -2084,7 +2040,7 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
       await makeExport();
       const payload = $('#live-event-json').textContent.trim();
       try { await navigator.clipboard.writeText(payload); } catch { legacyCopy(payload); }
-      toast(t('已复制上下文给 AI'));
+      toast(redactOn ? t('已复制脱敏上下文给 AI') : t('未脱敏 · 建议先按 D 涂黑密钥'));
     } catch (err) { toast(err.message); }
   });
   $('#save-image').addEventListener('click', async () => { try { saveBlob(await makeExport()); toast(t('已保存')); } catch (err) { toast(err.message); } });
@@ -2095,26 +2051,6 @@ node mcp/dorazoom-mcp.mjs --stats</code></pre>
       toast(t('已复制图'));
     } catch { saveBlob(await makeExport()); toast(t('已保存')); }
   });
-
-  /* ---------------- Video Modal (<dialog closedby="any">) ---------------- */
-  const dialog = $('#video-dialog'), video = $('#promo-video');
-  $$('[data-video]').forEach((b) => b.addEventListener('click', () => {
-    if (!video.poster) video.poster = 'assets/ai-result.png';
-    if (!dialog.open) dialog.showModal();
-    video.currentTime = 0;
-    video.play().catch(() => {});
-  }));
-  $('#close-video').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => { video.pause(); dialog.returnValue = ''; });
-  if (!('closedBy' in HTMLDialogElement.prototype)) {
-    const outside = (e) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    let downOutside = false;
-    dialog.addEventListener('pointerdown', (e) => { downOutside = outside(e); });
-    dialog.addEventListener('pointerup', (e) => { if (downOutside && outside(e)) dialog.close(); });
-  }
 
   render();
 })();
