@@ -18479,49 +18479,49 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Local History"
+            "value": "清空本機記錄"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Local History"
+            "value": "ローカル履歴を消去"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Local History"
+            "value": "로컬 기록 지우기"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Local History"
+            "value": "Lokalen Verlauf löschen"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Local History"
+            "value": "Effacer l’historique local"
           }
         },
         "es-ES": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Local History"
+            "value": "Borrar historial local"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Local History"
+            "value": "Borrar historial local"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Local History"
+            "value": "Limpar histórico local"
           }
         }
       }
@@ -18544,49 +18544,49 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember per-app drawing habits & local timeline"
+            "value": "依應用程式記住繪圖習慣與本機互動時間軸"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember per-app drawing habits & local timeline"
+            "value": "アプリごとの描画習慣とローカルタイムラインを記憶"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember per-app drawing habits & local timeline"
+            "value": "앱별 그리기 습관 및 로컬 타임라인 기억"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember per-app drawing habits & local timeline"
+            "value": "Zeichengewohnheiten pro App & lokale Zeitleiste merken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember per-app drawing habits & local timeline"
+            "value": "Mémoriser les habitudes par app et la chronologie locale"
           }
         },
         "es-ES": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember per-app drawing habits & local timeline"
+            "value": "Recordar hábitos de dibujo por app y cronología local"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember per-app drawing habits & local timeline"
+            "value": "Recordar hábitos de dibujo por app y línea de tiempo local"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember per-app drawing habits & local timeline"
+            "value": "Lembrar hábitos de desenho por app e linha do tempo local"
           }
         }
       }
@@ -18609,49 +18609,49 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded %d events · Redacted %d items · Agent reads %d"
+            "value": "已記錄 %d 筆 · 已去識別化 %d 處 · Agent 讀取 %d 次"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded %d events · Redacted %d items · Agent reads %d"
+            "value": "%d 件記録 · %d 件マスキング · Agent 読取 %d 回"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded %d events · Redacted %d items · Agent reads %d"
+            "value": "%d건 기록 · %d건 마스킹 · Agent 읽기 %d회"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded %d events · Redacted %d items · Agent reads %d"
+            "value": "%d Ereignisse · %d geschwärzt · %d Agent-Zugriffe"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded %d events · Redacted %d items · Agent reads %d"
+            "value": "%d événements · %d masqués · %d lectures Agent"
           }
         },
         "es-ES": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded %d events · Redacted %d items · Agent reads %d"
+            "value": "%d eventos · %d ocultados · %d lecturas de agente"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded %d events · Redacted %d items · Agent reads %d"
+            "value": "%d eventos · %d ocultados · %d lecturas de agente"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded %d events · Redacted %d items · Agent reads %d"
+            "value": "%d eventos · %d ocultados · %d leituras de agente"
           }
         }
       }
@@ -18674,49 +18674,49 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal Context & Habits"
+            "value": "個人上下文與習慣"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal Context & Habits"
+            "value": "パーソナルコンテキストと習慣"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal Context & Habits"
+            "value": "개인 컨텍스트 및 습관"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal Context & Habits"
+            "value": "Persönlicher Kontext & Gewohnheiten"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal Context & Habits"
+            "value": "Contexte personnel et habitudes"
           }
         },
         "es-ES": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal Context & Habits"
+            "value": "Contexto personal y hábitos"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal Context & Habits"
+            "value": "Contexto personal y hábitos"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personal Context & Habits"
+            "value": "Contexto pessoal e hábitos"
           }
         }
       }

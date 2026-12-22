@@ -264,11 +264,36 @@ final class Phase2Tests: XCTestCase {
             directoryURL: ctxDir
         )
 
+        let emptyGuide = SkillGuideRenderer.render(handoffDir: handoffDir, contextDir: ctxDir)
+        XCTAssertTrue(emptyGuide.contains("Latest handoff: empty"))
+        XCTAssertTrue(emptyGuide.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(SkillGuideRenderer.sentinelLine))
+        XCTAssertFalse(emptyGuide.contains(canary), "Guide must never leak private text")
+        XCTAssertLessThanOrEqual(emptyGuide.count, SkillGuideRenderer.maxGuideChars)
+        XCTAssertTrue(emptyGuide.contains("1 events"))
+        XCTAssertFalse(emptyGuide.contains("dorazoom mcp"))
+        XCTAssertFalse(emptyGuide.contains("47831"))
+        XCTAssertFalse(emptyGuide.contains("dorazoom captures"))
+
+        // When a handoff PNG exists, guide inlines its absolute path while still never leaking private text
+        let pngHeader = Data([
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x03, 0x22, 0x00, 0x00, 0x02, 0x1E
+        ])
+        let written = try XCTUnwrap(MCPHandoffStore.write(
+            pngData: pngHeader,
+            width: 802,
+            height: 542,
+            source: "macos",
+            directoryURL: handoffDir,
+            id: "guidecap01"
+        ))
         let guide = SkillGuideRenderer.render(handoffDir: handoffDir, contextDir: ctxDir)
         XCTAssertTrue(guide.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(SkillGuideRenderer.sentinelLine))
+        XCTAssertTrue(guide.contains("`\(written.imageURL.path)`"))
+        XCTAssertTrue(guide.contains("802x542"))
         XCTAssertFalse(guide.contains(canary), "Guide must never leak private text")
         XCTAssertLessThanOrEqual(guide.count, SkillGuideRenderer.maxGuideChars)
-        XCTAssertTrue(guide.contains("1 events"))
         XCTAssertFalse(guide.contains("dorazoom mcp"))
         XCTAssertFalse(guide.contains("47831"))
         XCTAssertFalse(guide.contains("dorazoom captures"))

@@ -140,6 +140,15 @@ private func handleSkill(_ rest: [String]) {
         writeStderr("error: 'dorazoom skill' takes no subtopics; run 'dorazoom skill' for the live guide")
         exit(2)
     }
+    if MCPHandoffStore.latest() != nil {
+        PersonalContextStore.appendAudit(PersonalContextAuditEntry(
+            ts: isoNow(),
+            reader: "cli.skill",
+            client: "cli",
+            tool: "cli.skill",
+            returnedCount: 1
+        ))
+    }
     let output = SkillGuideRenderer.render(
         cliPath: resolvedSelfCLIPath(),
         version: DoraZoomContextInfo.version

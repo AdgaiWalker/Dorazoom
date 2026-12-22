@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f7f7f5">
   <title>DoraZoom — 圈一笔，直接喂给 AI</title>
-  <meta name="description" content="比普通截图更适合发给 Cursor / Claude Code / Codex 的 macOS 效率工具：先下载 App，再一行命令接上 MCP。">
+  <meta name="description" content="打开一次即自动接入 Claude Code / Codex / Cursor / Antigravity / DeepSeek Harness 的 macOS 截图圈画工具：零 MCP 配置、自动涂黑密钥、本地 CLI 直读。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="DoraZoom — 圈一笔，直接喂给 AI">
-  <meta property="og:description" content="比普通截图更适合发给 Cursor / Claude Code / Codex 的 macOS 工具：圈画抽字、自动涂黑密钥、MCP 直连。">
+  <meta property="og:description" content="打开一次即自动注册本机 AI Skill：圈画抽字、自动涂黑密钥、本地 CLI 直读，无需配置 MCP。">
   <meta property="og:url" content="https://dorazoom.goodloop.si/">
   <meta property="og:image" content="https://dorazoom.goodloop.si/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="DoraZoom — 圈一笔，直接喂给 AI">
-  <meta name="twitter:description" content="比普通截图更适合发给 Cursor / Claude Code / Codex 的 macOS 工具：圈画抽字、自动涂黑密钥、MCP 直连。">
+  <meta name="twitter:description" content="打开一次即自动注册本机 AI Skill：圈画抽字、自动涂黑密钥、本地 CLI 直读，无需配置 MCP。">
   <meta name="twitter:image" content="https://dorazoom.goodloop.si/assets/og-card.png">
   <link rel="canonical" href="https://dorazoom.goodloop.si/">
   <link rel="icon" href="assets/dorazoom-icon.png?v=20260916" type="image/png">
@@ -372,8 +372,8 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 
 /* ============================================================
-   STEP 2: BEHAVIOR-TRIGGERED MCP CONNECT GUIDE (Hidden at Rest — TB-02)
-   Appears automatically right after clicking Download (or "已安装？连接 MCP")
+   STEP 2: BEHAVIOR-TRIGGERED AI HANDOFF GUIDE (Hidden at Rest — TB-02)
+   Appears automatically right after clicking Download (or "已安装？直接让 AI 看图")
    ============================================================ */
 .step2-panel {
   margin: 28px auto 0;
@@ -859,7 +859,7 @@ code, pre, .mono { font-family: var(--font-mono); }
             <div class="sub-triggers">
               <button type="button" id="open-mcp-guide">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
-                <span>已安装？连接 MCP</span>
+                <span>已安装？直接让 AI 看图</span>
               </button>
               <button type="button" id="open-brew">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
@@ -888,9 +888,9 @@ code, pre, .mono { font-family: var(--font-mono); }
             <div class="step2-top">
               <span class="step2-badge" id="step2-title">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                <span id="step2-status">第 2 步 · 连接 MCP（Cursor / Claude Code / Codex）</span>
+                <span id="step2-status">第 2 步 · 零配置直连 AI（Claude Code / Codex / Cursor / Antigravity / DeepSeek）</span>
               </span>
-              <button type="button" class="step2-close" id="close-step2" aria-label="收起连接指引">
+              <button type="button" class="step2-close" id="close-step2" aria-label="收起指引">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
               </button>
             </div>
@@ -898,19 +898,19 @@ code, pre, .mono { font-family: var(--font-mono); }
             <ol class="step2-steps">
               <li class="step2-row">
                 <span class="step2-num">1</span>
-                <span>打开下载的 DMG，把 <strong>DoraZoom</strong> 拖进「应用程序」并启动。</span>
+                <span>打开下载的 DMG，把 <strong>DoraZoom</strong> 拖进「应用程序」并启动一次——自动为本机已装 AI 注册 Skill 与 CLI，无需配置 MCP。</span>
               </li>
               <li class="step2-row">
                 <span class="step2-num">2</span>
-                <span>打开终端粘贴下面命令，把输出的配置片段贴进 <strong>Cursor / Claude Code / Codex</strong> 即可直连 MCP：</span>
+                <span>截完图（⌃4）或圈画（⌃2）后直接对 AI 说「看我刚才截的图」；如需手动自检状态，在终端运行：</span>
               </li>
             </ol>
 
             <div class="code-box" data-ux-single-stroke>
-              <pre role="region" aria-label="MCP 连接命令" tabindex="0"><code id="code-mcp">[ -d ~/.dorazoom-mcp ] || git clone --depth 1 https://github.com/AdgaiWalker/Dorazoom.git ~/.dorazoom-mcp
-node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
+              <pre role="region" aria-label="自检与查看时间线命令" tabindex="0"><code id="code-mcp">dorazoom doctor
+dorazoom timeline --limit 5</code></pre>
               <span class="copy">
-                <button type="button" class="copy-button ux-btn-squish" command="--copy" commandfor="code-mcp" aria-label="复制 MCP 连接命令">
+                <button type="button" class="copy-button ux-btn-squish" command="--copy" commandfor="code-mcp" aria-label="复制自检命令">
                   <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                   <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                   <span>复制</span>
@@ -922,11 +922,11 @@ node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
             <details class="step2-prompt">
               <summary>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span>连好后试一句（附禁明文安全护栏）</span>
+                <span>装好后试一句（附禁明文安全护栏）</span>
               </summary>
               <div class="code-box" data-ux-single-stroke>
-                <pre role="region" id="ai-mcp-prompt" data-ai-prompt aria-label="给 Agent 的安全查询提示词" tabindex="0"><code id="code-schema">调用 dorazoom_get_timeline(since_hours=24, limit=5) 总结当前排障进度。
-请勿索要密码、私钥或 API 密钥明文；仅基于已脱敏字段回答。</code></pre>
+                <pre role="region" id="ai-mcp-prompt" data-ai-prompt aria-label="给 Agent 的安全查询提示词" tabindex="0"><code id="code-schema">看我刚才截的图和最近的排查时间线，总结当前问题。
+请勿猜测或还原任何已打码/脱敏内容。</code></pre>
                 <span class="copy">
                   <button type="button" class="copy-button ux-btn-squish" command="--copy" commandfor="code-schema" aria-label="复制安全提示词">复制</button>
                   <span class="copy-tip" role="status"></span>
@@ -953,11 +953,11 @@ node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
                 </div>
               </div>
 
-              <aside class="mac-win mac-win-dark" aria-label="MCP 实时输出预览">
+              <aside class="mac-win mac-win-dark" aria-label="AI 上下文实时输出预览">
                 <div class="mac-titlebar">
                   <span class="traffic-lights" aria-hidden="true"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></span>
                   <span class="mac-url">Cursor · Claude · Codex</span>
-                  <span class="live-pill">MCP</span>
+                  <span class="live-pill">SKILL</span>
                 </div>
                 <div class="ai-body">
                   <div class="ai-meta">
@@ -1011,9 +1011,9 @@ node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
           <div class="contrast-item">
             <h2 class="contrast-head">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>
-              <span>MCP 一步直连</span>
+              <span>打开即连 AI</span>
             </h2>
-            <p>按 ⏎ 同步进剪贴板与本地 MCP，Cursor / Claude / Codex 直接读取。</p>
+            <p>启动自动注册本机 9 家 AI Harness Skill，零 MCP 配置、零 Node.js 依赖。</p>
           </div>
         </div>
       </div>
@@ -1032,14 +1032,14 @@ node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
               <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/DoraZoom-Extension-1.4.1.zip">Chrome 扩展</a>
               <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.4.1/SHA256SUMS.txt">SHA-256 校验</a>
               <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.4.1">v1.4.1 更新说明</a>
-              <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/mcp/PERSONAL_CONTEXT_PROTOCOL.md" target="_blank" rel="noreferrer">
-                <span>MCP 协议文档</span>
+              <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/docs/PERSONAL_CONTEXT_PROTOCOL.md" target="_blank" rel="noreferrer">
+                <span>开放协议文档</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
               </a>
             </div>
             <div class="more-notes">
               <div><strong>从 v1.4.0 升级</strong>：先用上方 DMG 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖一次，之后应用内自动更新恢复。</div>
-              <div><strong>本地 HTTP 写入</strong>：MCP 运行时监听 <code>127.0.0.1:47831/context/events</code>（拒绝跨域 Origin），供语音或扩展合流。</div>
+              <div><strong>开放时间线协议</strong>：支持独立本地工具通过无锁 POSIX <code>O_APPEND</code> 追加 <code>personal-context/v1</code> 事件，零端口监听。</div>
               <div><strong>脱敏边界</strong>：覆盖 6 类常见密钥/联系信息并屏蔽密码管理器；自定义隐私请配合手动模糊。</div>
               <div><strong>零后台监控</strong>：仅主动操作写入 <code>~/.personal-context/events.jsonl</code>（<code>0600</code>），每次读取留痕 <code>audit.jsonl</code>。</div>
             </div>
@@ -1064,30 +1064,29 @@ node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
   'use strict';
   const translations = {
     'DoraZoom — 圈一笔，直接喂给 AI': 'DoraZoom — Circle once. Send to AI.',
-    '比普通截图更适合发给 Cursor / Claude Code / Codex 的 macOS 效率工具：先下载 App，再一行命令接上 MCP。': 'The macOS visual tool built for Cursor, Claude Code, and Codex: download the app, then connect MCP in one command.',
-    '比普通截图更适合发给 Cursor / Claude Code / Codex 的 macOS 工具：圈画抽字、自动涂黑密钥、MCP 直连。': 'Circle UI to extract text, auto-redact secrets, and feed Cursor, Claude Code, or Codex.',
+    '打开一次即自动接入 Claude Code / Codex / Cursor / Antigravity / DeepSeek Harness 的 macOS 截图圈画工具：零 MCP 配置、自动涂黑密钥、本地 CLI 直读。': 'Launch once to auto-connect Claude Code, Codex, Cursor, Antigravity, and DeepSeek Harness on macOS: zero MCP setup, auto-redacted secrets, local CLI.',
+    '打开一次即自动注册本机 AI Skill：圈画抽字、自动涂黑密钥、本地 CLI 直读，无需配置 MCP。': 'Auto-registers a local AI Skill on launch: circle to extract text, auto-redact secrets, and read via native CLI with zero MCP setup.',
     '跳到下载': 'Skip to download',
     'DoraZoom 首页': 'DoraZoom home',
     '圈一笔': 'Circle once',
     '，直接喂给 AI。': '. Send to AI.',
     '下载 DoraZoom': 'Download DoraZoom',
-    '已安装？连接 MCP': 'Installed? Connect MCP',
+    '已安装？直接让 AI 看图': 'Installed? Connect AI',
     '用 Homebrew 安装': 'Install via Homebrew',
     'macOS 14+ · 免费 · MIT 开源 · Apple 公证 · 明文不出本机': 'macOS 14+ · Free · MIT · Apple Notarized · Local-only',
     '复制 Homebrew 安装命令': 'Copy Homebrew command',
     '复制': 'Copy',
     '已复制': 'Copied',
     '复制失败': 'Failed',
-    '第 2 步 · 连接 MCP（Cursor / Claude Code / Codex）': 'Step 2 · Connect MCP (Cursor / Claude Code / Codex)',
-    '已开始下载 · 装好后连接 MCP': 'Downloading · Next, connect MCP',
-    '收起连接指引': 'Hide MCP setup',
+    '第 2 步 · 零配置直连 AI（Claude Code / Codex / Cursor / Antigravity / DeepSeek）': 'Step 2 · Zero-config AI handoff (Claude Code / Codex / Cursor / Antigravity / DeepSeek)',
+    '已开始下载 · 打开一次即自动接入 AI': 'Downloading · Launch once to auto-connect AI',
+    '收起指引': 'Hide guide',
     '打开下载的 DMG，把 ': 'Open the DMG, drag ',
-    ' 拖进「应用程序」并启动。': ' into Applications and launch it.',
-    '打开终端粘贴下面命令，把输出的配置片段贴进 ': 'Paste this in Terminal, then copy the output into ',
-    ' 即可直连 MCP：': ' MCP settings:',
-    'MCP 连接命令': 'MCP setup command',
-    '复制 MCP 连接命令': 'Copy MCP command',
-    '连好后试一句（附禁明文安全护栏）': 'Try a safe prompt once connected (no-secrets guard)',
+    ' 拖进「应用程序」并启动一次——自动为本机已装 AI 注册 Skill 与 CLI，无需配置 MCP。': ' into Applications and launch once — auto-registers Skill & CLI for installed AI harnesses with zero MCP setup.',
+    '截完图（⌃4）或圈画（⌃2）后直接对 AI 说「看我刚才截的图」；如需手动自检状态，在终端运行：': 'After snipping (⌃4) or circling (⌃2), just ask your AI "check my latest screenshot". To verify health in Terminal, run:',
+    '自检与查看时间线命令': 'Health check & timeline commands',
+    '复制自检命令': 'Copy check commands',
+    '装好后试一句（附禁明文安全护栏）': 'Try a safe prompt once ready (no-secrets guard)',
     '给 Agent 的安全查询提示词': 'Safe read-only Agent prompt',
     '复制安全提示词': 'Copy safe prompt',
     '切换密钥脱敏预览': 'Toggle secret redaction preview',
@@ -1095,7 +1094,7 @@ node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
     '脱敏关闭': 'Redaction off',
     '交互预览：可直接在画布上拖动画圈': 'Interactive preview: drag on canvas to circle',
     '需要支持画布的浏览器。': 'Canvas support required.',
-    'MCP 实时输出预览': 'Live MCP output preview',
+    'AI 上下文实时输出预览': 'Live AI context preview',
     '1 处密钥已涂黑': '1 secret redacted',
     '明文密钥裸露': 'raw key exposed',
     '1 圈': '1 mark',
@@ -1107,21 +1106,22 @@ node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
     '圈中即抽词与 DOM / CSS，不再对着死图描述“中间偏右那个按钮”。': 'Circling extracts text and DOM/CSS so you never describe which button you meant.',
     '密钥本地涂黑': 'Local secret redaction',
     '自动屏蔽 6 类密钥与密码管理器，明文从不出本机。': 'Masks 6 secret classes and blocks password managers locally.',
-    'MCP 一步直连': 'Direct MCP handoff',
-    '按 ⏎ 同步进剪贴板与本地 MCP，Cursor / Claude / Codex 直接读取。': 'Press ⏎ for clipboard + local MCP straight into Cursor, Claude, or Codex.',
+    '打开即连 AI': 'Auto-connects on launch',
+    '启动自动注册本机 9 家 AI Harness Skill，零 MCP 配置、零 Node.js 依赖。': 'Silently registers Skills across 9 local AI harnesses — zero MCP config, zero Node.js.',
     '更多安装与文档': 'More downloads and docs',
     'DoraZoom 1.4.1 · 其他包（ZIP / Chrome 扩展 / SHA-256）、升级与协议': 'DoraZoom 1.4.1 · ZIP, Chrome Ext, SHA-256, Upgrade & Protocol',
     'ZIP 压缩包': 'ZIP Archive',
     'Chrome 扩展': 'Chrome Ext',
     'SHA-256 校验': 'SHA-256',
     'v1.4.1 更新说明': 'v1.4.1 Notes',
-    'MCP 协议文档': 'Protocol Spec',
+    '开放协议文档': 'Open Protocol Spec',
     '从 v1.4.0 升级': 'From v1.4.0',
     '：先用上方 DMG 或 ': ': install once via DMG or ',
     ' 覆盖一次，之后应用内自动更新恢复。': ' so in-app updates work again.',
-    '本地 HTTP 写入': 'Local HTTP ingest',
-    '：MCP 运行时监听 ': ': listens on ',
-    '（拒绝跨域 Origin），供语音或扩展合流。': ' (blocks web origins) for voice or extensions.',
+    '开放时间线协议': 'Open timeline protocol',
+    '：支持独立本地工具通过无锁 POSIX ': ': standalone local tools can append ',
+    ' 追加 ': ' events via lock-free POSIX ',
+    ' 事件，零端口监听。': ' with zero listening ports.',
     '脱敏边界': 'Redaction',
     '：覆盖 6 类常见密钥/联系信息并屏蔽密码管理器；自定义隐私请配合手动模糊。': ': covers 6 secret classes + password managers; blur custom secrets manually.',
     '零后台监控': 'No background watch',
@@ -1184,7 +1184,7 @@ node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
   }
   const schemaCode = document.getElementById('code-schema');
   if (schemaCode) {
-    schemaCode.textContent = 'Call dorazoom_get_timeline(since_hours=24, limit=5) to summarize my current debugging flow.\nDo not ask for plaintext passwords, private keys, or API keys; answer strictly from redacted fields.';
+    schemaCode.textContent = 'Check my latest screenshot and recent debugging timeline to summarize the current issue.\nDo not guess or reconstruct any blurred or redacted values.';
   }
   document.title = t(document.title);
   document.querySelectorAll('[aria-label],[alt],meta[content]').forEach((el) => {
@@ -1208,8 +1208,8 @@ node ~/.dorazoom-mcp/mcp/dorazoom-mcp.mjs --print-config</code></pre>
 
   function revealStep2(fromDownload = false) {
     step2Status.textContent = fromDownload
-      ? t('已开始下载 · 装好后连接 MCP')
-      : t('第 2 步 · 连接 MCP（Cursor / Claude Code / Codex）');
+      ? t('已开始下载 · 打开一次即自动接入 AI')
+      : t('第 2 步 · 零配置直连 AI（Claude Code / Codex / Cursor / Antigravity / DeepSeek）');
     step2.hidden = false;
   }
 
