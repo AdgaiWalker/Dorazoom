@@ -6,6 +6,17 @@ public enum DoraZoomContextInfo {
     public static let productName = "DoraZoom"
     public static let compiledVersion = "1.4.1"
 
+    /// Honors `HOME` when explicitly overridden (for sandboxed CLI/test isolation),
+    /// falling back to `FileManager.default.homeDirectoryForCurrentUser`.
+    public static var effectiveHomeDirectoryURL: URL {
+        if let envHome = ProcessInfo.processInfo.environment["HOME"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !envHome.isEmpty {
+            return URL(fileURLWithPath: envHome, isDirectory: true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+    }
+
     /// Resolves the canonical real path of the running executable using
     /// `_NSGetExecutablePath` so invoking `dorazoom` via `PATH` never resolves
     /// against CWD.

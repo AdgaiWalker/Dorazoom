@@ -1,3 +1,4 @@
+#if !DORAZOOM_APP_STORE
 import Darwin
 import Foundation
 
@@ -1663,3 +1664,4 @@ public final class NativeMCPServer: @unchecked Sendable {
         return str
     }
 }
+#endif

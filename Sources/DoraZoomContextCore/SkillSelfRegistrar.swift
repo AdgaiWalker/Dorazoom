@@ -150,7 +150,7 @@ public enum SkillSelfRegistrar {
             .appendingPathComponent("dorazoom")
     }
 
-    public static func defaultSymlinkURL(homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+    public static func defaultSymlinkURL(homeDirectoryURL: URL = DoraZoomContextInfo.effectiveHomeDirectoryURL) -> URL {
         homeDirectoryURL
             .appendingPathComponent(".local", isDirectory: true)
             .appendingPathComponent("bin", isDirectory: true)
@@ -163,7 +163,7 @@ public enum SkillSelfRegistrar {
         isSilentTestMode: Bool,
         bundleURL: URL,
         bundleIdentifier: String?,
-        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeDirectoryURL: URL = DoraZoomContextInfo.effectiveHomeDirectoryURL,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> String? {
         guard autoRegisterEnabled else { return "disabled_by_user" }
@@ -275,7 +275,7 @@ public enum SkillSelfRegistrar {
         bundleURL: URL,
         bundleIdentifier: String?,
         version: String = DoraZoomContextInfo.version,
-        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeDirectoryURL: URL = DoraZoomContextInfo.effectiveHomeDirectoryURL,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> SkillSyncReport {
         let cliPath = helperURL(forBundleURL: bundleURL).path
@@ -303,7 +303,7 @@ public enum SkillSelfRegistrar {
     public static func sync(
         cliPath: String,
         version: String = DoraZoomContextInfo.version,
-        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeDirectoryURL: URL = DoraZoomContextInfo.effectiveHomeDirectoryURL,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> SkillSyncReport {
         let rendered = renderShellMarkdown(version: version, cliPath: cliPath)
@@ -409,7 +409,7 @@ public enum SkillSelfRegistrar {
     public static func status(
         expectedCLIPath: String? = nil,
         version: String = DoraZoomContextInfo.version,
-        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeDirectoryURL: URL = DoraZoomContextInfo.effectiveHomeDirectoryURL,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> SkillSyncReport {
         let targets = resolvedTargets(homeDirectoryURL: homeDirectoryURL, environment: environment)
@@ -456,7 +456,7 @@ public enum SkillSelfRegistrar {
     /// and DoraZoom-owned `~/.local/bin/dorazoom` symlinks.
     @discardableResult
     public static func uninstall(
-        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        homeDirectoryURL: URL = DoraZoomContextInfo.effectiveHomeDirectoryURL,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> SkillSyncReport {
         let targets = resolvedTargets(homeDirectoryURL: homeDirectoryURL, environment: environment)

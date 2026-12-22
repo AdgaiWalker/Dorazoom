@@ -29,7 +29,7 @@ public enum PersonalContextStore {
            !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
-        return FileManager.default.homeDirectoryForCurrentUser
+        return DoraZoomContextInfo.effectiveHomeDirectoryURL
             .appendingPathComponent(".personal-context", isDirectory: true)
     }
 

@@ -79,7 +79,7 @@ public enum MCPHandoffStore {
            !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
-        return FileManager.default.homeDirectoryForCurrentUser
+        return DoraZoomContextInfo.effectiveHomeDirectoryURL
             .appendingPathComponent(".dorazoom", isDirectory: true)
             .appendingPathComponent("handoff", isDirectory: true)
     }

@@ -121,22 +121,25 @@ final class Phase3MCPTests: XCTestCase {
                 req.httpBody = try JSONSerialization.data(withJSONObject: body)
             }
             let sem = DispatchSemaphore(value: 0)
-            var outStatus = 0
-            var outHeaders: [String: String] = [:]
-            var outData = Data()
+            final class ResponseBox: @unchecked Sendable {
+                var status = 0
+                var headers: [String: String] = [:]
+                var data = Data()
+            }
+            let box = ResponseBox()
             URLSession(configuration: .ephemeral).dataTask(with: req) { data, resp, _ in
                 if let http = resp as? HTTPURLResponse {
-                    outStatus = http.statusCode
+                    box.status = http.statusCode
                     for (k, v) in http.allHeaderFields {
-                        outHeaders[String(describing: k).lowercased()] = String(describing: v)
+                        box.headers[String(describing: k).lowercased()] = String(describing: v)
                     }
                 }
-                if let data { outData = data }
+                if let data { box.data = data }
                 sem.signal()
             }.resume()
             XCTAssertEqual(sem.wait(timeout: .now() + 5), .success)
-            let json = outData.isEmpty ? nil : (try? JSONSerialization.jsonObject(with: outData) as? [String: Any])
-            return (outStatus, outHeaders, json)
+            let json = box.data.isEmpty ? nil : (try? JSONSerialization.jsonObject(with: box.data) as? [String: Any])
+            return (box.status, box.headers, json)
         }
 
         let (hStatus, _, hJSON) = try request("GET", "/health")
@@ -196,8 +199,21 @@ final class Phase3MCPTests: XCTestCase {
 
         let group = DispatchGroup()
         let queue = DispatchQueue(label: "ac28.writers", attributes: .concurrent)
-        let errLock = NSLock()
-        var errors: [String] = []
+        final class ErrorCollector: @unchecked Sendable {
+            private let lock = NSLock()
+            private var items: [String] = []
+            func append(_ message: String) {
+                lock.lock()
+                items.append(message)
+                lock.unlock()
+            }
+            func snapshot() -> [String] {
+                lock.lock()
+                defer { lock.unlock() }
+                return items
+            }
+        }
+        let errors = ErrorCollector()
         let perWriter = 250
 
         // 2 HTTP writers via POST /context/events
@@ -220,16 +236,15 @@ final class Phase3MCPTests: XCTestCase {
                     ]
                     req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
                     let sem = DispatchSemaphore(value: 0)
-                    var status = 0
+                    final class StatusBox: @unchecked Sendable { var code = 0 }
+                    let statusBox = StatusBox()
                     session.dataTask(with: req) { _, resp, _ in
-                        status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                        statusBox.code = (resp as? HTTPURLResponse)?.statusCode ?? 0
                         sem.signal()
                     }.resume()
                     _ = sem.wait(timeout: .now() + 5)
-                    if status != 201 {
-                        errLock.lock()
-                        errors.append("http-\(writerIdx)-\(i) status=\(status)")
-                        errLock.unlock()
+                    if statusBox.code != 201 {
+                        errors.append("http-\(writerIdx)-\(i) status=\(statusBox.code)")
                     }
                 }
             }
@@ -257,16 +272,15 @@ final class Phase3MCPTests: XCTestCase {
                         directoryURL: context
                     )
                     if evt == nil {
-                        errLock.lock()
                         errors.append("store-\(writerIdx)-\(i) returned nil")
-                        errLock.unlock()
                     }
                 }
             }
         }
 
         XCTAssertEqual(group.wait(timeout: .now() + 30), .success)
-        XCTAssertTrue(errors.isEmpty, "Unexpected writer errors: \(errors.prefix(5))")
+        let collectedErrors = errors.snapshot()
+        XCTAssertTrue(collectedErrors.isEmpty, "Unexpected writer errors: \(collectedErrors.prefix(5))")
 
         let eventsURL = PersonalContextStore.eventsFileURL(in: context)
         let attrs = try FileManager.default.attributesOfItem(atPath: eventsURL.path)
