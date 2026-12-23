@@ -3,97 +3,194 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f7f7f5">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)">
   <title>DoraZoom 技术支持</title>
   <meta name="description" content="DoraZoom 安装、升级、权限排查、AI Skill 自动注册与技术支持。">
   <link rel="canonical" href="https://dorazoom.goodloop.si/support/">
-  <link rel="icon" href="../assets/dorazoom-icon.png?v=20260916" type="image/png">
-  <style>:root {
-  --bg: #f7f7f5;
-  --ink: #14161c;
-  --muted: #5c6270;
-  --line: rgba(17, 19, 24, 0.10);
-  --surface: #eeeff2;
-  --dark: #111318;
+  <link rel="icon" href="../assets/dorazoom-icon.png?v=20261223" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/dorazoom-icon.png?v=20261223">
+  <style>
+:root {
+  --bg-light: #fbfbfd; --bg-dark: #090b10;
+  --surface-light: #f2f3f7; --surface-dark: #12151e;
+  --ink-light: #1d1d1f; --ink-dark: #f5f5f7;
+  --body-light: #3d4350; --body-dark: #cbd2df;
+  --muted-light: #5b616e; --muted-dark: #98a2b3;
+  --cobalt-light: #0a367e; --cobalt-dark: #6ea8ff;
+  --line-light: rgba(29, 29, 31, 0.10); --line-dark: rgba(255, 255, 255, 0.12);
+  --nav-bg-light: rgba(251, 251, 253, 0.84); --nav-bg-dark: rgba(9, 11, 16, 0.80);
+
+  --bg: var(--bg-light); --surface: var(--surface-light);
+  --ink: var(--ink-light); --body: var(--body-light); --muted: var(--muted-light);
+  --cobalt: var(--cobalt-light); --line: var(--line-light); --nav-bg: var(--nav-bg-light);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  color-scheme: light dark;
   color: var(--ink);
   background: var(--bg);
   font-family: var(--font-sans);
   scrollbar-gutter: stable;
 }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--bg-dark); --surface: var(--surface-dark);
+    --ink: var(--ink-dark); --body: var(--body-dark); --muted: var(--muted-dark);
+    --cobalt: var(--cobalt-dark); --line: var(--line-dark); --nav-bg: var(--nav-bg-dark);
+  }
+}
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --ink: light-dark(var(--ink-light), var(--ink-dark));
+    --body: light-dark(var(--body-light), var(--body-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --cobalt: light-dark(var(--cobalt-light), var(--cobalt-dark));
+    --line: light-dark(var(--line-light), var(--line-dark));
+    --nav-bg: light-dark(var(--nav-bg-light), var(--nav-bg-dark));
+  }
+}
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; font-size: 15px; line-height: 1.75; -webkit-font-smoothing: antialiased; }
-a { color: inherit; }
+body { margin: 0; font-size: 15px; line-height: 1.75; -webkit-font-smoothing: antialiased; background: var(--bg); color: var(--ink); }
+a { color: var(--cobalt); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+:is(a, summary):focus-visible { outline: 2.5px solid var(--cobalt); outline-offset: 3px; }
 .nav {
-  position: sticky; top: 0; z-index: 20; height: 58px;
-  background: rgba(247, 247, 245, 0.86);
+  position: sticky; top: 0; z-index: 20; height: 52px;
+  background: var(--nav-bg);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-bottom: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
 }
-.nav-inner, .wrap {
-  width: 100%;
-  margin-inline: auto;
-  padding-inline: max(16vw, calc((100vw - 820px) / 2));
-}
+.nav-inner, .wrap { width: min(100% - 40px, 820px); margin-inline: auto; }
 .nav-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 650; font-size: 16px; letter-spacing: -0.025em; }
+.brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font-weight: 660; font-size: 15px; letter-spacing: -0.025em; }
+.brand:hover { text-decoration: none; }
 .brand img { width: 24px; height: 24px; border-radius: 6px; display: block; }
-.subnav { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--muted); }
-.subnav a { text-decoration: none; min-height: 36px; display: inline-flex; align-items: center; }
-.subnav a:hover, .subnav a[aria-current="page"] { color: var(--ink); font-weight: 500; }
-.wrap { padding-block: 56px 88px; }
+.nav-right { display: flex; align-items: center; gap: 16px; }
+.subnav { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--muted); }
+.subnav a { color: var(--muted); min-height: 36px; display: inline-flex; align-items: center; }
+.subnav a:hover, .subnav a[aria-current="page"] { color: var(--ink); font-weight: 560; text-decoration: none; }
+.lang-switch { display: inline-flex; align-items: center; font-size: 12.5px; color: var(--muted); }
+.lang-switch a { color: var(--muted); min-height: 34px; min-width: 28px; display: inline-flex; align-items: center; justify-content: center; }
+.lang-switch a[aria-current="true"] { color: var(--ink); font-weight: 620; text-decoration: underline; text-underline-offset: 4px; }
+.wrap { padding-block: 48px 80px; }
 .meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin: 0; }
-h1 { font-size: clamp(28px, 4vw, 38px); letter-spacing: -0.035em; line-height: 1.18; margin: 10px 0 8px; }
-h2 { font-size: 18px; letter-spacing: -0.02em; margin: 36px 0 10px; padding-top: 22px; border-top: 1px solid var(--line); }
-p, li { color: #3d4350; }
-ol, ul { padding-left: 20px; }
+h1 { font-size: clamp(28px, 4vw, 38px); letter-spacing: -0.035em; line-height: 1.18; margin: 10px 0 12px; color: var(--ink); }
+h2 { font-size: 18px; letter-spacing: -0.02em; margin: 34px 0 10px; padding-top: 22px; border-block-start: 1px solid var(--line); color: var(--ink); }
+p, li { color: var(--body); }
+ol { padding-inline-start: 20px; }
 li + li { margin-top: 6px; }
 code { font-family: var(--font-mono); font-size: 13px; background: var(--surface); padding: 2px 6px; border-radius: 5px; color: var(--ink); }
-pre { background: var(--dark); color: #dce2ee; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; }
+pre { background: #10141e; color: #dce2ee; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; border: 1px solid rgba(255, 255, 255, 0.10); }
 pre code { background: none; padding: 0; color: inherit; }
-.doc-foot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-@media (max-width: 900px) { .nav-inner, .wrap { padding-inline: 20px; } }</style>
+.doc-foot { margin-top: 48px; padding-top: 20px; border-block-start: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.doc-foot a { color: var(--muted); }
+.doc-foot a:hover { color: var(--ink); }
+@media (max-width: 640px) {
+  .nav-inner, .wrap { width: calc(100% - 32px); }
+  .subnav { gap: 10px; font-size: 12px; }
+}
+  </style>
 </head>
 <body>
   <header class="nav">
     <div class="nav-inner">
-      <a class="brand" href="../"><img src="data:image/png;base64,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" width="24" height="24" alt=""><span>DoraZoom</span></a>
-      <nav class="subnav" aria-label="页面导航">
-        <a href="../">首页</a>
-        <a href="../privacy/">隐私</a>
-        <a href="../terms/">条款</a>
-        <a href="../support/" aria-current="page">支持</a>
-      </nav>
+      <a class="brand" href="../"><img src="../assets/dorazoom-icon.png?v=20261223" width="24" height="24" alt=""><span>DoraZoom</span></a>
+      <div class="nav-right">
+        <nav class="subnav" aria-label="页面导航" data-i18n-attr="aria-label:nav_aria">
+          <a href="../" data-i18n="nav_home">首页</a>
+          <a href="../privacy/" data-i18n="nav_privacy">隐私</a>
+          <a href="../terms/" data-i18n="nav_terms">条款</a>
+          <a href="../support/" aria-current="page" data-i18n="nav_support">支持</a>
+        </nav>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <a href="?lang=zh" data-language="zh" lang="zh-CN" aria-current="true">中</a>
+          <span aria-hidden="true">/</span>
+          <a href="?lang=en" data-language="en" lang="en">EN</a>
+        </div>
+      </div>
     </div>
   </header>
   <main class="wrap">
     <p class="meta">dorazoom.goodloop.si · macOS 14+ · Universal</p>
-    <h1>技术支持</h1>
+    <h1 data-i18n="h1">技术支持</h1>
 
-    <p>发送邮件至 <a href="mailto:praxiswalker@Outlook.com">praxiswalker@Outlook.com</a>，附上 macOS 版本、DoraZoom 版本与可复现步骤。请勿发送密码、API 密钥或未脱敏截图。</p>
-    <h2>安装与升级</h2>
+    <p data-i18n-html="lead">发送邮件至 <a href="mailto:praxiswalker@outlook.com">praxiswalker@outlook.com</a>，附上 macOS 版本、DoraZoom 版本与可复现步骤。请勿发送密码、API 密钥或未脱敏截图。</p>
+    <h2 data-i18n="s1_t">安装与升级</h2>
     <ol>
-      <li>推荐通过 Homebrew 安装或升级：<code>brew install --cask AdgaiWalker/tap/dorazoom</code></li>
-      <li>或从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0">GitHub Releases</a> 免费下载 DoraZoom 1.5.0，拖入“应用程序”文件夹（可核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 校验值</a>）。</li>
-      <li><strong>从 v1.4.0 及更早版本升级</strong>：因旧版自动更新签名参数存在缺陷，请先通过 DMG/ZIP 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖安装一次，升至 v1.4.1 及以上版本（如 v1.5.0）后应用内自动更新恢复正常。</li>
-      <li>首次打开后在菜单栏进入“权限”页，按需开启屏幕录制等权限。</li>
+      <li data-i18n-html="l1">推荐通过 Homebrew 安装或升级：<code>brew install --cask AdgaiWalker/tap/dorazoom</code></li>
+      <li data-i18n-html="l2">或从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0">GitHub Releases</a> 免费下载 DoraZoom 1.5.0，拖入「应用程序」文件夹（可核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 校验值</a>）。</li>
+      <li data-i18n-html="l3"><strong>从 v1.4.0 及更早版本升级：</strong>请先通过 DMG/ZIP 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖安装一次，升至 v1.5.0 后应用内自动更新恢复正常。</li>
+      <li data-i18n="l4">首次打开后在菜单栏进入「权限」页，按需开启屏幕录制等权限。</li>
     </ol>
-    <h2>零配置接入本机 AI</h2>
-    <p>打开 <strong>DoraZoom.app</strong> 一次，会自动向本机已安装的 9 家 AI Harness（Claude Code、Codex、Cursor、Antigravity、DeepSeek Harness、Gemini CLI、OpenCode、Windsurf、Shared Agents）静默注册薄壳 Skill 与 <code>~/.local/bin/dorazoom</code> 软链，无需配置 MCP 或安装 Node.js。</p>
-    <p>截完图（<code>⌃6</code>）或圈画（<code>⌃2</code>）后直接对 AI 说「看我刚才截的图」。如需自检状态或查看时间线，可在 macOS 终端执行：</p>
+    <h2 data-i18n="s2_t">零配置接入本机 AI</h2>
+    <p data-i18n-html="s2_p1">打开 <strong>DoraZoom.app</strong> 一次，会自动向本机已安装的 9 家 AI 工具（Antigravity、Claude Code、DeepSeek Harness、Codex、Cursor、Gemini CLI、OpenCode、Windsurf、Shared Agents）静默注册 Skill 与本地 CLI，无需配置 MCP 或安装 Node.js。</p>
+    <p data-i18n-html="s2_p2">截屏（<code>Control+6</code>）或圈画（<code>Control+2</code>）后直接对 AI 说「看我刚才截的图」。进阶用户可在终端自检：</p>
     <pre><code>dorazoom doctor
 dorazoom timeline --limit 5</code></pre>
-    <p>开放时间线协议详情见 <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/docs/PERSONAL_CONTEXT_PROTOCOL.md">PERSONAL_CONTEXT_PROTOCOL.md</a>。</p>
-    <h2>常见问题</h2>
-    <p><strong>如何只录制单个窗口？</strong><br>把指针移到目标窗口上按 <code>⌃⌥5</code>，确认应用名称后开始，再按一次停止。窗口录制不包含桌面圈画层；需要录下标注请选择全屏或区域录制。</p>
-    <p><strong>截图、OCR 与时间线会上传吗？</strong><br>默认全部在本机处理；仅当你主动按 <code>⌘⇧L</code> 时才生成 7 天自动销毁的分享短链。</p>
+    <p data-i18n-html="s2_p3">开放时间线协议详情见 <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/docs/PERSONAL_CONTEXT_PROTOCOL.md">PERSONAL_CONTEXT_PROTOCOL.md</a>。</p>
+    <h2 data-i18n="s3_t">常见问题</h2>
+    <p data-i18n-html="faq1"><strong>如何只录制单个窗口？</strong><br>把指针移到目标窗口上按 <code>Control+Option+5</code>，确认应用名称后开始，再按一次停止。需要录下桌面圈画标注请选择全屏或区域录制。</p>
+    <p data-i18n-html="faq2"><strong>截图、OCR 与时间线会上传吗？</strong><br>默认全部在本机处理；仅当你主动按 <code>⌘⇧L</code> 时才生成 7 天自动销毁的分享短链。</p>
 
     <footer class="doc-foot">
-      <span>DoraZoom · 未然界域科技工作室</span>
-      <a href="../">返回官网首页</a>
+      <span data-i18n="foot_brand">DoraZoom · 未然界域科技工作室</span>
+      <a href="../" data-i18n="foot_home">返回官网首页</a>
     </footer>
   </main>
+  <script>
+(() => {
+  'use strict';
+  const EN = {
+    title: 'DoraZoom Support',
+    nav_aria: 'Page navigation',
+    nav_home: 'Home', nav_privacy: 'Privacy', nav_terms: 'Terms', nav_support: 'Support',
+    h1: 'Support',
+    lead: 'Email <a href="mailto:praxiswalker@outlook.com">praxiswalker@outlook.com</a> with your macOS version, DoraZoom version, and steps to reproduce. Please do not send passwords, API keys, or unredacted screenshots.',
+    s1_t: 'Install & upgrade',
+    l1: 'Install or upgrade via Homebrew: <code>brew install --cask AdgaiWalker/tap/dorazoom</code>',
+    l2: 'Or download DoraZoom 1.5.0 free from <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0">GitHub Releases</a> and drag it into Applications (verify <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 checksums</a>).',
+    l3: '<strong>Upgrading from v1.4.0 or earlier:</strong> Install once via DMG/ZIP or <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> to restore in-app automatic updates.',
+    l4: 'After first launch, open Permissions from the menu bar to enable Screen Recording as needed.',
+    s2_t: 'Zero-config local AI connection',
+    s2_p1: 'Launch <strong>DoraZoom.app</strong> once to silently register the local Skill and CLI across 9 installed AI harnesses (Antigravity, Claude Code, DeepSeek Harness, Codex, Cursor, Gemini CLI, OpenCode, Windsurf, Shared Agents) with zero MCP setup or Node.js required.',
+    s2_p2: 'After snipping (<code>Control+6</code>) or circling (<code>Control+2</code>), ask your AI to check your latest screenshot. Power users can inspect status in Terminal:',
+    s2_p3: 'Open timeline protocol details: <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/docs/PERSONAL_CONTEXT_PROTOCOL.md">PERSONAL_CONTEXT_PROTOCOL.md</a>.',
+    s3_t: 'FAQ',
+    faq1: '<strong>How do I record a single window?</strong><br>Hover the target window and press <code>Control+Option+5</code>, confirm the app name to start, and press again to stop. Use full-screen or region recording to include on-screen drawings.',
+    faq2: '<strong>Are screenshots, OCR, or the timeline uploaded?</strong><br>No. Everything runs locally by default. Only pressing <code>⌘⇧L</code> creates a 7-day auto-expiring share link.',
+    foot_brand: 'DoraZoom · Weiran Field Studio',
+    foot_home: 'Back to home',
+  };
+  let saved = null;
+  try { saved = localStorage.getItem('dorazoom-language'); } catch {}
+  const req = new URL(location.href).searchParams.get('lang');
+  const lang = [req, saved].find((v) => v === 'en' || v === 'zh')
+    || ((navigator.languages?.[0] || navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en');
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+  if (req === 'en' || req === 'zh') { try { localStorage.setItem('dorazoom-language', req); } catch {} }
+  document.querySelectorAll('[data-language]').forEach((a) => {
+    if (a.dataset.language === lang) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+    const u = new URL(location.href); u.searchParams.set('lang', a.dataset.language); a.href = u.href;
+    a.addEventListener('click', () => { try { localStorage.setItem('dorazoom-language', a.dataset.language); } catch {} });
+  });
+  if (lang === 'en') {
+    document.title = EN.title;
+    document.querySelectorAll('[data-i18n]').forEach((el) => { if (EN[el.dataset.i18n]) el.textContent = EN[el.dataset.i18n]; });
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => { if (EN[el.dataset.i18nHtml]) el.innerHTML = EN[el.dataset.i18nHtml]; });
+    document.querySelectorAll('[data-i18n-attr]').forEach((el) => {
+      for (const pair of el.dataset.i18nAttr.split(',')) {
+        const [attr, key] = pair.split(':').map((s) => s.trim());
+        if (EN[key]) el.setAttribute(attr, EN[key]);
+      }
+    });
+  }
+})();
+  </script>
 </body>
 </html>

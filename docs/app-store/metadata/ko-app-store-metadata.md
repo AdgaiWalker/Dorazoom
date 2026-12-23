@@ -46,8 +46,8 @@ DoraZoom은 아이디어를 설명하고 작업을 시연하며 시각적으로 
 
 DoraZoom에는 내장 AI나 클라우드 추론 기능이 없습니다. 캡처할 내용과 권한은 언제나 사용자가 선택합니다.
 
-개인정보 처리방침: https://dorazoom.iwalk.pro/privacy/
-이용 약관: https://dorazoom.iwalk.pro/terms/
+개인정보 처리방침: https://dorazoom.goodloop.si/privacy/
+이용 약관: https://dorazoom.goodloop.si/terms/
 ```
 
 ### 2.5 Keywords

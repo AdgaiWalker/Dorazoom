@@ -46,8 +46,8 @@ DoraZoom は、Mac クリエイターの説明と共同作業を支えるネイ�
 
 DoraZoom は AI 内蔵やクラウド推論をうたう製品ではありません。取り込む内容と権限は、常にユーザーが選択できます。
 
-プライバシーポリシー：https://dorazoom.iwalk.pro/privacy/
-利用規約：https://dorazoom.iwalk.pro/terms/
+プライバシーポリシー：https://dorazoom.goodloop.si/privacy/
+利用規約：https://dorazoom.goodloop.si/terms/
 ```
 
 ### 2.5 Keywords

@@ -7,27 +7,26 @@
   <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)">
   <title>DoraZoom 1.5.0 — 截一张，圈一笔，直接说给你的 AI</title>
-  <meta name="description" content="为所有在 macOS 上使用 AI Harness 的人打造的原生工具：不粘贴截图、不配 MCP、不碰终端。打开一次，截屏或红圈标重点，敏感信息自动本地物理涂黑。">
+  <meta name="description" content="macOS 原生缩放、圈画、截屏与录屏——打开即连本机 AI，敏感信息自动本地涂黑。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="DoraZoom 1.5.0 — 截一张，圈一笔，直接说给你的 AI">
-  <meta property="og:description" content="零 MCP、零终端配置，打开一次自动接入 9 家本机 AI Harness。截屏圈画重点，敏感信息自动本地物理涂黑。">
+  <meta property="og:description" content="macOS 原生缩放、圈画、截屏与录屏——打开即连本机 AI，敏感信息自动本地涂黑。">
   <meta property="og:url" content="https://dorazoom.goodloop.si/">
   <meta property="og:image" content="https://dorazoom.goodloop.si/assets/og-card.png">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="DoraZoom 1.5.0 — 截一张，圈一笔，直接说给你的 AI">
-  <meta name="twitter:description" content="零 MCP、零终端配置，打开一次自动接入 9 家本机 AI Harness。截屏圈画重点，敏感信息自动本地物理涂黑。">
+  <meta name="twitter:description" content="macOS 原生缩放、圈画、截屏与录屏——打开即连本机 AI，敏感信息自动本地涂黑。">
   <meta name="twitter:image" content="https://dorazoom.goodloop.si/assets/og-card.png">
   <link rel="canonical" href="https://dorazoom.goodloop.si/">
   <link rel="icon" href="assets/dorazoom-icon.png?v=20261223" type="image/png">
   <link rel="apple-touch-icon" href="assets/dorazoom-icon.png?v=20261223">
   <style>
-/* DoraZoom 1.5.0 — Apple-Grade Native macOS Launch Page
-   Brand palette derived from app icon: Cobalt #0A367E · Ivory #FBFBFD · Vermilion Ink #E54835
+/* DoraZoom 1.5.0 — Apple-Editorial Native macOS Launch Page
+   Cobalt #0A367E · Ivory #FBFBFD · Vermilion #E54835
    Zero external fonts · Zero emojis · Adaptive Light & Dark */
 :root {
-  /* Raw light / dark color tokens */
   --bg-light: #fbfbfd;
   --bg-dark: #090b10;
   --surface-light: #f2f3f7;
@@ -39,37 +38,30 @@
   --muted-light: #5b616e;
   --muted-dark: #98a2b3;
   --cobalt-light: #0a367e;
-  --cobalt-dark: #5b9bff;
-  --cobalt-soft-light: rgba(10, 54, 126, 0.07);
-  --cobalt-soft-dark: rgba(91, 155, 255, 0.14);
+  --cobalt-dark: #6ea8ff;
+  --cobalt-soft-light: rgba(10, 54, 126, 0.065);
+  --cobalt-soft-dark: rgba(110, 168, 255, 0.14);
   --accent-light: #e54835;
-  --accent-dark: #ff5a48;
-  --accent-soft-light: rgba(229, 72, 53, 0.10);
-  --accent-soft-dark: rgba(255, 90, 72, 0.16);
+  --accent-dark: #ff6250;
   --ok-light: #15803d;
   --ok-dark: #4ade80;
-  --ok-soft-light: rgba(21, 128, 61, 0.10);
-  --ok-soft-dark: rgba(74, 222, 128, 0.14);
   --line-light: rgba(29, 29, 31, 0.10);
   --line-dark: rgba(255, 255, 255, 0.12);
   --line-strong-light: rgba(29, 29, 31, 0.16);
   --line-strong-dark: rgba(255, 255, 255, 0.18);
-  --nav-bg-light: rgba(251, 251, 253, 0.82);
-  --nav-bg-dark: rgba(9, 11, 16, 0.78);
+  --nav-bg-light: rgba(251, 251, 253, 0.84);
+  --nav-bg-dark: rgba(9, 11, 16, 0.80);
   --cta-bg-light: #0a367e;
   --cta-bg-dark: #f5f5f7;
   --cta-fg-light: #ffffff;
   --cta-fg-dark: #090b10;
   --cta-hover-light: #0d45a1;
   --cta-hover-dark: #e2e6f0;
-  --col-highlight-light: rgba(10, 54, 126, 0.045);
-  --col-highlight-dark: rgba(91, 155, 255, 0.08);
-  --selection-light: rgba(229, 72, 53, 0.20);
-  --selection-dark: rgba(255, 90, 72, 0.30);
-  --specular-light: 0 1px 2px rgba(29, 29, 31, 0.04);
-  --specular-dark: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --col-hi-light: rgba(10, 54, 126, 0.04);
+  --col-hi-dark: rgba(110, 168, 255, 0.08);
+  --sel-light: rgba(229, 72, 53, 0.20);
+  --sel-dark: rgba(255, 98, 80, 0.30);
 
-  /* Fallback default (light) */
   --bg: var(--bg-light);
   --surface: var(--surface-light);
   --elevated: var(--elevated-light);
@@ -78,28 +70,21 @@
   --cobalt: var(--cobalt-light);
   --cobalt-soft: var(--cobalt-soft-light);
   --accent: var(--accent-light);
-  --accent-soft: var(--accent-soft-light);
   --ok: var(--ok-light);
-  --ok-soft: var(--ok-soft-light);
   --line: var(--line-light);
   --line-strong: var(--line-strong-light);
   --nav-bg: var(--nav-bg-light);
   --cta-bg: var(--cta-bg-light);
   --cta-fg: var(--cta-fg-light);
   --cta-hover: var(--cta-hover-light);
-  --col-highlight: var(--col-highlight-light);
-  --selection: var(--selection-light);
-  --specular: var(--specular-light);
+  --col-hi: var(--col-hi-light);
+  --sel: var(--sel-light);
   --focus: var(--cobalt-light);
-  --scrollbar-thumb: rgba(29, 29, 31, 0.28);
-  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(29, 29, 31, 0.26);
 
-  /* Stage always uses deep macOS Sequoia studio contrast */
   --stage-ink: #f0f3f9;
   --stage-muted: #98a2b3;
   --stage-line: rgba(255, 255, 255, 0.12);
-  --stage-surface: #151924;
-  --stage-elevated: #1e2332;
   --stage-ok: #5fe29d;
   --stage-warn: #ff8c82;
 
@@ -120,18 +105,17 @@
   --ux-radius-outer: calc(var(--ux-radius-inner) + var(--ux-radius-gap));
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Fallback dark override BEFORE @supports light-dark */
   color-scheme: light dark;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-color: var(--scrollbar-thumb) transparent;
   accent-color: var(--cobalt);
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
   font-synthesis: none;
   scroll-behavior: smooth;
-  scroll-padding-top: 72px;
+  scroll-padding-top: 64px;
   scrollbar-gutter: stable;
 }
 
@@ -145,20 +129,17 @@
     --cobalt: var(--cobalt-dark);
     --cobalt-soft: var(--cobalt-soft-dark);
     --accent: var(--accent-dark);
-    --accent-soft: var(--accent-soft-dark);
     --ok: var(--ok-dark);
-    --ok-soft: var(--ok-soft-dark);
     --line: var(--line-dark);
     --line-strong: var(--line-strong-dark);
     --nav-bg: var(--nav-bg-dark);
     --cta-bg: var(--cta-bg-dark);
     --cta-fg: var(--cta-fg-dark);
     --cta-hover: var(--cta-hover-dark);
-    --col-highlight: var(--col-highlight-dark);
-    --selection: var(--selection-dark);
-    --specular: var(--specular-dark);
+    --col-hi: var(--col-hi-dark);
+    --sel: var(--sel-dark);
     --focus: var(--cobalt-dark);
-    --scrollbar-thumb: rgba(245, 245, 247, 0.30);
+    --scrollbar-thumb: rgba(245, 245, 247, 0.28);
   }
 }
 
@@ -172,20 +153,17 @@
     --cobalt: light-dark(var(--cobalt-light), var(--cobalt-dark));
     --cobalt-soft: light-dark(var(--cobalt-soft-light), var(--cobalt-soft-dark));
     --accent: light-dark(var(--accent-light), var(--accent-dark));
-    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
     --ok: light-dark(var(--ok-light), var(--ok-dark));
-    --ok-soft: light-dark(var(--ok-soft-light), var(--ok-soft-dark));
     --line: light-dark(var(--line-light), var(--line-dark));
     --line-strong: light-dark(var(--line-strong-light), var(--line-strong-dark));
     --nav-bg: light-dark(var(--nav-bg-light), var(--nav-bg-dark));
     --cta-bg: light-dark(var(--cta-bg-light), var(--cta-bg-dark));
     --cta-fg: light-dark(var(--cta-fg-light), var(--cta-fg-dark));
     --cta-hover: light-dark(var(--cta-hover-light), var(--cta-hover-dark));
-    --col-highlight: light-dark(var(--col-highlight-light), var(--col-highlight-dark));
-    --selection: light-dark(var(--selection-light), var(--selection-dark));
-    --specular: light-dark(var(--specular-light), var(--specular-dark));
+    --col-hi: light-dark(var(--col-hi-light), var(--col-hi-dark));
+    --sel: light-dark(var(--sel-light), var(--sel-dark));
     --focus: light-dark(var(--cobalt-light), var(--cobalt-dark));
-    --scrollbar-thumb: light-dark(rgba(29, 29, 31, 0.28), rgba(245, 245, 247, 0.30));
+    --scrollbar-thumb: light-dark(rgba(29, 29, 31, 0.26), rgba(245, 245, 247, 0.28));
   }
 }
 
@@ -195,7 +173,6 @@
 @media (-webkit-min-device-pixel-ratio: 3), (min-resolution: 3dppx), (resolution >= 3x) {
   :root { --ux-ring-hairline: calc(1px / 3); }
 }
-
 @supports (container-type: scroll-state) {
   html { container-type: scroll-state; }
 }
@@ -203,14 +180,14 @@
 *, *::before, *::after { box-sizing: border-box; }
 body {
   margin: 0;
-  font-size: 15.5px;
+  font-size: 15px;
   line-height: 1.62;
   -webkit-font-smoothing: antialiased;
   background: var(--bg);
   color: var(--ink);
   overflow-x: clip;
 }
-h1, h2, h3, p, pre, ol, ul, figure { margin: 0; }
+h1, h2, h3, p, pre, ol, ul { margin: 0; }
 h1, h2, h3 { text-wrap: balance; }
 p, li { text-wrap: pretty; }
 a { color: inherit; text-decoration: none; }
@@ -236,46 +213,32 @@ svg {
   stroke-linejoin: round;
 }
 code, pre, .mono { font-family: var(--font-mono); }
-.ux-tabular {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
-}
+.ux-tabular { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 [hidden] { display: none !important; }
-::selection { background: var(--selection); color: var(--ink); }
+::selection { background: var(--sel); color: var(--ink); }
 
 .skip-link {
   position: fixed;
   inset-block-start: -80px;
   inset-inline-start: 16px;
-  z-index: 120;
-  min-height: 40px;
-  padding: 8px 16px;
+  z-index: 100;
+  min-height: 38px;
+  padding: 8px 14px;
   display: inline-flex;
   align-items: center;
   background: var(--elevated);
   border: var(--ux-ring-hairline) solid var(--line-strong);
   border-radius: var(--ux-radius-inner);
-  color: var(--ink);
   font-size: 13px;
-  font-weight: 500;
 }
-.skip-link:focus { inset-block-start: 12px; }
+.skip-link:focus { inset-block-start: 10px; }
 
 .shell {
-  width: min(100% - 40px, 1120px);
+  width: min(100% - 40px, 1100px);
   margin-inline: auto;
 }
-.shell-narrow {
-  width: min(100% - 40px, 860px);
-  margin-inline: auto;
-}
+[data-ux-single-stroke] :is(button, .btn, [role="button"]) { border: none; }
 
-/* Single-stroke border guard inside framed containers */
-[data-ux-single-stroke] :is(button, .btn, [role="button"]) {
-  border: none;
-}
-
-/* Asymmetric press clutch (60ms press / 450ms spring release) */
 .ux-btn-squish {
   transform-origin: 50% 50%;
   transition:
@@ -289,25 +252,23 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 
 /* ============================================================
-   COMPACT AUTO-HIDING STICKY HEADER (56px)
+   COMPACT AUTO-HIDING HEADER (52px)
    ============================================================ */
 .top-bar {
   position: sticky;
   inset-block-start: 0;
   z-index: 50;
-  height: 56px;
+  height: 52px;
   background: var(--nav-bg);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
   border-block-end: var(--ux-ring-hairline) solid var(--line);
   transition: transform var(--ux-dur-base) var(--ux-ease-swift);
 }
 @container scroll-state((scrolled: bottom) and (scrollable: top)) {
   .top-bar { transform: translateY(-100%); }
 }
-.top-bar.is-hidden:not(:focus-within) {
-  transform: translateY(-100%);
-}
+.top-bar.is-hidden:not(:focus-within) { transform: translateY(-100%); }
 .top-bar:focus-within { transform: none; }
 
 .nav-inner {
@@ -320,24 +281,23 @@ code, pre, .mono { font-family: var(--font-mono); }
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  font-size: 15.5px;
+  gap: 9px;
+  min-height: 36px;
+  font-size: 15px;
   font-weight: 660;
   letter-spacing: -0.025em;
   white-space: nowrap;
 }
 .brand img {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   display: block;
-  box-shadow: 0 1px 2px rgba(10, 54, 126, 0.22);
 }
 .nav-right {
   display: flex;
   align-items: center;
-  gap: 6px 20px;
+  gap: 18px;
 }
 .nav-links {
   display: flex;
@@ -347,7 +307,7 @@ code, pre, .mono { font-family: var(--font-mono); }
   color: var(--muted);
 }
 .nav-links a {
-  min-height: 40px;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   transition: color var(--ux-dur-snap) var(--ux-ease-out);
@@ -361,14 +321,12 @@ code, pre, .mono { font-family: var(--font-mono); }
   color: var(--muted);
 }
 .lang-switch a {
-  min-height: 36px;
-  min-width: 34px;
+  min-height: 34px;
+  min-width: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding-inline: 5px;
-  border-radius: 6px;
-  transition: color var(--ux-dur-snap) var(--ux-ease-out);
+  padding-inline: 4px;
 }
 .lang-switch a:hover { color: var(--ink); }
 .lang-switch a[aria-current="true"] {
@@ -379,57 +337,17 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 
 /* ============================================================
-   SECTION 1 — HERO & ZERO-FRICTION ACTIVATION
+   ABOVE-THE-FOLD HERO + IMMEDIATE 16:9 CINEMA STAGE (1280x800)
    ============================================================ */
 .hero {
-  position: relative;
-  padding: clamp(56px, 8vw, 96px) 0 clamp(40px, 5vw, 56px);
+  padding: clamp(22px, 3vw, 36px) 0 18px;
   text-align: center;
   overflow-x: clip;
 }
-.hero::before {
-  content: "";
-  position: absolute;
-  inset: -40px 50% auto;
-  width: min(980px, 120vw);
-  height: 420px;
-  transform: translateX(-50%);
-  background: radial-gradient(50% 60% at 50% 35%, rgba(10, 54, 126, 0.085) 0%, rgba(229, 72, 53, 0.04) 48%, transparent 74%);
-  pointer-events: none;
-  z-index: -1;
-}
-@media (prefers-color-scheme: dark) {
-  .hero::before {
-    background: radial-gradient(50% 60% at 50% 35%, rgba(91, 155, 255, 0.16) 0%, rgba(255, 90, 72, 0.06) 50%, transparent 76%);
-  }
-}
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--cobalt);
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--cobalt-soft);
-  border: var(--ux-ring-hairline) solid var(--line);
-}
-.eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
 .hero h1 {
-  margin-top: 24px;
-  font-size: clamp(38px, 5.6vw, 68px);
-  line-height: 1.09;
-  letter-spacing: -0.042em;
+  font-size: clamp(28px, 3.6vw, 46px);
+  line-height: 1.14;
+  letter-spacing: -0.04em;
   font-weight: 700;
   color: var(--ink);
 }
@@ -441,14 +359,14 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 .circled svg {
   position: absolute;
-  inset: -11% -10% -9%;
-  width: 120%;
-  height: 120%;
+  inset: -12% -11% -10%;
+  width: 122%;
+  height: 122%;
   color: var(--accent);
   stroke-width: 2.5;
   z-index: -1;
   overflow: visible;
-  transform: rotate(-2.4deg);
+  transform: rotate(-2.2deg);
 }
 .circled path {
   stroke-dasharray: 1120;
@@ -461,90 +379,70 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 
 .hero-sub {
-  margin: 22px auto 0;
-  max-width: 620px;
-  font-size: clamp(15.5px, 1.8vw, 18.5px);
-  line-height: 1.6;
-  letter-spacing: -0.012em;
+  margin: 10px auto 0;
+  max-width: 640px;
+  font-size: clamp(14.5px, 1.35vw, 16.5px);
+  line-height: 1.5;
   color: var(--muted);
 }
 
-.cta-stack {
-  margin-top: 32px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-.btn-primary {
-  min-height: 54px;
-  min-width: 248px;
-  padding: 0 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border-radius: 999px;
-  background: var(--cta-bg);
-  color: var(--cta-fg);
-  font-size: 16px;
-  font-weight: 580;
-  letter-spacing: -0.015em;
-  box-shadow: 0 1px 2px rgba(10, 54, 126, 0.22), 0 14px 32px -10px rgba(10, 54, 126, 0.36);
-}
-.btn-primary:hover { background: var(--cta-hover); }
-.btn-primary svg { width: 18px; height: 18px; flex: none; }
-.btn-meta {
-  font-size: 12.5px;
-  font-weight: 450;
-  opacity: 0.78;
-}
-
-.sub-actions {
+.cta-row {
+  margin-top: 16px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 6px 20px;
-  font-size: 13.5px;
+  gap: 8px 18px;
 }
-.sub-trigger {
-  min-height: 38px;
-  padding: 0 8px;
+.btn-primary {
+  min-height: 44px;
+  padding: 0 24px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  font-size: 14.5px;
+  font-weight: 580;
+  letter-spacing: -0.01em;
+  box-shadow: 0 1px 2px rgba(10, 54, 126, 0.2), 0 10px 24px -10px rgba(10, 54, 126, 0.34);
+}
+.btn-primary:hover { background: var(--cta-hover); }
+.btn-primary svg { width: 16px; height: 16px; flex: none; }
+.btn-meta { font-size: 12px; font-weight: 450; opacity: 0.78; }
+
+.sub-trigger {
+  min-height: 36px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
   color: var(--muted);
   transition: color var(--ux-dur-snap) var(--ux-ease-out);
 }
 .sub-trigger:hover { color: var(--ink); }
-.sub-trigger svg { width: 14.5px; height: 14.5px; }
+.sub-trigger svg { width: 14px; height: 14px; }
 
-.trust-line {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--muted);
-  letter-spacing: 0.005em;
-}
-
-/* On-demand Homebrew drawer */
+/* On-demand Homebrew bar */
 .brew-drawer {
   margin: 12px auto 0;
-  max-width: 510px;
+  max-width: 490px;
 }
 .brew-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 5px 5px 5px 15px;
+  gap: 8px;
+  padding: 4px 4px 4px 14px;
   border-radius: var(--ux-radius-outer);
   background: var(--elevated);
   border: var(--ux-ring-hairline) solid var(--line-strong);
-  box-shadow: var(--specular);
 }
 .brew-bar code {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--ink);
   white-space: nowrap;
   overflow-x: auto;
@@ -553,29 +451,23 @@ code, pre, .mono { font-family: var(--font-mono); }
 .brew-bar code::-webkit-scrollbar { display: none; }
 .prompt-glyph { color: var(--accent); margin-inline-end: 6px; user-select: none; }
 
-/* Copy button + floating status tip */
-.copy {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-}
+.copy { position: relative; display: inline-flex; align-items: center; flex: none; }
 .copy-btn {
-  min-inline-size: 40px;
-  min-block-size: 36px;
-  padding: 0 13px;
+  min-inline-size: 38px;
+  min-block-size: 34px;
+  padding: 0 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   border-radius: var(--ux-radius-inner);
   background: var(--surface);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 520;
 }
 .copy-btn:hover { background: var(--cobalt-soft); color: var(--cobalt); }
-.copy-btn svg { width: 14px; height: 14px; }
+.copy-btn svg { width: 13.5px; height: 13.5px; }
 .copy-btn .icon-check { display: none; }
 .copy-btn[data-copied] { background: var(--ok); color: #ffffff; }
 .copy-btn[data-copied] .icon-copy { display: none; }
@@ -585,7 +477,7 @@ code, pre, .mono { font-family: var(--font-mono); }
   position: absolute;
   inset-block-end: calc(100% + 6px);
   inset-inline-end: 0;
-  padding: 4px 9px;
+  padding: 3px 8px;
   border-radius: 6px;
   background: #141720;
   color: #f5f5f7;
@@ -597,74 +489,69 @@ code, pre, .mono { font-family: var(--font-mono); }
   transition: opacity var(--ux-dur-snap) var(--ux-ease-out), transform var(--ux-dur-snap) var(--ux-ease-out);
 }
 .copy-btn[data-copied] + .copy-tip,
-.copy-btn[data-failed] + .copy-tip {
-  opacity: 1;
-  transform: translateY(0);
-}
+.copy-btn[data-failed] + .copy-tip { opacity: 1; transform: translateY(0); }
 
-/* Behavior-triggered zero-terminal Step 2 Panel */
+/* Behavior-triggered zero-terminal Step 2 panel */
 .step2-panel {
-  margin: 24px auto 0;
-  max-width: 700px;
+  margin: 14px auto 0;
+  max-width: 680px;
   text-align: left;
-  padding: 22px 24px;
-  border-radius: 18px;
+  padding: 18px 20px;
+  border-radius: 16px;
   background: #12151f;
   color: #edf0f7;
   border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 24px 60px -22px rgba(9, 11, 16, 0.45);
 }
 .step2-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 .step2-status {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
+  gap: 7px;
+  font-size: 13px;
   font-weight: 560;
   color: var(--stage-ok);
 }
-.step2-status svg { width: 17px; height: 17px; flex: none; }
+.step2-status svg { width: 16px; height: 16px; flex: none; }
 .step2-close {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 34px;
+  min-height: 34px;
   display: grid;
   place-items: center;
   border-radius: 8px;
   color: var(--stage-muted);
 }
 .step2-close:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
-.step2-close svg { width: 16px; height: 16px; }
-
+.step2-close svg { width: 15px; height: 15px; }
 .step2-list {
-  margin-top: 16px;
+  margin-top: 12px;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 12px;
+  gap: 9px;
 }
 .step2-list li {
   display: flex;
-  gap: 11px;
+  gap: 10px;
   align-items: flex-start;
-  font-size: 14px;
-  line-height: 1.56;
+  font-size: 13.5px;
+  line-height: 1.52;
   color: #d6dce8;
 }
 .step2-num {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   margin-top: 1px;
   border-radius: 50%;
-  background: rgba(91, 155, 255, 0.18);
-  color: #9dc2ff;
+  background: rgba(110, 168, 255, 0.2);
+  color: #a8cbff;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   display: grid;
   place-items: center;
@@ -675,39 +562,37 @@ code, pre, .mono { font-family: var(--font-mono); }
   align-items: center;
   padding: 1px 6px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
   font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 11.5px;
+  line-height: 1.4;
 }
-
-.step2-advanced {
-  margin-top: 16px;
-  padding-top: 12px;
+.step2-adv {
+  margin-top: 12px;
+  padding-top: 10px;
   border-block-start: var(--ux-ring-hairline) solid var(--stage-line);
 }
-.step2-advanced summary {
-  min-height: 36px;
+.step2-adv summary {
+  min-height: 32px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   cursor: pointer;
   list-style: none;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--stage-muted);
 }
-.step2-advanced summary::-webkit-details-marker { display: none; }
-.step2-advanced summary:hover { color: #ffffff; }
-.step2-advanced summary svg { width: 14px; height: 14px; }
-
+.step2-adv summary::-webkit-details-marker { display: none; }
+.step2-adv summary:hover { color: #ffffff; }
+.step2-adv summary svg { width: 13px; height: 13px; }
 .code-box {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 10px 10px 10px 14px;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 9px 9px 13px;
   border: var(--ux-ring-hairline) solid var(--stage-line);
   border-radius: var(--ux-radius-inner);
   background: #0d1018;
@@ -716,133 +601,91 @@ code, pre, .mono { font-family: var(--font-mono); }
   flex: 1;
   min-width: 0;
   font-size: 12px;
-  line-height: 1.62;
+  line-height: 1.58;
   color: #dce2ee;
   overflow-x: auto;
-  tab-size: 2;
 }
-.code-box .copy-btn {
-  background: var(--stage-elevated);
-  color: #edf0f7;
-}
-.code-box .copy-btn:hover { background: #2c3347; color: #ffffff; }
+.code-box .copy-btn { background: #1f2536; color: #edf0f7; }
+.code-box .copy-btn:hover { background: #2d354c; color: #ffffff; }
 .code-box .copy-btn[data-copied] { background: #15803d; color: #ffffff; }
 
-/* 9-Harness compatibility strip */
-.harnesses {
-  margin-top: 40px;
-  padding-top: 24px;
-  border-block-start: var(--ux-ring-hairline) solid var(--line);
-}
-.harnesses-label {
-  font-size: 12.5px;
-  color: var(--muted);
-  letter-spacing: 0.01em;
-}
-.harness-list {
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 22px;
-  font-size: 13.5px;
-  font-weight: 540;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  opacity: 0.86;
-}
-.harness-list li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-}
-.harness-list li::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--cobalt);
-  opacity: 0.55;
-}
-
 /* ============================================================
-   SECTION 2 — 8-SECOND SILENT PROOF INTERACTIVE STAGE
+   IMMEDIATE 16:9 CINEMA STAGE + DROP-IN VIDEO SLOT
    ============================================================ */
-.demo-section {
-  padding: 18px 0 clamp(60px, 8vw, 96px);
+.stage-wrap {
+  margin-top: 22px;
+  text-align: left;
 }
-.macos-stage {
-  padding: 22px;
-  border-radius: 22px;
+.cinema-frame {
+  position: relative;
+  border-radius: 20px;
+  padding: 16px;
   background:
-    radial-gradient(75% 85% at 12% 10%, rgba(10, 54, 126, 0.58) 0%, transparent 60%),
-    radial-gradient(65% 80% at 88% 15%, rgba(229, 72, 53, 0.22) 0%, transparent 56%),
-    radial-gradient(85% 80% at 50% 100%, rgba(36, 56, 102, 0.48) 0%, transparent 64%),
-    linear-gradient(155deg, #101727 0%, #0b0e16 55%, #121725 100%);
+    radial-gradient(75% 85% at 10% 12%, rgba(10, 54, 126, 0.56) 0%, transparent 60%),
+    radial-gradient(60% 75% at 90% 14%, rgba(229, 72, 53, 0.20) 0%, transparent 56%),
+    linear-gradient(155deg, #101727 0%, #0b0e16 58%, #121725 100%);
   border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 32px 72px -24px rgba(9, 11, 16, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 28px 64px -24px rgba(9, 11, 16, 0.42);
+}
+.hero-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: block;
+  border-radius: 12px;
+  object-fit: cover;
+  background: #0b0e16;
 }
 .stage-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.24fr) minmax(320px, 0.96fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.32fr) minmax(290px, 0.88fr);
+  gap: 14px;
   align-items: stretch;
 }
 .mac-win {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.46);
 }
 .mac-win-light {
   background: #ffffff;
-  border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.72);
   color: #1d1d1f;
 }
 .mac-win-dark {
   background: #121621;
-  border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.13);
+  border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.12);
   color: var(--stage-ink);
 }
 .win-bar {
-  height: 40px;
-  padding-inline: 12px;
+  height: 36px;
+  padding-inline: 11px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex: none;
 }
 .mac-win-light .win-bar {
   background: #f4f5f8;
-  border-block-end: var(--ux-ring-hairline) solid rgba(29, 29, 31, 0.09);
+  border-block-end: var(--ux-ring-hairline) solid rgba(29, 29, 31, 0.08);
 }
 .mac-win-dark .win-bar {
   background: rgba(255, 255, 255, 0.04);
   border-block-end: var(--ux-ring-hairline) solid var(--stage-line);
 }
-.traffic {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-.traffic i { width: 10px; height: 10px; border-radius: 50%; display: block; }
-.traffic .tl-r { background: #ff5f57; }
-.traffic .tl-y { background: #febc2e; }
-.traffic .tl-g { background: #28c840; }
-
+.traffic { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.traffic i { width: 9.5px; height: 9.5px; border-radius: 50%; display: block; }
+.tl-r { background: #ff5f57; }
+.tl-y { background: #febc2e; }
+.tl-g { background: #28c840; }
 .win-title {
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   color: #5b616e;
   white-space: nowrap;
   overflow: hidden;
@@ -850,162 +693,92 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 .mac-win-dark .win-title { color: var(--stage-muted); }
 
-.win-controls {
+.redact-toggle {
+  min-height: 28px;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  flex: none;
-}
-.win-ctrl-btn {
-  min-height: 30px;
-  padding: 0 9px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  gap: 4px;
   border-radius: 6px;
-  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 560;
+  color: #15803d;
   white-space: nowrap;
-  transition: background-color var(--ux-dur-snap) var(--ux-ease-out), color var(--ux-dur-snap) var(--ux-ease-out);
+  flex: none;
 }
-.win-ctrl-btn:hover { background: rgba(29, 29, 31, 0.07); }
-.win-ctrl-btn svg { width: 13px; height: 13px; }
-.redact-btn { color: #15803d; }
-.redact-btn[aria-pressed="false"] { color: #c93329; }
-.reset-btn { color: #5b616e; }
+.redact-toggle:hover { background: rgba(29, 29, 31, 0.06); }
+.redact-toggle[aria-pressed="false"] { color: #c93329; }
+.redact-toggle svg { width: 12.5px; height: 12.5px; }
 
-.canvas-wrap {
-  position: relative;
-  flex: 1;
-  background: #ffffff;
-}
+.canvas-wrap { position: relative; flex: 1; background: #fbfbfd; }
 .canvas-wrap canvas {
   width: 100%;
   height: auto;
   display: block;
-  aspect-ratio: 1.6;
+  aspect-ratio: 1280 / 700;
   cursor: crosshair;
   touch-action: none;
 }
-.win-foot {
-  padding: 9px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-.mac-win-light .win-foot {
-  background: #f8f9fb;
-  border-block-start: var(--ux-ring-hairline) solid rgba(29, 29, 31, 0.08);
-  color: #5b616e;
-}
-.mac-win-dark .win-foot {
-  background: rgba(255, 255, 255, 0.025);
-  border-block-start: var(--ux-ring-hairline) solid var(--stage-line);
-  color: var(--stage-muted);
-}
 
-/* Right window accessible tabs (per Modern Web Guidance) */
-.tablist {
-  display: inline-flex;
-  align-items: stretch;
-  height: 100%;
-  gap: 2px;
-  flex: none;
-}
+/* Quiet accessible tabs on AI window */
+.tablist { display: inline-flex; align-items: stretch; height: 100%; gap: 2px; flex: none; }
 .tablist [role="tab"] {
   position: relative;
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 32px;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 520;
   color: var(--stage-muted);
   white-space: nowrap;
-  transition: color var(--ux-dur-snap) var(--ux-ease-out);
 }
 .tablist [role="tab"]:hover { color: #ffffff; }
-.tablist [role="tab"][aria-selected="true"] {
-  color: #ffffff;
-}
+.tablist [role="tab"][aria-selected="true"] { color: #ffffff; }
 .tablist [role="tab"][aria-selected="true"]::after {
   content: "";
   position: absolute;
   inset: auto 4px 0;
-  border-block-end: 2px solid #5b9bff;
+  border-block-end: 2px solid #6ea8ff;
 }
-
-.tab-panels {
-  flex: 1;
-  display: grid;
-}
-.tab-panels > [role="tabpanel"] {
-  grid-area: 1 / 1;
-  min-width: 0;
-}
-/* Styling lives on INNER wrapper — never on [role="tabpanel"] with hidden="until-found" */
+.tab-panels { flex: 1; display: grid; }
+.tab-panels > [role="tabpanel"] { grid-area: 1 / 1; min-width: 0; }
 .tab-panel-inner {
   height: 100%;
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   min-width: 0;
 }
-
 .chat-user {
   align-self: flex-end;
-  max-width: 86%;
-  padding: 9px 14px;
-  border-radius: 14px 14px 4px 14px;
+  padding: 8px 13px;
+  border-radius: 13px 13px 4px 13px;
   background: #234785;
   color: #f5f8ff;
   font-size: 13.5px;
-  line-height: 1.45;
   font-weight: 480;
 }
-.chat-trace {
+.chat-meta {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 10px;
+  gap: 8px;
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--stage-muted);
 }
-.trace-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.trace-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--stage-ok);
-}
-.trace-privacy {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--stage-ok);
-}
-.trace-privacy svg { width: 13px; height: 13px; }
-.trace-privacy.warn { color: var(--stage-warn); }
-
+.chat-badge { color: var(--stage-ok); font-weight: 560; }
+.chat-badge.warn { color: var(--stage-warn); }
 .chat-ai {
   flex: 1;
-  padding: 14px 15px;
-  border-radius: 12px;
-  background: var(--stage-surface);
+  padding: 14px;
+  border-radius: 11px;
+  background: #171c29;
   border: var(--ux-ring-hairline) solid var(--stage-line);
   font-size: 13.5px;
-  line-height: 1.62;
+  line-height: 1.6;
   color: #e4e9f3;
   display: flex;
   flex-direction: column;
@@ -1013,171 +786,162 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 .chat-ai strong { color: #ffffff; font-weight: 600; }
 .chat-ai-note {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(95, 226, 157, 0.08);
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: rgba(95, 226, 157, 0.09);
   color: #a9f0cb;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.48;
 }
 .chat-ai-note.warn {
-  background: rgba(255, 90, 72, 0.12);
+  background: rgba(255, 98, 80, 0.14);
   color: #ffb3ac;
 }
-.chat-ai-cta {
-  margin-top: auto;
-  padding-top: 6px;
-  font-size: 12.5px;
-  color: #9dc2ff;
-}
-
 .protocol-pre {
   flex: 1;
-  min-height: 248px;
-  padding: 13px 14px;
+  min-height: 220px;
+  padding: 12px;
   border-radius: 10px;
   border: var(--ux-ring-hairline) solid var(--stage-line);
   background: #0c0f16;
   font-size: 11.5px;
-  line-height: 1.58;
+  line-height: 1.56;
   color: #dce2ee;
   overflow: auto;
-  tab-size: 2;
+}
+
+/* 3-beat stage selector bar */
+.stage-bar {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-inline: 2px;
+}
+.beats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.beat-btn {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 520;
+  color: var(--stage-muted);
+  transition: background-color var(--ux-dur-snap) var(--ux-ease-out), color var(--ux-dur-snap) var(--ux-ease-out);
+}
+.beat-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.07); }
+.beat-btn[aria-pressed="true"] {
+  color: #ffffff;
+  background: rgba(110, 168, 255, 0.22);
+}
+.stage-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--stage-muted);
+}
+.reset-btn {
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #c8d0e0;
+}
+.reset-btn:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+
+/* Single-line 9-AI compatibility strip */
+.compat-strip {
+  margin-top: 18px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.compat-strip strong {
+  color: var(--ink);
+  font-weight: 560;
+  margin-inline-end: 6px;
 }
 
 /* ============================================================
-   SECTIONS 3 & 4 — NATIVE CRAFT BENTO & EMPIRICAL NUMBERS
+   APPLE-EDITORIAL HORIZONTAL FEATURE ROWS (Zero Grey Cards)
    ============================================================ */
-.section {
+.editorial {
   padding: clamp(56px, 7vw, 88px) 0;
 }
-.section-head {
-  max-width: 680px;
-}
-.section-head h2 {
-  font-size: clamp(28px, 3.8vw, 42px);
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+.section-title {
+  font-size: clamp(26px, 3.4vw, 38px);
+  line-height: 1.16;
+  letter-spacing: -0.034em;
   font-weight: 680;
   color: var(--ink);
 }
-.section-head p {
-  margin-top: 14px;
-  font-size: 16px;
-  line-height: 1.62;
+.section-sub {
+  margin-top: 10px;
+  font-size: 15.5px;
   color: var(--muted);
 }
-
-.craft-grid {
-  margin-top: 40px;
+.rows {
+  margin-top: 32px;
+  border-block-end: var(--ux-ring-hairline) solid var(--line);
+}
+.ed-row {
+  padding: 28px 0;
+  border-block-start: var(--ux-ring-hairline) solid var(--line);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(220px, 0.72fr) minmax(0, 1fr);
+  gap: 12px 48px;
+  align-items: baseline;
 }
-.craft-cell {
-  padding: 28px;
-  border-radius: 18px;
-  background: var(--surface);
-  border: var(--ux-ring-hairline) solid var(--line);
-  box-shadow: var(--specular);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.craft-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--elevated);
-  border: var(--ux-ring-hairline) solid var(--line);
-  color: var(--cobalt);
-  display: grid;
-  place-items: center;
-}
-.craft-icon svg { width: 18px; height: 18px; }
-.craft-cell h3 {
-  margin-top: 6px;
-  font-size: 18px;
-  letter-spacing: -0.022em;
-  font-weight: 620;
+.ed-row-head h3 {
+  font-size: 20px;
+  letter-spacing: -0.025em;
+  font-weight: 640;
   color: var(--ink);
 }
-.craft-keys {
+.ed-keys {
+  display: inline-block;
+  margin-top: 5px;
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--muted);
+  color: var(--cobalt);
   font-weight: 500;
 }
-.craft-cell p {
-  font-size: 14.5px;
-  line-height: 1.6;
+.ed-row p {
+  font-size: 15.5px;
+  line-height: 1.65;
   color: var(--muted);
-}
-
-/* 4-column empirical proof metrics */
-.metrics-section {
-  padding: 24px 0 clamp(56px, 7vw, 88px);
-}
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 28px 24px;
-}
-.metric {
-  padding-top: 20px;
-  border-block-start: var(--ux-ring-hairline) solid var(--line-strong);
-}
-.metric-val {
-  font-size: clamp(32px, 3.6vw, 44px);
-  line-height: 1.08;
-  letter-spacing: -0.04em;
-  font-weight: 700;
-  color: var(--ink);
-}
-.metric-title {
-  margin-top: 8px;
-  font-size: 14.5px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.metric-desc {
-  margin-top: 5px;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--muted);
+  max-width: 58ch;
 }
 
 /* ============================================================
-   SECTION 5 — ANTI-PERSONA & RESPONSIVE 4-WAY COMPARISON TABLE
+   COMPACT HONEST COMPARISON
    ============================================================ */
-.fit-strip {
-  margin-top: 32px;
+.compare-section {
+  padding: clamp(16px, 3vw, 28px) 0 clamp(56px, 7vw, 88px);
+}
+.fit-line {
+  margin-top: 20px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 32px;
-  padding: 20px 24px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: var(--ux-ring-hairline) solid var(--line);
-}
-.fit-item {
+  gap: 12px 36px;
   font-size: 14px;
-  line-height: 1.6;
   color: var(--muted);
 }
-.fit-item strong {
-  display: inline-block;
-  margin-inline-end: 6px;
-  color: var(--ink);
-  font-weight: 620;
-}
+.fit-line strong { color: var(--ink); font-weight: 620; }
 .fit-yes strong { color: var(--ok); }
 
 .table-wrapper {
-  margin-top: 28px;
+  margin-top: 24px;
   overflow: auto;
   max-inline-size: 100%;
-  border-radius: 16px;
+  border-radius: 14px;
   border: var(--ux-ring-hairline) solid var(--line-strong);
   background: var(--elevated);
   container-type: inline-size;
@@ -1188,7 +952,7 @@ code, pre, .mono { font-family: var(--font-mono); }
   border-collapse: separate;
   border-spacing: 0;
   font-size: 13.5px;
-  line-height: 1.55;
+  line-height: 1.52;
   text-align: left;
   --label-2: "DoraZoom 1.5.0";
   --label-3: "系统 ⌘⇧4 / CleanShot / Shottr";
@@ -1204,7 +968,7 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 .compare-table th,
 .compare-table td {
-  padding: 14px 16px;
+  padding: 13px 15px;
   vertical-align: top;
   border-block-end: var(--ux-ring-hairline) solid var(--line);
 }
@@ -1213,15 +977,13 @@ code, pre, .mono { font-family: var(--font-mono); }
   inset-block-start: 0;
   z-index: 2;
   background: var(--surface);
+  font-size: 12.5px;
   font-weight: 620;
-  font-size: 13px;
   color: var(--ink);
   white-space: nowrap;
 }
 .compare-table tbody tr:last-child th,
-.compare-table tbody tr:last-child td {
-  border-block-end: 0;
-}
+.compare-table tbody tr:last-child td { border-block-end: 0; }
 .compare-table tbody th {
   position: sticky;
   inset-inline-start: 0;
@@ -1231,143 +993,86 @@ code, pre, .mono { font-family: var(--font-mono); }
   color: var(--ink);
   white-space: nowrap;
 }
-.compare-table td {
-  color: var(--muted);
-  min-width: 170px;
-}
-.compare-table thead th.col-dz {
-  color: var(--cobalt);
-  background: var(--cobalt-soft);
-}
-.compare-table td.col-dz {
-  color: var(--ink);
-  font-weight: 500;
-  background: var(--col-highlight);
-}
+.compare-table td { color: var(--muted); min-width: 165px; }
+.compare-table thead th.col-dz { color: var(--cobalt); background: var(--cobalt-soft); }
+.compare-table td.col-dz { color: var(--ink); font-weight: 500; background: var(--col-hi); }
 
 @container compare (width < 680px) {
-  .compare-table,
-  .compare-table thead,
-  .compare-table tbody,
-  .compare-table tr,
-  .compare-table th,
-  .compare-table td {
-    display: block;
-  }
+  .compare-table, .compare-table thead, .compare-table tbody,
+  .compare-table tr, .compare-table th, .compare-table td { display: block; }
   .compare-table thead { display: none; }
-  .compare-table tr {
-    padding: 4px 0 10px;
-    border-block-end: var(--ux-ring-hairline) solid var(--line-strong);
-  }
+  .compare-table tr { padding: 4px 0 10px; border-block-end: var(--ux-ring-hairline) solid var(--line-strong); }
   .compare-table tr:last-child { border-block-end: 0; }
   .compare-table tbody th {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 2;
-    padding: 12px 16px 8px;
+    position: sticky; inset-block-start: 0; z-index: 2;
+    padding: 11px 14px 8px;
     background: var(--surface);
     border-block-end: var(--ux-ring-hairline) solid var(--line);
-    font-size: 13.5px;
   }
-  .compare-table td {
-    min-width: 0;
-    padding: 9px 16px;
-    border-block-end: 0;
-  }
-  .compare-table td::before {
-    display: block;
-    margin-bottom: 2px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--muted);
-  }
+  .compare-table td { min-width: 0; padding: 8px 14px; border-block-end: 0; }
+  .compare-table td::before { display: block; margin-bottom: 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
   .compare-table td:nth-child(2)::before { content: var(--label-2); color: var(--cobalt); }
   .compare-table td:nth-child(3)::before { content: var(--label-3); }
   .compare-table td:nth-child(4)::before { content: var(--label-4); }
   .compare-table td:nth-child(5)::before { content: var(--label-5); }
 }
-
 .legal-note {
-  margin-top: 12px;
+  margin-top: 10px;
   font-size: 12px;
-  line-height: 1.58;
   color: var(--muted);
 }
 
 /* ============================================================
-   SECTION 6 — EDITIONS, DOWNLOADS & FOOTER
+   EQUAL APPLE-FRIENDLY CHANNELS + COLLAPSED TECH PROOF
    ============================================================ */
-.editions-section {
-  padding: 20px 0 28px;
+.channels {
+  padding: 12px 0 20px;
 }
-.editions-grid {
-  margin-top: 28px;
+.channel-grid {
+  margin-top: 24px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 24px 48px;
+  padding-top: 24px;
+  border-block-start: var(--ux-ring-hairline) solid var(--line);
 }
-.edition-card {
-  padding: 24px 26px;
-  border-radius: 18px;
-  background: var(--surface);
-  border: var(--ux-ring-hairline) solid var(--line);
-  box-shadow: var(--specular);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.edition-tag {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 560;
-  color: var(--cobalt);
-}
-.edition-tag.muted { color: var(--muted); }
-.edition-card h3 {
-  font-size: 18.5px;
-  letter-spacing: -0.022em;
-  font-weight: 640;
+.channel h3 {
+  font-size: 17.5px;
+  letter-spacing: -0.02em;
+  font-weight: 620;
   color: var(--ink);
 }
-.edition-card p {
+.channel p {
+  margin-top: 6px;
   font-size: 14px;
   line-height: 1.6;
   color: var(--muted);
 }
-.edition-action {
-  margin-top: auto;
-  padding-top: 10px;
-}
-.btn-inline {
-  min-height: 40px;
-  padding: 0 18px;
+.channel-link {
+  margin-top: 12px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  border-radius: 999px;
-  background: var(--cta-bg);
-  color: var(--cta-fg);
+  gap: 6px;
   font-size: 13.5px;
-  font-weight: 550;
+  font-weight: 560;
+  color: var(--cobalt);
 }
-.btn-inline:hover { background: var(--cta-hover); }
-.btn-inline svg { width: 15px; height: 15px; }
-.edition-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.channel-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.channel-link svg { width: 14px; height: 14px; }
+.channel-status {
+  margin-top: 12px;
+  display: inline-block;
   font-size: 13px;
-  font-weight: 520;
   color: var(--muted);
 }
-.edition-status svg { width: 15px; height: 15px; }
 
-.more-disclosure {
-  margin-top: 28px;
+/* Single collapsed engineering proof + release downloads */
+.proof-disclosure {
+  margin-top: 32px;
   border-block: var(--ux-ring-hairline) solid var(--line);
   padding: 12px 0;
 }
-.more-disclosure summary {
+.proof-disclosure summary {
   min-height: 42px;
   display: flex;
   align-items: center;
@@ -1376,157 +1081,102 @@ code, pre, .mono { font-family: var(--font-mono); }
   cursor: pointer;
   list-style: none;
   font-size: 13.5px;
-  font-weight: 520;
+  font-weight: 540;
   color: var(--muted);
 }
-.more-disclosure summary:hover { color: var(--ink); }
-.more-disclosure summary::-webkit-details-marker { display: none; }
-.more-disclosure summary svg {
+.proof-disclosure summary:hover { color: var(--ink); }
+.proof-disclosure summary::-webkit-details-marker { display: none; }
+.proof-disclosure summary svg {
   width: 16px;
   height: 16px;
   flex: none;
   transition: transform var(--ux-dur-snap) var(--ux-ease-out);
 }
-.more-disclosure[open] summary svg { transform: rotate(180deg); }
+.proof-disclosure[open] summary svg { transform: rotate(180deg); }
+.proof-body { padding: 18px 0 8px; display: grid; gap: 22px; }
 
-.more-body {
-  padding: 16px 0 8px;
+.metrics-grid {
   display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
 }
-.asset-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.metric-val {
+  font-size: 26px;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  color: var(--ink);
 }
+.metric-label { margin-top: 4px; font-size: 13px; font-weight: 580; color: var(--ink); }
+.metric-note { margin-top: 3px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+
+.asset-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .asset-links a {
-  min-height: 38px;
-  padding: 0 14px;
+  min-height: 36px;
+  padding: 0 13px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   border-radius: var(--ux-radius-inner);
   background: var(--elevated);
   border: var(--ux-ring-hairline) solid var(--line-strong);
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ink);
-  transition: background-color var(--ux-dur-snap) var(--ux-ease-out);
 }
 .asset-links a:hover { background: var(--cobalt-soft); color: var(--cobalt); }
-.asset-links a svg { width: 14px; height: 14px; opacity: 0.72; }
+.asset-links a svg { width: 13px; height: 13px; opacity: 0.72; }
 
-.more-notes {
+.proof-notes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 28px;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 12.5px;
+  line-height: 1.58;
   color: var(--muted);
 }
-.more-notes strong { color: var(--ink); font-weight: 580; }
-.more-notes code {
-  font-size: 12px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--ink);
-}
+.proof-notes strong { color: var(--ink); font-weight: 580; }
+.proof-notes code { font-size: 11.5px; padding: 1px 4px; border-radius: 4px; background: var(--surface); color: var(--ink); }
 
 .footer {
-  padding: 28px 0 52px;
+  padding: 26px 0 46px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   font-size: 12.5px;
   color: var(--muted);
 }
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-}
-.footer-links a {
-  min-height: 36px;
-  padding-inline: 4px;
-  display: inline-flex;
-  align-items: center;
-}
-.footer-links a:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+.footer-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.footer-links a { min-height: 34px; padding-inline: 3px; display: inline-flex; align-items: center; }
+.footer-links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
-/* Responsive adjustments */
-@media (max-width: 980px) {
+/* Responsive */
+@media (max-width: 960px) {
   .stage-grid { grid-template-columns: minmax(0, 1fr); }
   .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .shell, .shell-narrow { width: calc(100% - 32px); }
+  .shell { width: calc(100% - 32px); }
   .nav-links { display: none; }
-  .hero { padding: 36px 0 28px; }
-  .eyebrow {
-    font-size: 11px;
-    padding: 4px 10px;
-    max-width: 100%;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .hero h1 { font-size: clamp(31px, 8.6vw, 44px); }
-  .hero-sub { font-size: 15px; }
-  .btn-primary { width: 100%; min-width: 0; padding: 0 20px; }
-  .trust-line { font-size: 11px; text-wrap: balance; }
-  .harness-list { gap: 8px 14px; font-size: 12.5px; }
-  .macos-stage { padding: 10px; border-radius: 16px; min-width: 0; }
-  .win-bar { padding-inline: 10px; gap: 6px; min-width: 0; }
-  .win-ctrl-btn { padding: 0 7px; font-size: 10.5px; }
-  .win-foot { flex-wrap: wrap; font-size: 10.5px; gap: 4px 10px; }
-  .craft-grid,
-  .fit-strip,
-  .editions-grid,
-  .more-notes { grid-template-columns: minmax(0, 1fr); }
-  .craft-cell { padding: 22px 20px; }
-  .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
-  .metric-val { font-size: 28px; }
-  .step2-panel { padding: 18px 16px; }
-  .brew-bar { max-width: 100%; }
-}
-@media (max-width: 480px) {
+  .hero { padding: 24px 0 14px; }
+  .hero h1 { font-size: clamp(27px, 7.6vw, 36px); }
+  .btn-primary { width: 100%; }
+  .cinema-frame { padding: 10px; border-radius: 16px; }
+  .ed-row, .fit-line, .channel-grid, .proof-notes { grid-template-columns: minmax(0, 1fr); }
+  .ed-row { padding: 22px 0; gap: 8px; }
+  .win-bar { padding-inline: 8px; gap: 6px; }
   .mac-win-dark .win-title { display: none; }
-  .traffic { gap: 4px; }
-  .traffic i { width: 8.5px; height: 8.5px; }
-  .win-title { font-size: 10.5px; }
+  .stage-bar { flex-direction: column; align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    scroll-behavior: auto;
-    --ux-dur-fast: 0ms;
-    --ux-dur-snap: 0ms;
-    --ux-dur-base: 0ms;
-    --ux-dur-slow: 0ms;
-  }
-  *, *::before, *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-  .ux-btn-squish, .ux-btn-squish:active {
-    transform: none !important;
-  }
+  :root { scroll-behavior: auto; --ux-dur-fast: 0ms; --ux-dur-snap: 0ms; --ux-dur-base: 0ms; --ux-dur-slow: 0ms; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .ux-btn-squish, .ux-btn-squish:active { transform: none !important; }
 }
 @supports not (scrollbar-color: auto) {
-  .table-wrapper::-webkit-scrollbar,
-  .protocol-pre::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  .table-wrapper::-webkit-scrollbar-thumb,
-  .protocol-pre::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 999px;
-  }
+  .table-wrapper::-webkit-scrollbar, .protocol-pre::-webkit-scrollbar { width: 8px; height: 8px; }
+  .table-wrapper::-webkit-scrollbar-thumb, .protocol-pre::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
 }
   </style>
 </head>
@@ -1536,14 +1186,14 @@ code, pre, .mono { font-family: var(--font-mono); }
   <header class="top-bar" id="top-bar">
     <div class="shell nav-inner">
       <a class="brand" href="#" aria-label="DoraZoom 首页" data-i18n-attr="aria-label:brand_aria">
-        <img src="assets/dorazoom-icon.png?v=20261223" width="26" height="26" alt="">
+        <img src="assets/dorazoom-icon.png?v=20261223" width="24" height="24" alt="">
         <span>DoraZoom</span>
       </a>
       <div class="nav-right">
         <nav class="nav-links" aria-label="页面导航" data-i18n-attr="aria-label:nav_aria">
-          <a href="#demo" data-i18n="nav_demo">体验</a>
+          <a href="#features" data-i18n="nav_features">功能</a>
           <a href="#compare" data-i18n="nav_compare">对比</a>
-          <a href="#downloads" data-i18n="nav_download">下载</a>
+          <a href="#downloads" data-i18n="nav_get">获取</a>
         </nav>
         <div class="lang-switch" role="group" aria-label="Language">
           <a href="?lang=zh" data-language="zh" lang="zh-CN" aria-current="true">中</a>
@@ -1555,39 +1205,26 @@ code, pre, .mono { font-family: var(--font-mono); }
   </header>
 
   <main>
-    <!-- ============================================================
-         SECTION 1: HERO & ZERO-FRICTION ACTIVATION
-         ============================================================ -->
+    <!-- SECTION 1: COMPACT ABOVE-THE-FOLD HERO + IMMEDIATE 16:9 CINEMA STAGE -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="shell">
-        <p class="eyebrow">
-          <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span data-i18n="eyebrow">DoraZoom 1.5.0 · macOS 14+ · 10 语言 · Apple 公证</span>
-        </p>
+        <h1 id="hero-title" data-i18n-html="hero_title">截一张，<span class="circled">圈一笔<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><path d="M196 18C156-2 38 4 14 34-12 68 38 104 128 102 204 100 222 58 192 26 172 8 118 8 64 16"/></svg></span>，直接说给你的 AI。</h1>
+        <p class="hero-sub" data-i18n="hero_sub">macOS 原生缩放、圈画、截屏与录屏——打开即连本机 AI，敏感信息自动本地涂黑。</p>
 
-        <h1 id="hero-title" data-i18n-html="hero_title">截一张，<span class="circled">圈一笔<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><path d="M196 18C156-2 38 4 14 34-12 68 38 104 128 102 204 100 222 58 192 26 172 8 118 8 64 16"/></svg></span>，<br>直接说给你的 AI。</h1>
-
-        <p class="hero-sub" data-i18n="hero_sub">不粘贴图片，不配 MCP，不碰终端。打开一次，随时截屏或红圈标重点，直接对你的 AI 说「看我刚才截的图」——敏感信息自动本地物理涂黑。</p>
-
-        <div class="cta-stack">
+        <div class="cta-row">
           <a id="primary-cta" class="btn-primary ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.dmg">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
             <span data-i18n="cta_main">免费下载 macOS 版</span>
-            <span class="btn-meta" data-i18n="cta_meta">6.9 MB 通用包</span>
+            <span class="btn-meta" data-i18n="cta_meta">6.9 MB</span>
           </a>
-
-          <div class="sub-actions">
-            <button type="button" class="sub-trigger" id="toggle-step2">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
-              <span data-i18n="sub_guide">已安装？3 步上手</span>
-            </button>
-            <button type="button" class="sub-trigger" id="toggle-brew">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-              <span data-i18n="sub_brew">Homebrew 安装</span>
-            </button>
-          </div>
-
-          <p class="trust-line" data-i18n="trust_line">免费 · MIT 开源 · Apple 公证 · 零后台录屏 · 明文不出本机</p>
+          <button type="button" class="sub-trigger" id="toggle-step2">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+            <span data-i18n="sub_guide">3 步上手</span>
+          </button>
+          <button type="button" class="sub-trigger" id="toggle-brew">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+            <span data-i18n="sub_brew">Homebrew</span>
+          </button>
         </div>
 
         <div class="brew-drawer" id="brew-drawer" hidden>
@@ -1615,24 +1252,14 @@ code, pre, .mono { font-family: var(--font-mono); }
             </button>
           </div>
           <ol class="step2-list">
-            <li>
-              <span class="step2-num">1</span>
-              <span data-i18n-html="step2_s1">打开 DMG，把 <strong>DoraZoom</strong> 拖进「应用程序」并启动一次（按提示授予屏幕录制权限——后台会自动为电脑里已装的所有 AI Harness 接好入口）。</span>
-            </li>
-            <li>
-              <span class="step2-num">2</span>
-              <span data-i18n-html="step2_s2">看到重点时按 <span class="kbd">⌃6</span> 区域截图，或按 <span class="kbd">⌃2</span> 直接在屏幕上画红圈 / 箭头。</span>
-            </li>
-            <li>
-              <span class="step2-num">3</span>
-              <span data-i18n-html="step2_s3">切回你正在用的 AI，直接说：<strong>「看我刚才截的图。」</strong></span>
-            </li>
+            <li><span class="step2-num">1</span><span data-i18n-html="step2_s1">拖入「应用程序」并打开一次，按提示授予屏幕录制权限——会自动接好本机已装的 AI 工具。</span></li>
+            <li><span class="step2-num">2</span><span data-i18n-html="step2_s2">按 <span class="kbd">Control+6</span> 区域截屏，或按 <span class="kbd">Control+2</span> 直接在屏幕上画红圈 / 箭头。</span></li>
+            <li><span class="step2-num">3</span><span data-i18n-html="step2_s3">切回你的 AI，直接说：<strong>「看我刚才截的图。」</strong></span></li>
           </ol>
-
-          <details class="step2-advanced">
+          <details class="step2-adv">
             <summary>
               <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-              <span data-i18n="step2_adv_summary">进阶：可选终端自检命令与安全提问模板</span>
+              <span data-i18n="step2_adv_summary">进阶：可选终端自检</span>
             </summary>
             <div class="code-box" data-ux-single-stroke>
               <pre role="region" aria-label="自检命令" tabindex="0"><code id="code-doctor">dorazoom doctor
@@ -1646,206 +1273,122 @@ dorazoom timeline --limit 5</code></pre>
                 <span class="copy-tip" role="status"></span>
               </span>
             </div>
-            <div class="code-box" data-ux-single-stroke>
-              <pre role="region" aria-label="安全提问模板" tabindex="0"><code id="code-prompt" data-i18n="safe_prompt">看我刚才截的图和最近的操作时间线，帮我总结重点。
-请勿猜测或还原任何已涂黑或脱敏的内容。</code></pre>
-              <span class="copy">
-                <button type="button" class="copy-btn ux-btn-squish" data-copy-target="code-prompt" aria-label="复制安全提问" data-i18n-attr="aria-label:copy_prompt_aria">
-                  <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                  <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                  <span data-i18n="copy">复制</span>
-                </button>
-                <span class="copy-tip" role="status"></span>
-              </span>
-            </div>
           </details>
         </section>
 
-        <div class="harnesses" aria-label="自动兼容的 AI Harness">
-          <p class="harnesses-label" data-i18n="harness_label">打开一次，自动接入本机已装的 9 家 AI Harness</p>
-          <ul class="harness-list">
-            <li>Antigravity</li>
-            <li>Claude Code</li>
-            <li>DeepSeek Harness</li>
-            <li>Codex</li>
-            <li>Cursor</li>
-            <li>Gemini CLI</li>
-            <li>OpenCode</li>
-            <li>Windsurf</li>
-            <li>Shared Agents</li>
-          </ul>
-        </div>
-      </div>
-    </section>
+        <!-- Immediate 16:9 Cinema Stage + Drop-In Video Slot -->
+        <div class="stage-wrap" id="demo">
+          <div class="cinema-frame" data-video-slot="assets/demo.mp4">
+            <!--
+              Drop-in real demo video slot:
+              Save your final screen recording to website/dist/assets/demo.mp4 (16:9 MP4, muted),
+              then set src="assets/demo.mp4" and remove `hidden` on #hero-video (and hide #interactive-stage).
+              Kept inert with data-video-src so there are zero 404 requests until the video is added.
+            -->
+            <video id="hero-video" class="hero-video" muted autoplay loop playsinline preload="none" data-video-src="assets/demo.mp4" hidden></video>
 
-    <!-- ============================================================
-         SECTION 2: INTERACTIVE 8-SECOND SILENT PROOF STAGE
-         ============================================================ -->
-    <section class="demo-section" id="demo" aria-label="互动演示" data-i18n-attr="aria-label:demo_aria">
-      <div class="shell">
-        <div class="macos-stage">
-          <div class="stage-grid">
-            <!-- Left: Live screen canvas (universal everyday workspace) -->
-            <div class="mac-win mac-win-light">
-              <div class="win-bar">
-                <span class="traffic" aria-hidden="true"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></span>
-                <span class="win-title">workspace.app / billing</span>
-                <div class="win-controls">
-                  <button type="button" class="win-ctrl-btn redact-btn" id="toggle-redact" aria-pressed="true" aria-label="切换本地自动涂黑预览" data-i18n-attr="aria-label:redact_btn_aria">
+            <div class="stage-grid" id="interactive-stage">
+              <div class="mac-win mac-win-light">
+                <div class="win-bar">
+                  <span class="traffic" aria-hidden="true"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></span>
+                  <span class="win-title" data-i18n="win_left_title">屏幕画面</span>
+                  <button type="button" class="redact-toggle" id="toggle-redact" aria-pressed="true" aria-label="切换本地自动涂黑预览" data-i18n-attr="aria-label:redact_btn_aria">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
                     <span id="redact-label" data-i18n="redact_on">自动涂黑：开</span>
                   </button>
-                  <button type="button" class="win-ctrl-btn reset-btn" id="reset-mark" data-i18n="reset_mark">重置</button>
                 </div>
-              </div>
-              <div class="canvas-wrap">
-                <canvas id="scene-canvas" width="1440" height="900" tabindex="0" aria-label="交互画布：拖拽即可圈选任意区域" data-i18n-attr="aria-label:canvas_aria">需要支持 Canvas 的浏览器。</canvas>
-              </div>
-              <div class="win-foot">
-                <span data-i18n="stage_hint_left">拖动画红圈试试 · 按 D 切换本地涂黑</span>
-                <span class="ux-tabular" id="mark-counter">1 圈</span>
-              </div>
-            </div>
-
-            <!-- Right: Accessible Tabbed AI Harness Reply / Protocol JSON -->
-            <aside class="mac-win mac-win-dark" aria-label="AI 端实时响应预览" data-i18n-attr="aria-label:ai_win_aria">
-              <div class="win-bar">
-                <span class="traffic" aria-hidden="true"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></span>
-                <span class="win-title" data-i18n="ai_win_title">你的 AI Harness</span>
-                <div class="tablist" role="tablist" aria-label="响应视图切换" data-i18n-attr="aria-label:tablist_aria">
-                  <button type="button" role="tab" id="tab-reply" aria-selected="true" tabindex="0" data-i18n="tab_reply">AI 对话实况</button>
-                  <button type="button" role="tab" id="tab-json" aria-selected="false" tabindex="-1" data-i18n="tab_json">底层数据</button>
+                <div class="canvas-wrap">
+                  <canvas id="scene-canvas" width="1280" height="700" tabindex="0" aria-label="交互画布：拖拽即可圈选重点" data-i18n-attr="aria-label:canvas_aria"></canvas>
                 </div>
               </div>
 
-              <div class="tab-panels">
-                <div role="tabpanel" id="panel-reply" aria-labelledby="tab-reply" tabindex="0">
-                  <div class="tab-panel-inner">
-                    <div class="chat-user" data-i18n="user_utterance">看我刚才截的图。</div>
-                    <div class="chat-trace ux-tabular">
-                      <span class="trace-status">
-                        <span class="trace-dot" aria-hidden="true"></span>
-                        <span id="trace-meta" data-i18n="trace_meta_default">23 ms 读取本地脱敏图 · 0 粘贴 · 1 圈</span>
-                      </span>
-                      <span class="trace-privacy" id="privacy-pill">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                        <span id="privacy-pill-text">1 处敏感信息已物理涂黑</span>
-                      </span>
+              <aside class="mac-win mac-win-dark" aria-label="AI 回复预览" data-i18n-attr="aria-label:ai_win_aria">
+                <div class="win-bar">
+                  <span class="traffic" aria-hidden="true"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></span>
+                  <span class="win-title" data-i18n="ai_win_title">你的 AI</span>
+                  <div class="tablist" role="tablist" aria-label="视图切换" data-i18n-attr="aria-label:tablist_aria">
+                    <button type="button" role="tab" id="tab-reply" aria-selected="true" tabindex="0" data-i18n="tab_reply">对话</button>
+                    <button type="button" role="tab" id="tab-json" aria-selected="false" tabindex="-1">JSON</button>
+                  </div>
+                </div>
+                <div class="tab-panels">
+                  <div role="tabpanel" id="panel-reply" aria-labelledby="tab-reply" tabindex="0">
+                    <div class="tab-panel-inner">
+                      <div class="chat-user" data-i18n="user_utterance">看我刚才截的图。</div>
+                      <div class="chat-meta ux-tabular">
+                        <span id="trace-meta">0 粘贴 · 1 圈</span>
+                        <span class="chat-badge" id="privacy-pill">已自动涂黑</span>
+                      </div>
+                      <div class="chat-ai" id="ai-reply-body"></div>
                     </div>
-                    <div class="chat-ai" id="ai-reply-body"></div>
+                  </div>
+                  <div role="tabpanel" id="panel-json" aria-labelledby="tab-json" hidden="until-found">
+                    <div class="tab-panel-inner">
+                      <pre class="protocol-pre" role="region" aria-label="结构化输出预览" tabindex="0"><code id="live-json"></code></pre>
+                    </div>
                   </div>
                 </div>
+              </aside>
+            </div>
 
-                <div role="tabpanel" id="panel-json" aria-labelledby="tab-json" hidden="until-found">
-                  <div class="tab-panel-inner">
-                    <pre class="protocol-pre" role="region" aria-label="personal-context/v1 JSON 预览" tabindex="0"><code id="live-json"></code></pre>
-                  </div>
-                </div>
+            <div class="stage-bar">
+              <div class="beats" role="group" aria-label="演示步骤" data-i18n-attr="aria-label:beats_aria">
+                <button type="button" class="beat-btn" data-beat="1" aria-pressed="true" data-i18n="beat_1">01 圈出重点</button>
+                <button type="button" class="beat-btn" data-beat="2" aria-pressed="false" data-i18n="beat_2">02 自动涂黑</button>
+                <button type="button" class="beat-btn" data-beat="3" aria-pressed="false" data-i18n="beat_3">03 直接问 AI</button>
               </div>
-
-              <div class="win-foot">
-                <span data-i18n="stage_hint_right">⌃6 截屏 · ⌃2 圈画 · 0600 本地文件</span>
-                <span data-i18n="stage_no_cloud">明文不出本机</span>
+              <div class="stage-hint">
+                <span data-i18n="stage_hint">可直接拖动画红圈 · 按 D 切换涂黑</span>
+                <button type="button" class="reset-btn" id="reset-mark" data-i18n="reset_mark">重置</button>
               </div>
-            </aside>
+            </div>
+          </div>
+        </div>
+
+        <p class="compat-strip">
+          <strong data-i18n="compat_lead">打开一次，自动接入：</strong>
+          Antigravity · Claude Code · DeepSeek Harness · Codex · Cursor · Gemini CLI · OpenCode · Windsurf · Shared Agents
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 2: 3 APPLE-EDITORIAL HORIZONTAL ROWS (NO GREY CARDS) -->
+    <section class="editorial" id="features" aria-labelledby="features-title">
+      <div class="shell">
+        <h2 class="section-title" id="features-title" data-i18n="features_title">平时就是顺手的原生 macOS 工具。</h2>
+        <div class="rows">
+          <div class="ed-row">
+            <div class="ed-row-head">
+              <h3 data-i18n="f1_t">放大与屏幕圈画</h3>
+              <span class="ed-keys">Control+1 · Control+4 · Control+2</span>
+            </div>
+            <p data-i18n="f1_p">静态与实时放大、平滑红圈、箭头、序号、高亮、白板与黑板。讲给观众看清晰利落，指给 AI 看一笔到位。</p>
+          </div>
+          <div class="ed-row">
+            <div class="ed-row-head">
+              <h3 data-i18n="f2_t">截屏、长图与录屏</h3>
+              <span class="ed-keys">Control+6 · Control+5</span>
+            </div>
+            <p data-i18n="f2_p">区域与窗口秒截、超长网页滚动截图、本地文字识别，以及支持系统声、麦克风与画中画的原生录屏。</p>
+          </div>
+          <div class="ed-row">
+            <div class="ed-row-head">
+              <h3 data-i18n="f3_t">默认本地，自动涂黑隐私</h3>
+              <span class="ed-keys" data-i18n="f3_k">10 语言 · Apple 公证</span>
+            </div>
+            <p data-i18n="f3_p">交给 AI 前自动在本地涂黑密钥、邮箱与手机号，并屏蔽常见密码管理器；无 24 小时后台录屏，无云端推理，无账号追踪。</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ============================================================
-         SECTION 3: NATIVE macOS CRAFT FIRST
-         ============================================================ -->
-    <section class="section" aria-labelledby="craft-title">
+    <!-- SECTION 3: COMPACT HONEST COMPARISON -->
+    <section class="compare-section" id="compare" aria-labelledby="compare-title">
       <div class="shell">
-        <div class="section-head">
-          <h2 id="craft-title" data-i18n-html="craft_title">平时就是顺手的原生 macOS 工具，<br>需要 AI 时零配置直连。</h2>
-          <p data-i18n="craft_sub">为 Apple 芯片与 Intel Mac 原生编写，没有臃肿的 Electron 壳，也没有 24 小时后台录像。无论你用 AI 写方案、看设计稿、核账单还是查问题，都能直接省掉找图、贴图和打字解释。</p>
-        </div>
-
-        <div class="craft-grid">
-          <article class="craft-cell">
-            <div class="craft-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            </div>
-            <h3 data-i18n="c1_t">放大与屏幕圈画</h3>
-            <span class="craft-keys">⌃1 · ⌃4 · ⌃2</span>
-            <p data-i18n="c1_p">静态与实时缩放、平滑红圈、箭头、序号标记、高亮、打字批注、白板与黑板。讲给人看清晰利落，指给 AI 看一笔到位。</p>
-          </article>
-
-          <article class="craft-cell">
-            <div class="craft-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
-            </div>
-            <h3 data-i18n="c2_t">截屏、长截图与录屏</h3>
-            <span class="craft-keys">⌃6 · ⌃5</span>
-            <p data-i18n="c2_p">区域与窗口秒截、超长网页滚动截图、本地 Apple Vision 文字识别，以及支持系统声、麦克风与摄像头画中画的原生录屏。</p>
-          </article>
-
-          <article class="craft-cell">
-            <div class="craft-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-            </div>
-            <h3 data-i18n="c3_t">Fail-Closed 隐私底线</h3>
-            <span class="craft-keys">Display P3 · 0600</span>
-            <p data-i18n="c3_p">截图交接前在本地完成双通道物理涂黑，覆盖 6 类常见密钥与联系信息（含修复 SF Mono 斜杠零 0→Ø 绕过），并屏蔽 8 类密码管理器，宁可遮多绝不漏明文。</p>
-          </article>
-
-          <article class="craft-cell">
-            <div class="craft-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
-            </div>
-            <h3 data-i18n="c4_t">100% 原生 Swift · 10 种语言</h3>
-            <span class="craft-keys">Swift 6 · AppKit · Universal</span>
-            <p data-i18n="c4_p">零 Electron、零 Node.js、零常驻监听端口。通用安装包约 6.9 MB，完整适配中/繁/英/日/韩/德/法/西/葡等 10 种系统语言，并已通过 Apple 公证。</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============================================================
-         SECTION 4: EMPIRICAL PROOF METRICS
-         ============================================================ -->
-    <section class="metrics-section" aria-label="实测数据" data-i18n-attr="aria-label:metrics_aria">
-      <div class="shell">
-        <div class="metrics-grid">
-          <div class="metric">
-            <div class="metric-val ux-tabular">0</div>
-            <div class="metric-title" data-i18n="m1_t">MCP 配置与监听端口</div>
-            <p class="metric-desc" data-i18n="m1_d">v1.5.0 净删 5,200+ 行 MCP/HTTP 冗余，启动静默注册，零后台驻留。</p>
-          </div>
-          <div class="metric">
-            <div class="metric-val ux-tabular">23 ms</div>
-            <div class="metric-title" data-i18n="m2_t">本地时间线读取</div>
-            <p class="metric-desc" data-i18n="m2_d">199 条真实事件实测，提速 23.7×，每次 AI 读取均写入 audit.jsonl 留痕。</p>
-          </div>
-          <div class="metric">
-            <div class="metric-val ux-tabular">18 / 18</div>
-            <div class="metric-title" data-i18n="m3_t">70-Skill 盲测触发</div>
-            <p class="metric-desc" data-i18n="m3_d">真实混装环境显式与隐式提问全命中，无关对话零误触。</p>
-          </div>
-          <div class="metric">
-            <div class="metric-val ux-tabular" data-i18n="m4_v">0 泄露</div>
-            <div class="metric-title" data-i18n="m4_t">Display P3 物理涂黑</div>
-            <p class="metric-desc" data-i18n="m4_d">二次 Vision OCR 反测 0 残余，数据目录与文件锁定 0700 / 0600 权限。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============================================================
-         SECTION 5: ANTI-PERSONA & HONEST 4-WAY COMPARISON
-         ============================================================ -->
-    <section class="section" id="compare" aria-labelledby="compare-title">
-      <div class="shell">
-        <div class="section-head">
-          <h2 id="compare-title" data-i18n="compare_title">和常见方案比，区别到底在哪？</h2>
-          <p data-i18n="compare_sub">不搞拉踩，只摆客观事实。你可以 10 秒判断自己到底需不需要装它。</p>
-        </div>
-
-        <div class="fit-strip">
-          <div class="fit-item fit-yes" data-i18n-html="fit_yes"><strong>适合：</strong>在 Mac 上用任意 AI Harness 干活，常需要让 AI 看屏幕重点，又不想手动贴图、折腾 MCP 或泄露隐私的人。</div>
-          <div class="fit-item" data-i18n-html="fit_no"><strong>不必装：</strong>如果你只是偶尔给同事发截图、从不让 AI 看屏幕，系统自带 <code>⌘⇧4</code> 已经完全够用。</div>
+        <h2 class="section-title" id="compare-title" data-i18n="compare_title">和常见方案比，区别在哪？</h2>
+        <div class="fit-line">
+          <div class="fit-yes" data-i18n-html="fit_yes"><strong>适合：</strong>常让 AI 看屏幕重点，不想存图粘贴或折腾配置的人。</div>
+          <div data-i18n-html="fit_no"><strong>不必装：</strong>偶尔发截图、从不让 AI 看屏，系统 <code>⌘⇧4</code> 足够。</div>
         </div>
 
         <div tabindex="0" role="region" aria-labelledby="compare-caption" class="table-wrapper">
@@ -1862,88 +1405,96 @@ dorazoom timeline --limit 5</code></pre>
             </thead>
             <tbody>
               <tr>
-                <th scope="row" data-i18n="r1_h">发给 AI 的步骤</th>
-                <td class="col-dz" data-i18n="r1_dz">零配置打开一次，截完直接说「看我刚才截的图」</td>
-                <td data-i18n="r1_shot">手动保存 / 粘贴图片，再打几行字解释看哪儿</td>
-                <td data-i18n="r1_ai">需安装 Node / 改 mcp.json / 拉起后台进程</td>
-                <td data-i18n="r1_zoom">无 AI 工作流接入</td>
+                <th scope="row" data-i18n="r1_h">发给 AI</th>
+                <td class="col-dz" data-i18n="r1_dz">打开一次，截完直接说「看我刚才截的图」</td>
+                <td data-i18n="r1_shot">手动贴图，再打字解释看哪儿</td>
+                <td data-i18n="r1_ai">需改配置文件或拉起常驻服务</td>
+                <td data-i18n="r1_zoom">无 AI 接入</td>
               </tr>
               <tr>
-                <th scope="row" data-i18n="r2_h">重点指代方式</th>
-                <td class="col-dz" data-i18n="r2_dz">红圈 / 箭头 / 编号随手标重点，AI 直接读取上下文</td>
-                <td data-i18n="r2_shot">标注后仍是静态图片，无结构化意图交接</td>
-                <td data-i18n="r2_ai">AI 盲截全屏或全天录像，缺乏人工重点聚焦</td>
-                <td data-i18n="r2_zoom">面向演讲现场展示，供人眼观看</td>
+                <th scope="row" data-i18n="r2_h">标出重点</th>
+                <td class="col-dz" data-i18n="r2_dz">红圈、箭头随手画，直接连到 AI</td>
+                <td data-i18n="r2_shot">画完仍是静态图</td>
+                <td data-i18n="r2_ai">盲截全屏或持续录像，噪声大</td>
+                <td data-i18n="r2_zoom">面向演讲现场观看</td>
               </tr>
               <tr>
-                <th scope="row" data-i18n="r3_h">隐私与敏感信息</th>
-                <td class="col-dz" data-i18n="r3_dz">Display P3 自动物理涂黑 6 类密钥 + 屏蔽密码管理器 + 留痕</td>
-                <td data-i18n="r3_shot">需人工手动打码，容易漏遮</td>
-                <td data-i18n="r3_ai">持续录屏易误录私密画面，多数工具无密钥拦截</td>
-                <td data-i18n="r3_zoom">无自动密钥脱敏</td>
+                <th scope="row" data-i18n="r3_h">隐私涂黑</th>
+                <td class="col-dz" data-i18n="r3_dz">本地自动涂黑密钥与联系信息</td>
+                <td data-i18n="r3_shot">需手动打码，易漏</td>
+                <td data-i18n="r3_ai">持续录屏易误录私密画面</td>
+                <td data-i18n="r3_zoom">无自动脱敏</td>
               </tr>
               <tr>
-                <th scope="row" data-i18n="r4_h">后台占用与监控</th>
-                <td class="col-dz" data-i18n="r4_dz">零 24/7 后台录屏，仅主动截图或圈画时写入</td>
-                <td data-i18n="r4_shot">按需触发，无后台持续录屏</td>
-                <td data-i18n="r4_ai">全天候 OCR / 录像常带来电量与内存负担</td>
-                <td data-i18n="r4_zoom">按需触发，无后台持续录屏</td>
+                <th scope="row" data-i18n="r4_h">后台运行</th>
+                <td class="col-dz" data-i18n="r4_dz">无后台持续录屏，按需写入</td>
+                <td data-i18n="r4_shot">按需触发</td>
+                <td data-i18n="r4_ai">全天候识别易耗电占内存</td>
+                <td data-i18n="r4_zoom">按需触发</td>
               </tr>
               <tr>
-                <th scope="row" data-i18n="r5_h">价格、架构与开源</th>
-                <td class="col-dz" data-i18n="r5_dz">免费 · MIT 开源 · 原生 Swift 6（~6.9 MB）</td>
-                <td data-i18n="r5_shot">闭源付费（CleanShot X 约 $29）或免费增值</td>
-                <td data-i18n="r5_ai">开源多为 CLI / 守护进程，缺原生标注手感</td>
-                <td data-i18n="r5_zoom">免费开源，原生 Swift</td>
+                <th scope="row" data-i18n="r5_h">费用开源</th>
+                <td class="col-dz" data-i18n="r5_dz">免费 · MIT 开源 · 6.9 MB 原生</td>
+                <td data-i18n="r5_shot">闭源付费（约 $29）或免费增值</td>
+                <td data-i18n="r5_ai">开源多为命令行或守护进程</td>
+                <td data-i18n="r5_zoom">免费开源，原生</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p class="legal-note" data-i18n="trademark_note">注：以上对比基于各产品公开文档；第三方产品名称及商标归其各自所有者所有，DoraZoom 为独立开源项目，与上述厂商无官方关联。</p>
+        <p class="legal-note" data-i18n="trademark_note">注：对比基于公开文档；第三方产品名称及商标归各自所有者所有，DoraZoom 为独立开源项目，与上述厂商无官方关联。</p>
       </div>
     </section>
 
-    <!-- ============================================================
-         SECTION 6: EDITIONS, DOWNLOADS & PROTOCOL
-         ============================================================ -->
-    <section class="editions-section" id="downloads" aria-labelledby="editions-title">
+    <!-- SECTION 4: EQUAL APPLE-FRIENDLY CHANNELS + COLLAPSED TECH PROOF & DOWNLOADS -->
+    <section class="channels" id="downloads" aria-labelledby="downloads-title">
       <div class="shell">
-        <div class="section-head">
-          <h2 id="editions-title" data-i18n="editions_title">两种分发方式，守住同一个隐私标准</h2>
+        <h2 class="section-title" id="downloads-title" data-i18n="downloads_title">获取 DoraZoom</h2>
+        <div class="channel-grid">
+          <div class="channel">
+            <h3 data-i18n="ch1_t">直接下载（macOS 14+）</h3>
+            <p data-i18n="ch1_d">免费 MIT 开源通用包，已通过 Apple 签名与公证，支持 Apple 芯片与 Intel Mac，附带本机 AI 工具自动联动。</p>
+            <a class="channel-link" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.dmg">
+              <span data-i18n="ch1_btn">下载 DMG（1.5.0 · 6.9 MB）</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+          </div>
+          <div class="channel">
+            <h3>Mac App Store</h3>
+            <p data-i18n="ch2_d">即将上架 Apple 沙盒分发版，提供完整的原生缩放、圈画、文字识别截图、长截图、录屏与隐私遮挡体验。</p>
+            <span class="channel-status" data-i18n="ch2_status">正在准备上架</span>
+          </div>
         </div>
 
-        <div class="editions-grid">
-          <article class="edition-card">
-            <span class="edition-tag" data-i18n="ed1_tag">推荐 · 完整 AI Harness 联动</span>
-            <h3 data-i18n="ed1_title">官网直装版（免费 · MIT 开源）</h3>
-            <p data-i18n="ed1_desc">Apple Developer ID 签名与公证的通用安装包（支持 Apple Silicon 与 Intel），包含全部原生屏幕工具、9 家 AI Harness 静默自注册与本地原生 CLI。</p>
-            <div class="edition-action">
-              <a class="btn-inline ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.dmg">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                <span data-i18n="ed1_btn">下载 DMG（1.5.0）</span>
-              </a>
-            </div>
-          </article>
-
-          <article class="edition-card">
-            <span class="edition-tag muted" data-i18n="ed2_tag">Apple 沙盒分发</span>
-            <h3 data-i18n="ed2_title">Mac App Store 版（即将同步上架）</h3>
-            <p data-i18n="ed2_desc">面向偏爱 App Store 自动安装与管理的 Mac 用户，提供完整的原生缩放、圈画、OCR 截图、滚动长截图、录屏与隐私遮挡体验。无隐藏云端推理或遥测。</p>
-            <div class="edition-action">
-              <span class="edition-status">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
-                <span data-i18n="ed2_status">正在准备上架 · 现可先用上方 Apple 公证版</span>
-              </span>
-            </div>
-          </article>
-        </div>
-
-        <details class="more-disclosure" id="more-options">
+        <details class="proof-disclosure" id="more-options">
           <summary>
-            <span data-i18n="more_summary">DoraZoom 1.5.0 · 其他安装包（ZIP / Chrome 扩展 / SHA-256）、升级与开放协议</span>
+            <span data-i18n="more_summary">DoraZoom 1.5.0 · 技术实测数据、其他安装包与开放协议</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
-          <div class="more-body">
+          <div class="proof-body">
+            <div class="metrics-grid">
+              <div>
+                <div class="metric-val ux-tabular">0</div>
+                <div class="metric-label" data-i18n="m1_t">MCP 配置与监听端口</div>
+                <div class="metric-note" data-i18n="m1_d">净删 5,200+ 行 MCP/HTTP 冗余，零 Node.js 依赖与常驻服务。</div>
+              </div>
+              <div>
+                <div class="metric-val ux-tabular">23 ms</div>
+                <div class="metric-label" data-i18n="m2_t">本地时间线读取</div>
+                <div class="metric-note" data-i18n="m2_d">199 条真实事件实测，提速 23.7×，每次读取留痕 audit.jsonl。</div>
+              </div>
+              <div>
+                <div class="metric-val ux-tabular">18 / 18</div>
+                <div class="metric-label" data-i18n="m3_t">70-Skill 盲测触发</div>
+                <div class="metric-note" data-i18n="m3_d">真实混装环境显式与隐式全命中，无关对话零误触。</div>
+              </div>
+              <div>
+                <div class="metric-val ux-tabular" data-i18n="m4_v">0 泄露</div>
+                <div class="metric-label" data-i18n="m4_t">Display P3 物理涂黑</div>
+                <div class="metric-note" data-i18n="m4_d">修复 SF Mono 0→Ø 识别绕过，二次 OCR 0 残余，权限 0700 / 0600。</div>
+              </div>
+            </div>
+
             <div class="asset-links">
               <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.zip" data-i18n="asset_zip">ZIP 压缩包</a>
               <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-Extension-1.5.0.zip" data-i18n="asset_ext">Chrome 扩展</a>
@@ -1954,11 +1505,12 @@ dorazoom timeline --limit 5</code></pre>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
               </a>
             </div>
-            <div class="more-notes">
+
+            <div class="proof-notes">
               <div data-i18n-html="note_upgrade"><strong>从 v1.4.0 升级：</strong>请先用上方 DMG 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖一次，之后应用内自动更新恢复正常。</div>
-              <div data-i18n-html="note_proto"><strong>开放时间线协议：</strong>支持独立本地工具以无锁 POSIX <code>O_APPEND</code> 追加 <code>personal-context/v1</code> 事件，零端口监听。</div>
-              <div data-i18n-html="note_redact"><strong>脱敏边界：</strong>自动识别 6 类常见密钥与联系信息并屏蔽密码管理器；任意自定义隐私信息请配合手动模糊或遮挡。</div>
-              <div data-i18n-html="note_privacy"><strong>零后台监控：</strong>仅主动操作写入 <code>~/.personal-context/events.jsonl</code>（<code>0600</code>），每次读取留痕 <code>audit.jsonl</code>。</div>
+              <div data-i18n-html="note_proto"><strong>开放协议与权限：</strong>独立本地工具可通过无锁 POSIX <code>O_APPEND</code> 追加事件；目录 <code>0700</code>、文件 <code>0600</code>，零端口监听。</div>
+              <div data-i18n-html="note_redact"><strong>脱敏边界：</strong>自动覆盖 6 类常见密钥/联系信息并屏蔽 8 类密码管理器；任意自定义隐私请配合手动模糊。</div>
+              <div data-i18n-html="note_privacy"><strong>纯原生架构：</strong>纯 Swift 6 + AppKit，零 Electron、零云端推理；可选 <code>⌘⇧L</code> 生成 7 天自动销毁分享链接。</div>
             </div>
           </div>
         </details>
@@ -1980,128 +1532,117 @@ dorazoom timeline --limit 5</code></pre>
 (() => {
   'use strict';
 
-  const EN_STRINGS = {
+  const EN = {
     meta_title: 'DoraZoom 1.5.0 — Snip. Circle. Just tell your AI.',
-    meta_desc: 'Built for everyone using an AI Harness on macOS: no pasting screenshots, no MCP setup, no terminal required. Launch once, circle what matters, and keep secrets blacked out locally.',
+    meta_desc: 'Native macOS zoom, draw, snip, and record — connected to your local AI with automatic redaction.',
     skip: 'Skip to download',
     brand_aria: 'DoraZoom home',
     nav_aria: 'Page navigation',
-    nav_demo: 'Demo',
+    nav_features: 'Features',
     nav_compare: 'Compare',
-    nav_download: 'Download',
-    eyebrow: 'DoraZoom 1.5.0 · macOS 14+ · 10 Languages · Apple Notarized',
-    hero_title: 'Snip. <span class="circled">Circle.<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><path d="M196 18C156-2 38 4 14 34-12 68 38 104 128 102 204 100 222 58 192 26 172 8 118 8 64 16"/></svg></span><br>Just tell your AI.',
-    hero_sub: 'No pasting screenshots. No MCP setup. No terminal required. Launch once, snip or circle anything on screen, and ask your AI to look — sensitive info is blacked out locally.',
-    cta_main: 'Download for macOS — Free',
-    cta_meta: '6.9 MB Universal',
-    sub_guide: 'Already installed? 3-step guide',
-    sub_brew: 'Install via Homebrew',
-    trust_line: 'Free · MIT Open Source · Apple Notarized · No background recording · Local-only',
+    nav_get: 'Get',
+    hero_title: 'Snip. <span class="circled">Circle.<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><path d="M196 18C156-2 38 4 14 34-12 68 38 104 128 102 204 100 222 58 192 26 172 8 118 8 64 16"/></svg></span> Just tell your AI.',
+    hero_sub: 'Native macOS zoom, draw, snip, and record — connected to your local AI with automatic redaction.',
+    cta_main: 'Download for macOS',
+    cta_meta: '6.9 MB',
+    sub_guide: '3-step guide',
+    sub_brew: 'Homebrew',
     copy_brew_aria: 'Copy Homebrew command',
     copy_doctor_aria: 'Copy health check commands',
-    copy_prompt_aria: 'Copy safe prompt',
     copy: 'Copy',
     copied: 'Copied',
     copy_failed: 'Failed',
-    step2_ready: 'No terminal needed — 3 steps to show your screen to AI',
-    step2_downloading: 'Download started — 3 steps to get going without a terminal',
+    step2_ready: 'No terminal needed — 3 quick steps',
+    step2_downloading: 'Downloading — 3 quick steps to start',
     step2_close_aria: 'Close quickstart guide',
-    step2_s1: 'Open the DMG, drag <strong>DoraZoom</strong> into Applications, and launch it once (grant Screen Recording when prompted — it silently wires up every AI Harness installed on your Mac).',
-    step2_s2: 'Press <span class="kbd">⌃6</span> to snip a region, or <span class="kbd">⌃2</span> to draw a red circle or arrow directly on screen.',
-    step2_s3: 'Switch back to your AI and simply say: <strong>"Check my latest screenshot."</strong>',
-    step2_adv_summary: 'Optional: terminal health check & safe read-only prompt',
-    safe_prompt: 'Check my latest screenshot and recent timeline to summarize what matters.\nDo not guess or reconstruct any blurred or redacted content.',
-    harness_label: 'Launch once to auto-connect 9 local AI harnesses',
-    demo_aria: 'Interactive proof demo',
-    redact_btn_aria: 'Toggle local auto-redaction preview',
-    redact_on: 'Redaction: On',
-    redact_off: 'Redaction: Off',
-    reset_mark: 'Reset',
+    step2_s1: 'Move to Applications and launch once. Grant Screen Recording when asked — your installed AI tools connect automatically.',
+    step2_s2: 'Press <span class="kbd">Control+6</span> to snip a region, or <span class="kbd">Control+2</span> to draw a circle or arrow.',
+    step2_s3: 'Switch back to your AI and say: <strong>"Check my latest screenshot."</strong>',
+    step2_adv_summary: 'Optional: terminal health check',
+    win_left_title: 'Your Screen',
+    redact_btn_aria: 'Toggle local redaction preview',
+    redact_on: 'Redact: On',
+    redact_off: 'Redact: Off',
     canvas_aria: 'Interactive canvas: drag to circle any area',
-    stage_hint_left: 'Drag to circle anything · Press D to toggle redaction',
-    ai_win_aria: 'Live AI Harness response preview',
-    ai_win_title: 'Your AI Harness',
+    ai_win_aria: 'AI reply preview',
+    ai_win_title: 'Your AI',
     tablist_aria: 'Switch preview view',
-    tab_reply: 'AI Reply',
-    tab_json: 'Protocol JSON',
+    tab_reply: 'Reply',
     user_utterance: 'Check my latest screenshot.',
-    trace_meta_default: '23 ms local redacted read · 0 paste · 1 mark',
-    stage_hint_right: '⌃6 Snip · ⌃2 Circle · 0600 local file',
-    stage_no_cloud: 'Local-only',
-    craft_title: 'Native macOS craft first.<br>Effortless AI context when you need it.',
-    craft_sub: 'Built natively for Apple silicon and Intel Macs — no heavy Electron wrapper, no 24/7 background surveillance. Whether you are drafting specs, reviewing designs, checking invoices, or debugging, skip saving, pasting, and explaining.',
-    c1_t: 'Zoom & On-Screen Drawing',
-    c1_p: 'Static and live zoom, smooth circles, arrows, numbered badges, highlighters, text callouts, whiteboard, and blackboard. Clear for human audiences, unmistakable for AI.',
-    c2_t: 'Snip, Scrolling Capture & Recording',
-    c2_p: 'Instant region or window capture, scrolling captures, on-device Apple Vision OCR, and native recording with system audio, mic, and camera PiP.',
-    c3_t: 'Fail-Closed Privacy Guard',
-    c3_p: 'Dual-pass Display P3 physical blackout runs locally before handoff across 6 secret and contact classes (including SF Mono slashed-zero 0→Ø fix), plus 8 password-manager families blocked.',
-    c4_t: '100% Native Swift · 10 Languages',
-    c4_p: 'Pure Swift 6 + AppKit — zero Electron, zero Node.js, zero listening ports. About 6.9 MB Universal DMG, localized in 10 languages, and Apple Notarized.',
-    metrics_aria: 'Verified v1.5.0 engineering benchmarks',
-    m1_t: 'MCP configs & listening ports',
-    m1_d: 'Removed 5,200+ lines of MCP/HTTP code in v1.5.0. Zero daemons, silent auto-registration on launch.',
-    m2_t: 'Local timeline read latency',
-    m2_d: 'Measured across 199 real events (23.7x faster). Every AI read logs to audit.jsonl.',
-    m3_t: 'Blinded 70-skill trigger test',
-    m3_d: '100% hit rate on explicit and implicit prompts in a crowded skill catalog, zero false positives.',
-    m4_v: '0 leaks',
-    m4_t: 'Display P3 physical blackout',
-    m4_d: 'Secondary Vision re-OCR verified zero residual secrets; locked to 0700 / 0600 permissions.',
-    compare_title: 'How does it compare, honestly?',
-    compare_sub: 'No hype, just public facts — decide in 10 seconds whether you actually need it.',
-    fit_yes: '<strong>Great fit:</strong> Anyone on macOS working with an AI Harness who often wants AI to see what is on screen without pasting files, wiring MCP, or leaking sensitive data.',
-    fit_no: '<strong>Skip it if:</strong> You only send occasional screenshots to coworkers and never share screen context with AI — built-in <code>⌘⇧4</code> is plenty.',
+    beats_aria: 'Demo steps',
+    beat_1: '01 Circle focus',
+    beat_2: '02 Auto-redact',
+    beat_3: '03 Ask AI',
+    stage_hint: 'Drag to circle · Press D to toggle redaction',
+    reset_mark: 'Reset',
+    compat_lead: 'Connects on launch:',
+    features_title: 'A native macOS tool, before anything else.',
+    f1_t: 'Zoom & draw on any screen',
+    f1_p: 'Static and live zoom, smooth circles, arrows, numbered badges, highlighters, whiteboard, and blackboard. Clear for people, unmistakable for AI.',
+    f2_t: 'Snip, scroll & record',
+    f2_p: 'Instant region or window capture, scrolling captures, on-device text recognition, and native recording with system audio, mic, and camera PiP.',
+    f3_t: 'Private & redacted locally',
+    f3_k: '10 Languages · Apple Notarized',
+    f3_p: 'Automatically blacks out keys, emails, and phone numbers locally before AI sees them and blocks password managers. No 24/7 recording, no cloud inference, no account.',
+    compare_title: 'How does it compare?',
+    fit_yes: '<strong>Good fit:</strong> You often share screen focus with AI and hate pasting or configuring.',
+    fit_no: '<strong>Skip it if:</strong> You only send occasional screenshots — built-in <code>⌘⇧4</code> is enough.',
     compare_caption: 'Factual feature comparison between DoraZoom 1.5.0 and similar tools',
     th_dim: 'Dimension',
     th_shot: 'macOS ⌘⇧4 / CleanShot / Shottr',
     th_ai: 'Screenpipe / Peekaboo / MCP',
     th_zoom: 'Microsoft ZoomIt for Mac',
-    r1_h: 'Sending to AI',
-    r1_dz: 'Launch once — snip, then say "Check my latest screenshot"',
-    r1_shot: 'Save or paste image, then type lines explaining where to look',
-    r1_ai: 'Install Node, edit mcp.json, or manage background services',
-    r1_zoom: 'No AI workflow integration',
-    r2_h: 'Pointing to focus',
-    r2_dz: 'Quick red circle, arrow, or badge — AI reads the focused context',
-    r2_shot: 'Annotations flatten into static pixels with no handoff',
-    r2_ai: 'Blind full-screen captures or 24/7 video with high noise',
-    r2_zoom: 'Built for live presentation visibility',
-    r3_h: 'Privacy & secrets',
-    r3_dz: 'Local Display P3 blackout (6 classes) + password manager block + audit trail',
-    r3_shot: 'Manual blur only — easy to miss a token or email',
-    r3_ai: 'Always-on capture risks private screens; most lack secret guards',
-    r3_zoom: 'No automatic secret redaction',
-    r4_h: 'Background footprint',
-    r4_dz: 'Zero 24/7 recording — writes only on explicit capture or mark',
-    r4_shot: 'On-demand only, no continuous capture',
-    r4_ai: 'Continuous OCR/video can drain battery and RAM',
-    r4_zoom: 'On-demand only, no continuous capture',
-    r5_h: 'Price, stack & license',
-    r5_dz: 'Free · MIT · Native Swift 6 (~6.9 MB)',
-    r5_shot: 'Closed-source paid (CleanShot X ~$29) or freemium',
-    r5_ai: 'Open-source CLIs/daemons, lacking native annotation UX',
-    r5_zoom: 'Free open-source native Swift',
-    trademark_note: 'Note: Comparison based on public documentation. Third-party product names and trademarks belong to their respective owners. DoraZoom is an independent open-source project with no official affiliation.',
-    editions_title: 'Two ways to install, one privacy standard',
-    ed1_tag: 'Recommended · Full AI Harness sync',
-    ed1_title: 'Direct Download (Free · MIT)',
-    ed1_desc: 'Apple Developer ID signed & notarized Universal build (Apple silicon & Intel) with every native tool, 9-harness auto-registration, and native local CLI.',
-    ed1_btn: 'Download DMG (1.5.0)',
-    ed2_tag: 'Apple sandboxed distribution',
-    ed2_title: 'Mac App Store (Coming soon)',
-    ed2_desc: 'For users who prefer automatic App Store management: full native zoom, annotation, OCR snip, scrolling capture, recording, and privacy redaction. No hidden cloud AI or telemetry.',
-    ed2_status: 'In preparation — use the notarized build now',
-    more_summary: 'DoraZoom 1.5.0 · More downloads (ZIP / Chrome Ext / SHA-256), upgrade & open protocol',
+    r1_h: 'Send to AI',
+    r1_dz: 'Launch once — say "Check my latest screenshot"',
+    r1_shot: 'Paste image, then type where to look',
+    r1_ai: 'Edit config files or run background services',
+    r1_zoom: 'No AI integration',
+    r2_h: 'Show focus',
+    r2_dz: 'Quick circle or arrow passed to AI',
+    r2_shot: 'Flattens into static pixels',
+    r2_ai: 'Blind full-screen or continuous video',
+    r2_zoom: 'Built for live presentations',
+    r3_h: 'Redaction',
+    r3_dz: 'Auto-blacks out keys and contacts locally',
+    r3_shot: 'Manual blur only, easy to miss',
+    r3_ai: 'Always-on capture risks private screens',
+    r3_zoom: 'No automatic redaction',
+    r4_h: 'Background',
+    r4_dz: 'No continuous recording — on demand only',
+    r4_shot: 'On demand only',
+    r4_ai: '24/7 indexing uses battery and memory',
+    r4_zoom: 'On demand only',
+    r5_h: 'Price & license',
+    r5_dz: 'Free · MIT · 6.9 MB native',
+    r5_shot: 'Paid closed-source (~$29) or freemium',
+    r5_ai: 'Open-source CLIs or daemons',
+    r5_zoom: 'Free open-source native',
+    trademark_note: 'Note: Based on public documentation. Third-party names and trademarks belong to their respective owners. DoraZoom is independent and unaffiliated.',
+    downloads_title: 'Get DoraZoom',
+    ch1_t: 'Direct Download (macOS 14+)',
+    ch1_d: 'Free MIT Universal build for Apple silicon and Intel Macs, signed and notarized by Apple, with automatic local AI tool sync.',
+    ch1_btn: 'Download DMG (1.5.0 · 6.9 MB)',
+    ch2_d: 'Upcoming Apple sandboxed build with full native zoom, drawing, OCR capture, scrolling capture, recording, and privacy redaction.',
+    ch2_status: 'Coming soon',
+    more_summary: 'DoraZoom 1.5.0 · Technical benchmarks, other downloads & open protocol',
+    m1_t: 'MCP configs & listening ports',
+    m1_d: '5,200+ lines of MCP/HTTP removed. Zero Node.js dependency or daemon.',
+    m2_t: 'Local timeline read latency',
+    m2_d: 'Measured on 199 real events (23.7x faster); reads logged to audit.jsonl.',
+    m3_t: 'Blinded 70-skill trigger test',
+    m3_d: '100% hit on explicit/implicit prompts, zero false positives.',
+    m4_v: '0 leaks',
+    m4_t: 'Display P3 physical blackout',
+    m4_d: 'Fixed SF Mono 0→Ø bypass; 0 residual secrets on re-OCR, 0700 / 0600 perms.',
     asset_zip: 'ZIP Archive',
     asset_ext: 'Chrome Extension',
     asset_sha: 'SHA-256 Checksums',
     asset_notes: 'v1.5.0 Release Notes',
     asset_proto: 'Open Protocol Spec',
     note_upgrade: '<strong>Upgrading from v1.4.0:</strong> Install once via the DMG above or <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> to restore in-app updates.',
-    note_proto: '<strong>Open timeline protocol:</strong> Independent local tools can append <code>personal-context/v1</code> events via lock-free POSIX <code>O_APPEND</code> with zero listening ports.',
-    note_redact: '<strong>Redaction scope:</strong> Covers 6 common secret and contact formats plus password managers; use manual blur for arbitrary private info.',
-    note_privacy: '<strong>Zero background surveillance:</strong> Explicit actions only write to <code>~/.personal-context/events.jsonl</code> (<code>0600</code>); reads log to <code>audit.jsonl</code>.',
+    note_proto: '<strong>Open protocol & permissions:</strong> Local tools can append via lock-free POSIX <code>O_APPEND</code>; dir <code>0700</code>, file <code>0600</code>, zero listening ports.',
+    note_redact: '<strong>Redaction scope:</strong> Covers 6 common secret/contact formats plus 8 password-manager families; blur custom secrets manually.',
+    note_privacy: '<strong>Pure native stack:</strong> Swift 6 + AppKit, zero Electron, zero cloud inference; optional <code>⌘⇧L</code> 7-day auto-expiring share link.',
     footer_brand: 'DoraZoom · Weiran Field Studio',
     f_privacy: 'Privacy',
     f_terms: 'Terms',
@@ -2110,62 +1651,56 @@ dorazoom timeline --limit 5</code></pre>
 
   let saved = null;
   try { saved = localStorage.getItem('dorazoom-language'); } catch {}
-  const requested = new URL(location.href).searchParams.get('lang');
-  const language = [requested, saved].find((v) => v === 'en' || v === 'zh')
+  const req = new URL(location.href).searchParams.get('lang');
+  const lang = [req, saved].find((v) => v === 'en' || v === 'zh')
     || ((navigator.languages?.[0] || navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en');
-  const en = language === 'en';
-
+  const en = lang === 'en';
   document.documentElement.lang = en ? 'en' : 'zh-CN';
-  if (requested === 'en' || requested === 'zh') {
-    try { localStorage.setItem('dorazoom-language', requested); } catch {}
+  if (req === 'en' || req === 'zh') {
+    try { localStorage.setItem('dorazoom-language', req); } catch {}
   }
 
-  document.querySelectorAll('[data-language]').forEach((link) => {
-    if (link.dataset.language === language) link.setAttribute('aria-current', 'true');
-    else link.removeAttribute('aria-current');
-    const url = new URL(location.href);
-    url.searchParams.set('lang', link.dataset.language);
-    link.href = url.href;
-    link.addEventListener('click', () => {
-      const next = new URL(link.href);
+  document.querySelectorAll('[data-language]').forEach((a) => {
+    if (a.dataset.language === lang) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+    const u = new URL(location.href);
+    u.searchParams.set('lang', a.dataset.language);
+    a.href = u.href;
+    a.addEventListener('click', () => {
+      const next = new URL(a.href);
       next.hash = location.hash;
-      link.href = next.href;
-      try { localStorage.setItem('dorazoom-language', link.dataset.language); } catch {}
+      a.href = next.href;
+      try { localStorage.setItem('dorazoom-language', a.dataset.language); } catch {}
     });
   });
 
-  const tr = (key, zhFallback) => (en && EN_STRINGS[key] !== undefined ? EN_STRINGS[key] : zhFallback);
-  window.DZ_I18N = { en, tr, EN_STRINGS };
+  const tr = (k, zh) => (en && EN[k] !== undefined ? EN[k] : zh);
+  window.DZ_I18N = { en, tr };
 
   if (en) {
-    document.title = EN_STRINGS.meta_title;
-    const descMeta = document.querySelector('meta[name="description"]');
-    if (descMeta) descMeta.setAttribute('content', EN_STRINGS.meta_desc);
-    document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"]').forEach((m) => m.setAttribute('content', EN_STRINGS.meta_title));
-    document.querySelectorAll('meta[property="og:description"], meta[name="twitter:description"]').forEach((m) => m.setAttribute('content', EN_STRINGS.meta_desc));
-
+    document.title = EN.meta_title;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', EN.meta_desc);
+    document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"]').forEach((m) => m.setAttribute('content', EN.meta_title));
+    document.querySelectorAll('meta[property="og:description"], meta[name="twitter:description"]').forEach((m) => m.setAttribute('content', EN.meta_desc));
     document.querySelectorAll('[data-i18n]').forEach((el) => {
-      const k = el.getAttribute('data-i18n');
-      if (EN_STRINGS[k] !== undefined) el.textContent = EN_STRINGS[k];
+      const k = el.dataset.i18n;
+      if (EN[k] !== undefined) el.textContent = EN[k];
     });
     document.querySelectorAll('[data-i18n-html]').forEach((el) => {
-      const k = el.getAttribute('data-i18n-html');
-      if (EN_STRINGS[k] !== undefined) el.innerHTML = EN_STRINGS[k];
+      const k = el.dataset.i18nHtml;
+      if (EN[k] !== undefined) el.innerHTML = EN[k];
     });
     document.querySelectorAll('[data-i18n-attr]').forEach((el) => {
-      const pairs = el.getAttribute('data-i18n-attr').split(',');
-      for (const pair of pairs) {
+      for (const pair of el.dataset.i18nAttr.split(',')) {
         const [attr, key] = pair.split(':').map((s) => s.trim());
-        if (attr && key && EN_STRINGS[key] !== undefined) el.setAttribute(attr, EN_STRINGS[key]);
+        if (attr && key && EN[key] !== undefined) el.setAttribute(attr, EN[key]);
       }
     });
-
-    const table = document.getElementById('compare-table');
-    if (table) {
-      table.style.setProperty('--label-2', '"DoraZoom 1.5.0"');
-      table.style.setProperty('--label-3', JSON.stringify(EN_STRINGS.th_shot));
-      table.style.setProperty('--label-4', JSON.stringify(EN_STRINGS.th_ai));
-      table.style.setProperty('--label-5', JSON.stringify(EN_STRINGS.th_zoom));
+    const tbl = document.getElementById('compare-table');
+    if (tbl) {
+      tbl.style.setProperty('--label-3', JSON.stringify(EN.th_shot));
+      tbl.style.setProperty('--label-4', JSON.stringify(EN.th_ai));
+      tbl.style.setProperty('--label-5', JSON.stringify(EN.th_zoom));
     }
   }
 })();
@@ -2176,7 +1711,7 @@ dorazoom timeline --limit 5</code></pre>
   const $ = (s) => document.querySelector(s);
   const { en, tr } = window.DZ_I18N;
 
-  /* ---------------- Auto-hide sticky header fallback (when scroll-state unavailable) ---------------- */
+  /* Auto-hide header fallback when scroll-state is unavailable */
   if (!CSS.supports('container-type', 'scroll-state')) {
     const bar = $('#top-bar');
     let lastY = window.scrollY;
@@ -2184,36 +1719,30 @@ dorazoom timeline --limit 5</code></pre>
       const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       const y = Math.max(0, Math.min(window.scrollY, maxY));
       if (y === lastY) return;
-      bar?.classList.toggle('is-hidden', y > lastY && y > (bar.offsetHeight || 56));
+      bar?.classList.toggle('is-hidden', y > lastY && y > (bar.offsetHeight || 52));
       lastY = y;
     }, { passive: true });
   }
 
-  /* ---------------- Zero-terminal Step 2 & Homebrew drawers ---------------- */
+  /* Step 2 & Homebrew drawers */
   const step2 = $('#step2-guide');
   const step2Status = $('#step2-status-text');
   const brewDrawer = $('#brew-drawer');
-
-  function showStep2(fromDownload) {
+  const showStep2 = (fromDownload) => {
     step2Status.textContent = fromDownload
       ? tr('step2_downloading', '已开始下载 · 不用碰终端，3 步让你的 AI 看懂屏幕')
       : tr('step2_ready', '不用碰终端，3 步让你的 AI 看懂屏幕');
     step2.hidden = false;
-  }
-
+  };
   $('#primary-cta').addEventListener('click', () => showStep2(true));
-  $('#toggle-step2').addEventListener('click', () => {
-    if (step2.hidden) showStep2(false);
-    else step2.hidden = true;
-  });
+  $('#toggle-step2').addEventListener('click', () => { if (step2.hidden) showStep2(false); else step2.hidden = true; });
   $('#close-step2').addEventListener('click', () => { step2.hidden = true; });
   $('#toggle-brew').addEventListener('click', () => { brewDrawer.hidden = !brewDrawer.hidden; });
 
-  /* ---------------- Copy helper with live feedback ---------------- */
+  /* Copy helper */
   const timers = new WeakMap();
   let lastMsg = '';
-
-  function legacyCopy(text) {
+  const legacyCopy = (text) => {
     const prev = document.activeElement;
     const area = Object.assign(document.createElement('textarea'), { value: text });
     area.setAttribute('readonly', '');
@@ -2222,9 +1751,8 @@ dorazoom timeline --limit 5</code></pre>
     area.select();
     try { return document.execCommand('copy'); }
     finally { area.remove(); prev?.focus?.({ preventScroll: true }); }
-  }
-
-  function showCopyState(btn, ok) {
+  };
+  const showCopy = (btn, ok) => {
     const tip = btn.nextElementSibling;
     clearTimeout(timers.get(btn));
     btn.removeAttribute('data-copied');
@@ -2241,319 +1769,245 @@ dorazoom timeline --limit 5</code></pre>
       btn.removeAttribute('data-failed');
       if (tip) tip.textContent = '';
     }, 1800));
-  }
-
+  };
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-copy-target]');
     if (!btn) return;
-    const target = document.getElementById(btn.dataset.copyTarget);
-    if (!target) return;
-    const text = target.innerText.replace(/^\$\s*/, '').trim();
+    const el = document.getElementById(btn.dataset.copyTarget);
+    if (!el) return;
+    const text = el.innerText.replace(/^\$\s*/, '').trim();
     if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      showCopyState(btn, true);
-    } catch {
-      showCopyState(btn, legacyCopy(text));
-    }
+    try { await navigator.clipboard.writeText(text); showCopy(btn, true); }
+    catch { showCopy(btn, legacyCopy(text)); }
     if (btn.dataset.copyTarget === 'brew-cmd') showStep2(false);
   });
 
-  /* ---------------- Accessible Tabs (AI Reply / Protocol JSON) ---------------- */
+  /* Accessible tabs */
   const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
   const panels = [$('#panel-reply'), $('#panel-json')];
-
-  function selectTab(index, moveFocus = false) {
-    tabs.forEach((tab, i) => {
-      const active = i === index;
-      tab.setAttribute('aria-selected', String(active));
-      tab.setAttribute('tabindex', active ? '0' : '-1');
+  const selectTab = (idx, focus = false) => {
+    tabs.forEach((t, i) => {
+      const active = i === idx;
+      t.setAttribute('aria-selected', String(active));
+      t.setAttribute('tabindex', active ? '0' : '-1');
       if (active) {
         panels[i].removeAttribute('hidden');
         panels[i].setAttribute('tabindex', '0');
-        if (moveFocus) tab.focus();
+        if (focus) t.focus();
       } else {
         panels[i].setAttribute('hidden', 'until-found');
         panels[i].removeAttribute('tabindex');
       }
     });
-  }
-
-  tabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => selectTab(i, false));
-    tab.addEventListener('keydown', (e) => {
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(i));
+    t.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
-        const dir = e.key === 'ArrowRight' ? 1 : -1;
-        selectTab((i + dir + tabs.length) % tabs.length, true);
-      } else if (e.key === 'Home') {
-        e.preventDefault();
-        selectTab(0, true);
-      } else if (e.key === 'End') {
-        e.preventDefault();
-        selectTab(tabs.length - 1, true);
-      }
+        selectTab((i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length, true);
+      } else if (e.key === 'Home') { e.preventDefault(); selectTab(0, true); }
+      else if (e.key === 'End') { e.preventDefault(); selectTab(tabs.length - 1, true); }
     });
   });
+  panels.forEach((p, i) => p.addEventListener('beforematch', () => selectTab(i)));
 
-  panels.forEach((panel, i) => {
-    panel.addEventListener('beforematch', () => selectTab(i, false));
-  });
-
-  /* ---------------- Interactive 8-Second Silent Proof Canvas ---------------- */
+  /* 3-Beat Cinema Canvas Stage */
   const canvas = $('#scene-canvas');
   const display = canvas.getContext('2d');
-  const offscreen = document.createElement('canvas');
-  offscreen.width = 1440;
-  offscreen.height = 900;
-  const ctx = offscreen.getContext('2d');
-  const W = 720, H = 450;
-  let viewport = { x: 0, y: 0, width: W, height: H };
-
+  const off = document.createElement('canvas');
+  off.width = 1280; off.height = 700;
+  const ctx = off.getContext('2d');
+  const W = 640, H = 350;
   const uiFont = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif';
   const monoFont = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
-  const DEFAULT_MARK = { points: [{ x: 374, y: 66 }, { x: 662, y: 128 }] };
-  let redactOn = true;
-  let marks = [DEFAULT_MARK];
-  let drawing = null;
-  let pointerId = null;
+  const MARK_FOCUS = { points: [{ x: 320, y: 40 }, { x: 594, y: 112 }] };
+  const MARK_SECRET = { points: [{ x: 40, y: 148 }, { x: 472, y: 214 }] };
+  const MARK_CHECK = { points: [{ x: 34, y: 248 }, { x: 604, y: 318 }] };
 
-  function rrect(x, y, w, h, r, fill, stroke, lw = 1) {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
+  let redactOn = true;
+  let marks = [MARK_FOCUS];
+  let activeBeat = 1;
+  let drawing = null, pointerId = null;
+
+  const rrect = (x, y, w, h, r, fill, stroke, lw = 1) => {
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
-  }
-  function label(txt, x, y, size, color, weight = 400, align = 'left', family = uiFont) {
-    ctx.font = `${weight} ${size}px ${family}`;
-    ctx.fillStyle = color;
-    ctx.textAlign = align;
+  };
+  const label = (txt, x, y, size, color, weight = 400, align = 'left', fam = uiFont) => {
+    ctx.font = `${weight} ${size}px ${fam}`;
+    ctx.fillStyle = color; ctx.textAlign = align;
     ctx.fillText(txt, x, y);
-  }
+  };
 
-  function drawWorkspace() {
+  function drawScene() {
     ctx.fillStyle = '#fbfbfd';
     ctx.fillRect(0, 0, W, H);
 
-    // Row 1: Billing renewal failure (default circled)
-    rrect(32, 34, 656, 134, 15, '#ffffff', '#e3e6ee');
-    label(en ? 'Pro Plan Renewal · Invoice #4821' : '专业版续费提醒 · Invoice #4821', 56, 90, 16.5, '#1d1d1f', 640);
-    rrect(390, 74, 146, 38, 19, '#fff0ee', '#f6c3bc');
-    label(en ? 'Failed · $290' : '扣款失败 · ¥290', 463, 98, 12.5, '#c93329', 640, 'center');
-    rrect(548, 74, 110, 38, 9, '#0a367e');
-    label(en ? 'Update Card' : '更换卡号', 603, 98, 12.5, '#ffffff', 560, 'center');
-    label(en ? 'Auto-retry in 24h · 12 seats affected' : '24 小时后自动重试 · 影响 12 位成员', 56, 139, 13, '#5b616e', 440);
+    // Block 1: Visual Design Review (clean, spacious, non-SaaS-form)
+    rrect(28, 28, 584, 96, 14, '#ffffff', '#e4e7ee');
+    label(en ? 'Design Review · Hero Draft' : '设计评审 · 首页视觉稿', 50, 72, 16, '#1d1d1f', 640);
+    label(en ? 'Updated 10 min ago' : '10 分钟前更新', 50, 98, 12.5, '#68707e', 440);
+    rrect(342, 56, 118, 36, 18, '#fff0ee', '#f6c3bc');
+    label(en ? 'Contrast check' : '对比度待确认', 401, 79, 12, '#c93329', 620, 'center');
+    rrect(474, 56, 114, 36, 9, '#0a367e');
+    label(en ? 'Approve' : '确认定稿', 531, 79, 12.5, '#ffffff', 560, 'center');
 
-    // Row 2: Fail-Closed Privacy Showcase
-    rrect(32, 186, 656, 122, 15, redactOn ? '#f4f9f5' : '#fff5f4', redactOn ? '#cbe4d2' : '#f4bdb8');
-    label(en ? 'Account Token & Billing Email' : '账户凭证与账单邮箱', 56, 224, 13.5, '#3b4250', 600);
+    // Block 2: Private credential / contact strip
+    rrect(28, 138, 584, 88, 14, redactOn ? '#f3f9f5' : '#fff5f4', redactOn ? '#cae3d1' : '#f3bcb7');
+    label(en ? 'Private Key & Contact' : '个人凭证与联系方式', 50, 168, 12.5, '#434b59', 600);
     label(
-      redactOn ? (en ? 'Blacked out locally' : '本地物理涂黑') : (en ? 'Exposed' : '明文裸露'),
-      660, 224, 12.5, redactOn ? '#15803d' : '#c93329', 620, 'right'
+      redactOn ? (en ? 'Blacked out locally' : '已本地涂黑') : (en ? 'Exposed' : '明文可见'),
+      590, 168, 12, redactOn ? '#15803d' : '#c93329', 620, 'right'
     );
     if (redactOn) {
-      rrect(56, 242, 412, 42, 9, '#111318');
-      label(
-        en ? '[REDACTED · Secret / Email]' : '[已物理涂黑 · API Key / 邮箱]',
-        262, 268, 13, '#5fe29d', 600, 'center', monoFont
-      );
+      rrect(50, 180, 404, 32, 7, '#0c0f16');
+      label(en ? '[REDACTED LOCALLY]' : '[敏感信息已本地涂黑]', 252, 200, 12, '#5fe29d', 600, 'center', monoFont);
     } else {
-      rrect(56, 242, 412, 42, 9, '#ffecea', '#f2b1aa');
-      label('sk_live_9f8a••••4c2e · alice@co.io', 262, 268, 13, '#b82a20', 600, 'center', monoFont);
+      rrect(50, 180, 404, 32, 7, '#ffecea', '#f2b1aa');
+      label('sk_demo_••••4c2e · alice@co.io', 252, 200, 12, '#b82a20', 600, 'center', monoFont);
     }
 
-    // Row 3: Everyday creative / design review row
-    rrect(32, 326, 656, 90, 15, '#ffffff', '#e3e6ee');
-    label(en ? 'Launch Page Hero Final' : '发布会首页视觉定稿', 56, 366, 15.5, '#1d1d1f', 600);
-    rrect(418, 352, 126, 36, 18, '#fef6e7', '#f0d8a8');
-    label(en ? 'Color review' : '待确认配色', 481, 375, 12.5, '#925400', 600, 'center');
-    rrect(558, 352, 100, 36, 9, '#f1f2f6', '#e0e3eb');
-    label(en ? 'Comment' : '写批注', 608, 375, 12.5, '#3b4250', 550, 'center');
-    label(en ? 'Updated 10 min ago · Design thread' : '10 分钟前更新 · 设计评审', 56, 392, 12.5, '#6d7482', 420);
+    // Block 3: Launch checklist
+    rrect(28, 240, 584, 82, 14, '#ffffff', '#e4e7ee');
+    label(en ? 'Launch Checklist' : '上线清单', 50, 276, 15.5, '#1d1d1f', 620);
+    label(en ? '3 items ready for final review' : '3 项内容待最终确认', 50, 300, 12.5, '#68707e', 440);
+    rrect(476, 263, 112, 34, 9, '#f1f2f6', '#dfe3ec');
+    label(en ? 'Open list' : '查看详情', 532, 285, 12.5, '#3b4250', 540, 'center');
   }
 
-  function drawEllipseMark(mark) {
-    const a = mark.points[0];
-    const b = mark.points[mark.points.length - 1];
-    const cx = (a.x + b.x) / 2;
-    const cy = (a.y + b.y) / 2;
-    const rx = Math.max(Math.abs(b.x - a.x) / 2, 2);
-    const ry = Math.max(Math.abs(b.y - a.y) / 2, 2);
-
+  function drawMark(m) {
+    const a = m.points[0], b = m.points[m.points.length - 1];
+    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    const rx = Math.max(Math.abs(b.x - a.x) / 2, 2), ry = Math.max(Math.abs(b.y - a.y) / 2, 2);
     ctx.save();
-    // Subtle white optical contrast halo like native DoraZoom
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.lineWidth = 6.2;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, -0.025, 0, Math.PI * 2);
-    ctx.stroke();
-
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, -0.025, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = '#e54835';
-    ctx.lineWidth = 3.0;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, -0.025, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.lineWidth = 2.9;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, -0.025, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
 
-  const hitZones = [
-    { id: 'row1', box: [32, 34, 688, 168], zh: ['扣款失败 · ¥290', '更换卡号', 'Invoice #4821'], en: ['Failed · $290', 'Update Card', 'Invoice #4821'] },
-    { id: 'row2', box: [32, 186, 688, 308], zh: ['账户凭证与账单邮箱'], en: ['Account Token & Billing Email'] },
-    { id: 'row3', box: [32, 326, 688, 416], zh: ['发布会首页视觉定稿', '待确认配色', '写批注'], en: ['Launch Page Hero Final', 'Color review', 'Comment'] },
+  const zones = [
+    { id: 'b1', box: [28, 28, 612, 124], zh: ['对比度待确认', '确认定稿'], en: ['Contrast check', 'Approve'] },
+    { id: 'b2', box: [28, 138, 612, 226], zh: ['个人凭证与联系方式'], en: ['Private Key & Contact'] },
+    { id: 'b3', box: [28, 240, 612, 322], zh: ['上线清单', '3 项内容待最终确认'], en: ['Launch Checklist', '3 items ready'] },
   ];
-  const intersects = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+  const hit = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 
-  function updatePanels() {
+  function updateUI() {
     const hits = new Set();
-    const emphasized = [];
-
+    const em = [];
     for (const m of marks) {
       const a = m.points[0], b = m.points[1];
       const box = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)];
-      for (const z of hitZones) {
-        if (!intersects(box, z.box)) continue;
+      for (const z of zones) {
+        if (!hit(box, z.box)) continue;
         hits.add(z.id);
-        if (z.id === 'row2') {
-          emphasized.push(redactOn ? (en ? '[REDACTED · Secret / Email]' : '[已物理涂黑 · API Key / 邮箱]') : 'sk_live_9f8a••••4c2e · alice@co.io');
-        } else {
-          emphasized.push(...(en ? z.en : z.zh));
-        }
+        em.push(...(z.id === 'b2' ? [redactOn ? (en ? '[REDACTED]' : '[已本地涂黑]') : 'sk_demo_••••4c2e'] : (en ? z.en : z.zh)));
       }
     }
 
     const n = marks.length;
-    $('#mark-counter').textContent = en ? `${n} ${n === 1 ? 'mark' : 'marks'}` : `${n} 圈`;
-    $('#trace-meta').textContent = en
-      ? `23 ms local redacted read · 0 paste · ${n} ${n === 1 ? 'mark' : 'marks'}`
-      : `23 ms 读取本地脱敏图 · 0 粘贴 · ${n} 圈`;
+    $('#trace-meta').textContent = en ? `0 paste · ${n} ${n === 1 ? 'mark' : 'marks'}` : `0 粘贴 · ${n} 圈`;
     $('#redact-label').textContent = redactOn ? tr('redact_on', '自动涂黑：开') : tr('redact_off', '自动涂黑：关');
-
     const pill = $('#privacy-pill');
-    const pillText = $('#privacy-pill-text');
     pill.classList.toggle('warn', !redactOn);
-    pillText.textContent = redactOn
-      ? (en ? '1 secret blacked out locally' : '1 处敏感信息已物理涂黑')
-      : (en ? 'Raw secret exposed' : '明文凭证裸露');
+    pill.textContent = redactOn
+      ? (en ? 'Redacted locally' : '已自动涂黑')
+      : (en ? 'Visible in plain text' : '明文可见');
 
-    // Update live AI reply copy
-    const aiBody = $('#ai-reply-body');
-    let mainP = '';
-    let noteP = '';
-    let ctaP = '';
-
-    if (hits.has('row2') && redactOn && !hits.has('row1') && !hits.has('row3')) {
-      mainP = en
-        ? 'I see you circled the <strong>Account Token & Billing Email</strong> row. That region was physically blacked out locally before I read it (<code>[REDACTED]</code>).'
-        : '看到你圈中了<strong>「账户凭证与账单邮箱」</strong>区域。该处已在本地完成物理涂黑（<code>[REDACTED]</code>），我不会猜测或还原被遮挡的内容。';
-      noteP = en
-        ? 'Fail-Closed check: 1 sensitive block removed locally, 0 raw characters reached AI.'
-        : 'Fail-Closed 验证：1 处敏感区已在本地抹除，AI 端收到 0 字节明文。';
-      ctaP = en ? 'Want help rotating the token safely without pasting it here?' : '需要我给你一份安全轮换凭证的操作清单吗？';
-    } else if (hits.has('row3') && !hits.has('row1')) {
-      mainP = en
-        ? 'You circled <strong>Launch Page Hero Final · Color review</strong> (updated 10 min ago). Want me to audit its light/dark contrast, or draft concise review notes for the Comment box?'
-        : '看到你圈中了<strong>「发布会首页视觉定稿 · 待确认配色」</strong>（10 分钟前更新）。要我帮你检查深浅模式对比度，还是直接拟一段「写批注」的修改意见？';
-      noteP = redactOn
-        ? (en ? 'Also on screen: 1 secret row was blacked out locally before handoff.' : '同屏提醒：下方/上方 1 处敏感凭证已本地涂黑，未传入对话。')
-        : (en ? 'Warning: redaction is off — raw key sk_live_9f8a••••4c2e & alice@co.io are visible!' : '警告：涂黑已关闭，同屏明文凭证 sk_live_9f8a••••4c2e 与邮箱已直接暴露！');
-      ctaP = en ? 'Reply "draft comment" or "check contrast".' : '回一句「拟批注」或「查配色」，我直接继续。';
-    } else if (hits.size === 0) {
-      mainP = en
-        ? 'I received your latest capture. Drag on the left canvas to circle any row — I will focus straight on what you marked.'
-        : '已收到你刚才的截图。试着在左侧画布上拖动画一个红圈，我会直接锁定你强调的那一行。';
-      noteP = redactOn
-        ? (en ? '1 sensitive block on screen is already blacked out locally.' : '同屏 1 处敏感信息已在本地自动涂黑。')
-        : (en ? 'Warning: redaction is off — raw credentials are visible to AI.' : '警告：自动涂黑已关闭，同屏明文凭证会直接暴露。');
-      ctaP = en ? 'Tip: circle Invoice #4821 or the Design row.' : '提示：可以圈「扣款失败」或「待确认配色」试试。';
+    let p = '', note = '';
+    if (hits.has('b2') && !hits.has('b1') && !hits.has('b3')) {
+      p = redactOn
+        ? (en ? 'That circled area is <strong>physically blacked out locally</strong> before reaching me. I will not guess hidden text.'
+              : '你圈中的区域已在本地<strong>物理涂黑</strong>，我收不到明文，也不会猜测遮挡内容。')
+        : (en ? 'Warning: redaction is off — the circled key and email were sent in plain text.'
+              : '提示：涂黑已关闭，圈中的凭证和邮箱已直接暴露。');
+      note = redactOn
+        ? (en ? 'Protected locally · 0 secret characters sent' : '已在本地抹除敏感内容，AI 端 0 字节明文')
+        : (en ? 'Turn redaction back on to protect credentials' : '建议重新开启自动涂黑保护隐私');
+    } else if (hits.has('b3') && !hits.has('b1')) {
+      p = en
+        ? 'You circled <strong>Launch Checklist</strong> (3 items pending). Want me to sort them by priority?'
+        : '看到你圈中了<strong>「上线清单」</strong>（3 项待确认）。要我按优先级帮你排一下顺序吗？';
+      note = redactOn
+        ? (en ? 'Also on screen: 1 private row blacked out locally.' : '同屏 1 处敏感信息已自动涂黑。')
+        : (en ? 'Warning: raw private info is visible on screen.' : '警告：同屏凭证目前以明文暴露。');
     } else {
-      mainP = en
-        ? 'You circled <strong>Failed · $290</strong> and <strong>Update Card</strong> on <strong>Invoice #4821</strong>. Auto-retry runs in 24h and affects 12 seats — I can draft a billing note for your team right now.'
-        : '看到你圈中了 <strong>Invoice #4821</strong> 的<strong>「扣款失败 · ¥290」</strong>和<strong>「更换卡号」</strong>。系统会在 24 小时后自动重试，影响 12 位成员。';
-      noteP = redactOn
-        ? (en ? 'Privacy check: 1 sensitive credential row on screen was blacked out locally — 0 raw values seen.' : '隐私确认：同屏 1 处敏感凭证已在本地物理涂黑，未见明文。')
-        : (en ? 'Warning: redaction is off — raw key sk_live_9f8a••••4c2e & alice@co.io were exposed in this screenshot!' : '警告：自动涂黑已关闭 — 截图中的 sk_live_9f8a••••4c2e 与邮箱已以明文暴露！');
-      ctaP = en ? 'Want me to draft an email reminding the billing owner before retry?' : '需要我起草一段发给财务同学的催办提醒，避免明天 12 位成员断档吗？';
+      p = en
+        ? 'You circled <strong>Contrast check</strong> and <strong>Approve</strong> on the Hero Draft. Want a quick accessibility review before approving?'
+        : '看到你圈中了首页视觉稿里的<strong>「对比度待确认」</strong>和<strong>「确认定稿」</strong>。要我先帮你看一遍浅深色对比度再定稿吗？';
+      note = redactOn
+        ? (en ? '1 private row on screen was blacked out locally.' : '同屏 1 处敏感凭证已自动涂黑，未传入对话。')
+        : (en ? 'Warning: redaction is off — credentials are exposed.' : '警告：涂黑已关闭，同屏凭证已明文暴露。');
     }
+    $('#ai-reply-body').innerHTML = `<p>${p}</p><div class="chat-ai-note${redactOn ? '' : ' warn'}">${note}</div>`;
 
-    aiBody.innerHTML = `<p>${mainP}</p><div class="chat-ai-note${redactOn ? '' : ' warn'}">${noteP}</div><p class="chat-ai-cta">${ctaP}</p>`;
-
-    // Update Protocol JSON tab
-    const payload = {
+    $('#live-json').textContent = JSON.stringify({
       schema: 'personal-context/v1',
       modality: 'snip',
-      artifact_ref: '~/.dorazoom/handoff/latest.png',
-      focus: {
-        emphasized_text: [...new Set(emphasized)],
-        gesture_kinds: marks.length ? ['ellipse'] : [],
-      },
+      focus: { emphasized_text: [...new Set(em)], gesture_kinds: marks.length ? ['ellipse'] : [] },
       redacted_count: redactOn ? 1 : 0,
-      read_latency_ms: 23,
-    };
-    $('#live-json').textContent = JSON.stringify(payload, null, 2);
+    }, null, 2);
+
+    document.querySelectorAll('.beat-btn').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.beat) === activeBeat));
+    });
   }
 
   function render() {
     ctx.setTransform(2, 0, 0, 2, 0, 0);
-    drawWorkspace();
-    marks.forEach(drawEllipseMark);
-    if (drawing) drawEllipseMark(drawing);
+    drawScene();
+    marks.forEach(drawMark);
+    if (drawing) drawMark(drawing);
     display.clearRect(0, 0, canvas.width, canvas.height);
-    display.drawImage(
-      offscreen,
-      viewport.x * 2, viewport.y * 2, viewport.width * 2, viewport.height * 2,
-      0, 0, canvas.width, canvas.height
-    );
-    updatePanels();
+    display.drawImage(off, 0, 0, canvas.width, canvas.height);
+    updateUI();
   }
 
-  function toScenePoint(e) {
-    const rect = canvas.getBoundingClientRect();
+  function applyBeat(beat) {
+    activeBeat = beat;
+    if (beat === 1) { redactOn = true; marks = [MARK_FOCUS]; selectTab(0); }
+    else if (beat === 2) { redactOn = true; marks = [MARK_SECRET]; selectTab(0); }
+    else if (beat === 3) { redactOn = true; marks = [MARK_CHECK]; selectTab(0); }
+    $('#toggle-redact').setAttribute('aria-pressed', String(redactOn));
+    render();
+  }
+  document.querySelectorAll('.beat-btn').forEach((btn) => {
+    btn.addEventListener('click', () => applyBeat(Number(btn.dataset.beat)));
+  });
+
+  const toPt = (e) => {
+    const r = canvas.getBoundingClientRect();
     return {
-      x: viewport.x + Math.max(0, Math.min(viewport.width, ((e.clientX - rect.left) * viewport.width) / rect.width)),
-      y: viewport.y + Math.max(0, Math.min(viewport.height, ((e.clientY - rect.top) * viewport.height) / rect.height)),
+      x: Math.max(0, Math.min(W, ((e.clientX - r.left) * W) / r.width)),
+      y: Math.max(0, Math.min(H, ((e.clientY - r.top) * H) / r.height)),
     };
-  }
-
-  let resizeRaf = 0;
-  new ResizeObserver(([entry]) => {
-    const compact = entry.contentRect.width < 460;
-    const next = compact ? { x: 16, y: 18, width: 688, height: 416 } : { x: 0, y: 0, width: W, height: H };
-    if (next.width === viewport.width && next.height === viewport.height) return;
-    cancelAnimationFrame(resizeRaf);
-    resizeRaf = requestAnimationFrame(() => {
-      viewport = next;
-      canvas.width = next.width * 2;
-      canvas.height = next.height * 2;
-      canvas.style.aspectRatio = `${next.width} / ${next.height}`;
-      render();
-    });
-  }).observe($('.canvas-wrap'));
-
+  };
   canvas.addEventListener('pointerdown', (e) => {
     if (pointerId !== null || e.button !== 0 || !e.isPrimary) return;
-    e.preventDefault();
-    canvas.focus({ preventScroll: true });
+    e.preventDefault(); canvas.focus({ preventScroll: true });
     pointerId = e.pointerId;
     try { canvas.setPointerCapture(pointerId); } catch {}
-    const p = toScenePoint(e);
-    drawing = { points: [p, p] };
+    const p = toPt(e); drawing = { points: [p, p] };
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== pointerId || !drawing) return;
-    drawing.points[1] = toScenePoint(e);
-    render();
+    drawing.points[1] = toPt(e); render();
   });
-  function endDraw(e, cancel = false) {
+  const endDraw = (e, cancel) => {
     if (e.pointerId !== pointerId || !drawing) return;
     if (!cancel) {
       const a = drawing.points[0], b = drawing.points[1];
-      if (Math.hypot(b.x - a.x, b.y - a.y) > 10) marks = [drawing];
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 10) { marks = [drawing]; activeBeat = 0; }
     }
-    drawing = null;
-    pointerId = null;
-    render();
-  }
+    drawing = null; pointerId = null; render();
+  };
   canvas.addEventListener('pointerup', (e) => endDraw(e, false));
   canvas.addEventListener('pointercancel', (e) => endDraw(e, true));
   canvas.addEventListener('lostpointercapture', (e) => endDraw(e, true));
@@ -2564,19 +2018,10 @@ dorazoom timeline --limit 5</code></pre>
     render();
   };
   $('#toggle-redact').addEventListener('click', toggleRedact);
-  $('#reset-mark').addEventListener('click', () => {
-    marks = [DEFAULT_MARK];
-    redactOn = true;
-    $('#toggle-redact').setAttribute('aria-pressed', 'true');
-    render();
-  });
+  $('#reset-mark').addEventListener('click', () => applyBeat(1));
   canvas.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'd') { e.preventDefault(); toggleRedact(); }
-    if (e.key.toLowerCase() === 'r') {
-      e.preventDefault();
-      marks = [DEFAULT_MARK];
-      render();
-    }
+    if (e.key.toLowerCase() === 'r') { e.preventDefault(); applyBeat(1); }
   });
 
   render();

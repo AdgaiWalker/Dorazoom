@@ -46,8 +46,8 @@ ENTWICKELT FÜR
 
 DoraZoom enthält keine integrierte KI und führt keine Cloud-Inferenz aus. Du bestimmst selbst, was du aufnimmst und teilst.
 
-Datenschutzrichtlinie: https://dorazoom.iwalk.pro/privacy/
-Nutzungsbedingungen: https://dorazoom.iwalk.pro/terms/
+Datenschutzrichtlinie: https://dorazoom.goodloop.si/privacy/
+Nutzungsbedingungen: https://dorazoom.goodloop.si/terms/
 ```
 
 ### 2.5 Keywords

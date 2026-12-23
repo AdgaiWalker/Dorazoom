@@ -46,8 +46,8 @@ BUILT FOR
 
 DoraZoom does not claim built-in AI or cloud inference. Your capture and permission choices remain under your control.
 
-Privacy Policy: https://dorazoom.iwalk.pro/privacy/
-Terms of Use: https://dorazoom.iwalk.pro/terms/
+Privacy Policy: https://dorazoom.goodloop.si/privacy/
+Terms of Use: https://dorazoom.goodloop.si/terms/
 ```
 
 ### 2.5 Keywords

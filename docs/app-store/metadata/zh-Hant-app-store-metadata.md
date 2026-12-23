@@ -46,8 +46,8 @@ DoraZoom 是為 Mac 創作者打造的原生 macOS 注意力引導工具。講�
 
 DoraZoom 不宣稱內建 AI 或雲端推論。擷取內容與權限選擇始終由你控制。
 
-隱私權政策：https://dorazoom.iwalk.pro/privacy/
-使用條款：https://dorazoom.iwalk.pro/terms/
+隱私權政策：https://dorazoom.goodloop.si/privacy/
+使用條款：https://dorazoom.goodloop.si/terms/
 ```
 
 ### 2.5 關鍵字（Keywords）

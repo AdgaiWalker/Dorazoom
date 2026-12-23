@@ -46,8 +46,8 @@ FEITO PARA
 
 O DoraZoom não inclui IA integrada nem inferência na nuvem. Você controla o que captura e compartilha.
 
-Política de Privacidade: https://dorazoom.iwalk.pro/privacy/
-Termos de Uso: https://dorazoom.iwalk.pro/terms/
+Política de Privacidade: https://dorazoom.goodloop.si/privacy/
+Termos de Uso: https://dorazoom.goodloop.si/terms/
 ```
 
 ### 2.5 Keywords
