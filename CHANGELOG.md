@@ -4,7 +4,7 @@
 
 - **零 MCP 三支柱极简架构**：彻底移除原生/Node.js MCP 服务与 `127.0.0.1:47831` 本地 HTTP 监听（`NativeMCPServer`、`LocalHTTPIngestServer`、`mcp/dorazoom-mcp.mjs`、`Scripts/verify-mcp.mjs`、`Phase3MCPTests` 与冗余 `captures` / 多主题 `skill` 分支，净减 ~5,000 行），零本地常驻端口、零 Node.js 依赖。
 - **9 家 AI Harness 静默 Skill 自注册与原生零 AppKit CLI**：启动后台自动探测并幂等同步薄壳 `skills/dorazoom/SKILL.md` 与 `~/.local/bin/dorazoom` 软链（覆盖 Claude Code、Codex、Cursor、Antigravity、DeepSeek Harness `~/.dsh/skills`、Gemini CLI、OpenCode、Windsurf、Shared Agents）；独立 CLI `Contents/Helpers/dorazoom` 仅链接纯 Foundation/Darwin，体积缩小 21.6%，`dorazoom skill` 直接内联最新交接 PNG 绝对路径并写入 `audit.jsonl` 留痕，将新会话首次看图从 4 轮压至 3 轮。
-- **`⌃4` 区域截图后台自动脱敏交接与 Vision 斜杠零修复**：保持剪贴板零延迟，后台异步执行双通道 Vision OCR + Display P3 物理涂黑（Fail-Closed）写入 `~/.dorazoom/handoff/` 并回填 `artifact_ref`；修复 SF Mono 带斜杠数字 `0` 被 Vision OCR 误识为 `Ø`/`ø` 绕过 JWT/密钥检测的漏洞（8 组深浅色 1×/2× 二次 OCR 反测泄露 `0/10`、正常词保留 `23/23`）。
+- **`⌃6` 区域截图后台自动脱敏交接与 Vision 斜杠零修复**：保持剪贴板零延迟，后台异步执行双通道 Vision OCR + Display P3 物理涂黑（Fail-Closed）写入 `~/.dorazoom/handoff/` 并回填 `artifact_ref`；修复 SF Mono 带斜杠数字 `0` 被 Vision OCR 误识为 `Ø`/`ø` 绕过 JWT/密钥检测的漏洞（8 组深浅色 1×/2× 二次 OCR 反测泄露 `0/10`、正常词保留 `23/23`）。
 - **时间线 23.7× 提速与死链降级**：改用零分配 RFC-3339 解析与按需截断后脱敏（199 条真实事件下 `timeline` `544.8ms → 23.0ms`、`latest` `198.0ms → 26.1ms`）；活 PNG 解析完整绝对路径、过期淘汰文件显式标注 `(expired ...)` 并拦截目录穿越；新增 `docs/PERSONAL_CONTEXT_PROTOCOL.md` 无锁 `O_APPEND` 开放协议并补齐 10 语言全部翻译条目。
 
 ## v1.4.1 — 2026-12-21

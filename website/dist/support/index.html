@@ -77,12 +77,12 @@ pre code { background: none; padding: 0; color: inherit; }
     <ol>
       <li>推荐通过 Homebrew 安装或升级：<code>brew install --cask AdgaiWalker/tap/dorazoom</code></li>
       <li>或从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0">GitHub Releases</a> 免费下载 DoraZoom 1.5.0，拖入“应用程序”文件夹（可核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 校验值</a>）。</li>
-      <li><strong>从 v1.4.0 及更早版本升级</strong>：因旧版自动更新签名参数存在缺陷，请先通过 DMG/ZIP 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖安装一次，升至 v1.4.1 后应用内自动更新恢复正常。</li>
+      <li><strong>从 v1.4.0 及更早版本升级</strong>：因旧版自动更新签名参数存在缺陷，请先通过 DMG/ZIP 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖安装一次，升至 v1.4.1 及以上版本（如 v1.5.0）后应用内自动更新恢复正常。</li>
       <li>首次打开后在菜单栏进入“权限”页，按需开启屏幕录制等权限。</li>
     </ol>
     <h2>零配置接入本机 AI</h2>
     <p>打开 <strong>DoraZoom.app</strong> 一次，会自动向本机已安装的 9 家 AI Harness（Claude Code、Codex、Cursor、Antigravity、DeepSeek Harness、Gemini CLI、OpenCode、Windsurf、Shared Agents）静默注册薄壳 Skill 与 <code>~/.local/bin/dorazoom</code> 软链，无需配置 MCP 或安装 Node.js。</p>
-    <p>截完图（<code>⌃4</code>）或圈画（<code>⌃2</code>）后直接对 AI 说「看我刚才截的图」。如需自检状态或查看时间线，可在 macOS 终端执行：</p>
+    <p>截完图（<code>⌃6</code>）或圈画（<code>⌃2</code>）后直接对 AI 说「看我刚才截的图」。如需自检状态或查看时间线，可在 macOS 终端执行：</p>
     <pre><code>dorazoom doctor
 dorazoom timeline --limit 5</code></pre>
     <p>开放时间线协议详情见 <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/docs/PERSONAL_CONTEXT_PROTOCOL.md">PERSONAL_CONTEXT_PROTOCOL.md</a>。</p>

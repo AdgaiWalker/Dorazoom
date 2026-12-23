@@ -69,14 +69,15 @@ pre code { background: none; padding: 0; color: inherit; }
     </div>
   </header>
   <main class="wrap">
-    <p class="meta">dorazoom.goodloop.si · 更新日期：2026-12-22</p>
+    <p class="meta">dorazoom.goodloop.si · 更新日期：2026-12-23</p>
     <h1>隐私政策</h1>
 
     <p>DoraZoom 是一款本地优先的 macOS 视觉标注、隐私脱敏与 AI 上下文工具。无需账号，无广告、无跨 App 跟踪、无云端推理或第三方分析 SDK。</p>
     <h2>默认本地处理</h2>
     <p>截图、圈画标注、本地 OCR、隐私涂黑/模糊与录制均在你的 Mac 本机完成。未经你主动触发分享，不会向服务器上传任何画面或文字。</p>
-    <h2>personal-context/v1 时间线与 MCP 审计</h2>
-    <p>仅在你主动触发截图、标注或本地程序调用 <code>POST /context/events</code> 时，应用才向 <code>~/.personal-context/events.jsonl</code>（目录 <code>0700</code>、文件 <code>0600</code>）追加一条事件。写前自动脱敏 6 类常见敏感信息（API Key、JWT、私钥、凭据赋值、邮箱、手机号），并屏蔽常见密码管理器应用。每次本地 Agent 读取均记入 <code>audit.jsonl</code>。Mac App Store 沙盒版不包含此功能。</p>
+    <h2>personal-context/v1 时间线、AI Skill 与读取审计</h2>
+    <p>非 Mac App Store 独立版默认开启本地交互时间线与 AI Skill 自动注册（零后台监控、零 MCP 服务、零常驻 HTTP 监听端口）。仅在你主动触发 <code>⌃6</code> 区域截图、<code>⌃2</code> 标注或外部本地工具按开放协议经无锁 POSIX <code>O_APPEND</code> 追加事件时，才向 <code>~/.personal-context/events.jsonl</code>（目录 <code>0700</code>、文件 <code>0600</code>）写入记录，并将自动物理涂黑敏感区域后的 PNG 写入 <code>~/.dorazoom/handoff/</code>（目录 <code>0700</code>、文件 <code>0600</code>，最多保留 20 张）。</p>
+    <p>写前与读前均执行 6 类常见敏感信息脱敏（API Key、JWT、私钥、凭据赋值、邮箱、手机号）并屏蔽常见密码管理器应用（Display P3 Fail-Closed 兜底）。每次本地 CLI 读取（<code>dorazoom skill</code> / <code>latest</code> / <code>timeline</code>）均记入 <code>audit.jsonl</code>。你可随时在「设置 → 高级」关闭记录、点击「清空本地记录」，或关闭 AI Skill 自动注册以精准移除所有托管 <code>SKILL.md</code> 与 <code>~/.local/bin/dorazoom</code> 软链。Mac App Store 沙盒版在编译期不含这些功能。</p>
     <h2>可选的 7 天自动销毁分享链接</h2>
     <p>仅当你主动按下 <code>⌘⇧L</code> 或在扩展中点击分享时，处理后的图片才会上传至 <code>s.dorazoom.iwalk.pro</code> 并生成默认 7 天后自动销毁的短链。服务端仅保存删除令牌的哈希值，你可随时凭令牌撤销删除。</p>
     <h2>系统权限</h2>

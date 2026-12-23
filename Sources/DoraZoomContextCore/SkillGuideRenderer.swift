@@ -28,7 +28,7 @@ public enum SkillGuideRenderer {
             "- Timeline store: \(stats.eventCount) events, \(stats.redactedCount) redacted, \(stats.agentReadCount) reads",
             "",
             "## Commands",
-            "- `dorazoom latest [--json]` — Latest auto-redacted capture (from `⌃2` annotations or `⌃4` region snips) with absolute PNG `image_path` and deictic focus.",
+            "- `dorazoom latest [--json]` — Latest auto-redacted capture (from `⌃2` annotations or `⌃6` region snips) with absolute PNG `image_path` and deictic focus.",
             "- `dorazoom timeline [--minutes 60] [--limit 20] [--app <bundle_id>] [--modality all|visual_focus|speech] [--query <text>] [--raw-events] [--json]` — Episode-clustered timeline with resolved PNG paths (or `(expired ...)` if evicted from the 20-capture ring buffer).",
             "- `dorazoom doctor [--json]` — Verify local permissions (`0700`/`0600`), `~/.local/bin/dorazoom` symlink, and AI harness skill registration.",
             "- `dorazoom skills sync|status|uninstall [--json]` — Manage thin-shell `SKILL.md` registration across detected AI harnesses.",
