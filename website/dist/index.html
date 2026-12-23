@@ -3,43 +3,107 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f7f7f5">
-  <title>DoraZoom — 圈一笔，直接喂给 AI</title>
-  <meta name="description" content="打开一次即自动接入 Claude Code / Codex / Cursor / Antigravity / DeepSeek Harness 的 macOS 截图圈画工具：零 MCP 配置、自动涂黑密钥、本地 CLI 直读。">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)">
+  <title>DoraZoom 1.5.0 — 截一张，圈一笔，直接说给你的 AI</title>
+  <meta name="description" content="为所有在 macOS 上使用 AI Harness 的人打造的原生工具：不粘贴截图、不配 MCP、不碰终端。打开一次，截屏或红圈标重点，敏感信息自动本地物理涂黑。">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="DoraZoom — 圈一笔，直接喂给 AI">
-  <meta property="og:description" content="打开一次即自动注册本机 AI Skill：圈画抽字、自动涂黑密钥、本地 CLI 直读，无需配置 MCP。">
+  <meta property="og:title" content="DoraZoom 1.5.0 — 截一张，圈一笔，直接说给你的 AI">
+  <meta property="og:description" content="零 MCP、零终端配置，打开一次自动接入 9 家本机 AI Harness。截屏圈画重点，敏感信息自动本地物理涂黑。">
   <meta property="og:url" content="https://dorazoom.goodloop.si/">
   <meta property="og:image" content="https://dorazoom.goodloop.si/assets/og-card.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:image:width" content="2400">
+  <meta property="og:image:height" content="1260">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="DoraZoom — 圈一笔，直接喂给 AI">
-  <meta name="twitter:description" content="打开一次即自动注册本机 AI Skill：圈画抽字、自动涂黑密钥、本地 CLI 直读，无需配置 MCP。">
+  <meta name="twitter:title" content="DoraZoom 1.5.0 — 截一张，圈一笔，直接说给你的 AI">
+  <meta name="twitter:description" content="零 MCP、零终端配置，打开一次自动接入 9 家本机 AI Harness。截屏圈画重点，敏感信息自动本地物理涂黑。">
   <meta name="twitter:image" content="https://dorazoom.goodloop.si/assets/og-card.png">
   <link rel="canonical" href="https://dorazoom.goodloop.si/">
-  <link rel="icon" href="assets/dorazoom-icon.png?v=20260916" type="image/png">
-  <link rel="apple-touch-icon" href="assets/dorazoom-icon.png?v=20260916">
+  <link rel="icon" href="assets/dorazoom-icon.png?v=20261223" type="image/png">
+  <link rel="apple-touch-icon" href="assets/dorazoom-icon.png?v=20261223">
   <style>
-/* DoraZoom — Linear 2-Step Zero-Friction Native macOS Landing (Zero External Fonts, Zero Emojis) */
+/* DoraZoom 1.5.0 — Apple-Grade Native macOS Launch Page
+   Brand palette derived from app icon: Cobalt #0A367E · Ivory #FBFBFD · Vermilion Ink #E54835
+   Zero external fonts · Zero emojis · Adaptive Light & Dark */
 :root {
-  --bg: #f7f7f5;
-  --surface: #eeeff2;
-  --white: #ffffff;
-  --dark: #111318;
-  --dark-surface: #181b22;
-  --dark-elevated: #232733;
-  --ink: #14161c;
-  --muted: #5c6270;
-  --muted-dark: #97a0b0;
-  --line: rgba(17, 19, 24, 0.10);
-  --line-dark: rgba(255, 255, 255, 0.11);
-  --accent: #e03c31;
-  --ok: #1d8a4e;
-  --ok-bright: #5fe29d;
-  --focus: #2f55d4;
+  /* Raw light / dark color tokens */
+  --bg-light: #fbfbfd;
+  --bg-dark: #090b10;
+  --surface-light: #f2f3f7;
+  --surface-dark: #12151e;
+  --elevated-light: #ffffff;
+  --elevated-dark: #181c27;
+  --ink-light: #1d1d1f;
+  --ink-dark: #f5f5f7;
+  --muted-light: #5b616e;
+  --muted-dark: #98a2b3;
+  --cobalt-light: #0a367e;
+  --cobalt-dark: #5b9bff;
+  --cobalt-soft-light: rgba(10, 54, 126, 0.07);
+  --cobalt-soft-dark: rgba(91, 155, 255, 0.14);
+  --accent-light: #e54835;
+  --accent-dark: #ff5a48;
+  --accent-soft-light: rgba(229, 72, 53, 0.10);
+  --accent-soft-dark: rgba(255, 90, 72, 0.16);
+  --ok-light: #15803d;
+  --ok-dark: #4ade80;
+  --ok-soft-light: rgba(21, 128, 61, 0.10);
+  --ok-soft-dark: rgba(74, 222, 128, 0.14);
+  --line-light: rgba(29, 29, 31, 0.10);
+  --line-dark: rgba(255, 255, 255, 0.12);
+  --line-strong-light: rgba(29, 29, 31, 0.16);
+  --line-strong-dark: rgba(255, 255, 255, 0.18);
+  --nav-bg-light: rgba(251, 251, 253, 0.82);
+  --nav-bg-dark: rgba(9, 11, 16, 0.78);
+  --cta-bg-light: #0a367e;
+  --cta-bg-dark: #f5f5f7;
+  --cta-fg-light: #ffffff;
+  --cta-fg-dark: #090b10;
+  --cta-hover-light: #0d45a1;
+  --cta-hover-dark: #e2e6f0;
+  --col-highlight-light: rgba(10, 54, 126, 0.045);
+  --col-highlight-dark: rgba(91, 155, 255, 0.08);
+  --selection-light: rgba(229, 72, 53, 0.20);
+  --selection-dark: rgba(255, 90, 72, 0.30);
+  --specular-light: 0 1px 2px rgba(29, 29, 31, 0.04);
+  --specular-dark: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 
-  /* Physics & Optics Tokens */
+  /* Fallback default (light) */
+  --bg: var(--bg-light);
+  --surface: var(--surface-light);
+  --elevated: var(--elevated-light);
+  --ink: var(--ink-light);
+  --muted: var(--muted-light);
+  --cobalt: var(--cobalt-light);
+  --cobalt-soft: var(--cobalt-soft-light);
+  --accent: var(--accent-light);
+  --accent-soft: var(--accent-soft-light);
+  --ok: var(--ok-light);
+  --ok-soft: var(--ok-soft-light);
+  --line: var(--line-light);
+  --line-strong: var(--line-strong-light);
+  --nav-bg: var(--nav-bg-light);
+  --cta-bg: var(--cta-bg-light);
+  --cta-fg: var(--cta-fg-light);
+  --cta-hover: var(--cta-hover-light);
+  --col-highlight: var(--col-highlight-light);
+  --selection: var(--selection-light);
+  --specular: var(--specular-light);
+  --focus: var(--cobalt-light);
+  --scrollbar-thumb: rgba(29, 29, 31, 0.28);
+  --scrollbar-track: transparent;
+
+  /* Stage always uses deep macOS Sequoia studio contrast */
+  --stage-ink: #f0f3f9;
+  --stage-muted: #98a2b3;
+  --stage-line: rgba(255, 255, 255, 0.12);
+  --stage-surface: #151924;
+  --stage-elevated: #1e2332;
+  --stage-ok: #5fe29d;
+  --stage-warn: #ff8c82;
+
+  /* Motion & Optics Tokens */
   --ux-dur-fast: 60ms;
   --ux-dur-snap: 120ms;
   --ux-dur-base: 200ms;
@@ -51,20 +115,78 @@
     0.9993, 0.9914, 0.9921, 0.9957, 0.9988, 1.0004, 1
   );
   --ux-ring-hairline: 1px;
-  --ux-radius-inner: 9px;
+  --ux-radius-inner: 10px;
   --ux-radius-gap: 4px;
   --ux-radius-outer: calc(var(--ux-radius-inner) + var(--ux-radius-gap));
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  color: var(--ink);
+  /* Fallback dark override BEFORE @supports light-dark */
+  color-scheme: light dark;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  accent-color: var(--cobalt);
   background: var(--bg);
+  color: var(--ink);
   font-family: var(--font-sans);
   font-synthesis: none;
   scroll-behavior: smooth;
   scroll-padding-top: 72px;
   scrollbar-gutter: stable;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--bg-dark);
+    --surface: var(--surface-dark);
+    --elevated: var(--elevated-dark);
+    --ink: var(--ink-dark);
+    --muted: var(--muted-dark);
+    --cobalt: var(--cobalt-dark);
+    --cobalt-soft: var(--cobalt-soft-dark);
+    --accent: var(--accent-dark);
+    --accent-soft: var(--accent-soft-dark);
+    --ok: var(--ok-dark);
+    --ok-soft: var(--ok-soft-dark);
+    --line: var(--line-dark);
+    --line-strong: var(--line-strong-dark);
+    --nav-bg: var(--nav-bg-dark);
+    --cta-bg: var(--cta-bg-dark);
+    --cta-fg: var(--cta-fg-dark);
+    --cta-hover: var(--cta-hover-dark);
+    --col-highlight: var(--col-highlight-dark);
+    --selection: var(--selection-dark);
+    --specular: var(--specular-dark);
+    --focus: var(--cobalt-dark);
+    --scrollbar-thumb: rgba(245, 245, 247, 0.30);
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --elevated: light-dark(var(--elevated-light), var(--elevated-dark));
+    --ink: light-dark(var(--ink-light), var(--ink-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --cobalt: light-dark(var(--cobalt-light), var(--cobalt-dark));
+    --cobalt-soft: light-dark(var(--cobalt-soft-light), var(--cobalt-soft-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+    --ok: light-dark(var(--ok-light), var(--ok-dark));
+    --ok-soft: light-dark(var(--ok-soft-light), var(--ok-soft-dark));
+    --line: light-dark(var(--line-light), var(--line-dark));
+    --line-strong: light-dark(var(--line-strong-light), var(--line-strong-dark));
+    --nav-bg: light-dark(var(--nav-bg-light), var(--nav-bg-dark));
+    --cta-bg: light-dark(var(--cta-bg-light), var(--cta-bg-dark));
+    --cta-fg: light-dark(var(--cta-fg-light), var(--cta-fg-dark));
+    --cta-hover: light-dark(var(--cta-hover-light), var(--cta-hover-dark));
+    --col-highlight: light-dark(var(--col-highlight-light), var(--col-highlight-dark));
+    --selection: light-dark(var(--selection-light), var(--selection-dark));
+    --specular: light-dark(var(--specular-light), var(--specular-dark));
+    --focus: light-dark(var(--cobalt-light), var(--cobalt-dark));
+    --scrollbar-thumb: light-dark(rgba(29, 29, 31, 0.28), rgba(245, 245, 247, 0.30));
+  }
 }
 
 @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 2dppx), (resolution >= 2x) {
@@ -74,21 +196,34 @@
   :root { --ux-ring-hairline: calc(1px / 3); }
 }
 
+@supports (container-type: scroll-state) {
+  html { container-type: scroll-state; }
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 body {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 15.5px;
+  line-height: 1.62;
   -webkit-font-smoothing: antialiased;
   background: var(--bg);
   color: var(--ink);
+  overflow-x: clip;
 }
-h1, h2, h3, p, pre, ol { margin: 0; }
+h1, h2, h3, p, pre, ol, ul, figure { margin: 0; }
 h1, h2, h3 { text-wrap: balance; }
 p, li { text-wrap: pretty; }
 a { color: inherit; text-decoration: none; }
-button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; }
-button:focus-visible, a:focus-visible, summary:focus-visible, canvas:focus-visible, pre:focus-visible {
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  touch-action: manipulation;
+}
+:is(button, a, summary, canvas, pre, .table-wrapper):focus-visible {
   outline: 2.5px solid var(--focus);
   outline-offset: 3px;
 }
@@ -101,60 +236,81 @@ svg {
   stroke-linejoin: round;
 }
 code, pre, .mono { font-family: var(--font-mono); }
-.ux-tabular { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+.ux-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
 [hidden] { display: none !important; }
-::selection { background: #ffd8d3; color: var(--ink); }
+::selection { background: var(--selection); color: var(--ink); }
 
 .skip-link {
   position: fixed;
   inset-block-start: -80px;
   inset-inline-start: 16px;
-  z-index: 100;
-  min-height: 38px;
-  padding: 8px 14px;
+  z-index: 120;
+  min-height: 40px;
+  padding: 8px 16px;
   display: inline-flex;
   align-items: center;
-  background: var(--white);
-  border: var(--ux-ring-hairline) solid var(--line);
+  background: var(--elevated);
+  border: var(--ux-ring-hairline) solid var(--line-strong);
   border-radius: var(--ux-radius-inner);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
 }
 .skip-link:focus { inset-block-start: 12px; }
 
-/* Generous 16%–20% desktop breathing margins */
-.shell,
-.nav-wrap {
-  width: 100%;
+.shell {
+  width: min(100% - 40px, 1120px);
   margin-inline: auto;
-  padding-inline: max(16vw, calc((100vw - 1040px) / 2));
+}
+.shell-narrow {
+  width: min(100% - 40px, 860px);
+  margin-inline: auto;
 }
 
-/* Asymmetric Press Clutch (60ms press / 450ms spring release) */
+/* Single-stroke border guard inside framed containers */
+[data-ux-single-stroke] :is(button, .btn, [role="button"]) {
+  border: none;
+}
+
+/* Asymmetric press clutch (60ms press / 450ms spring release) */
 .ux-btn-squish {
-  transform-origin: 50%;
-  transition: transform var(--ux-dur-slow) var(--ux-ease-spring), background var(--ux-dur-base) var(--ux-ease-out), color var(--ux-dur-base) var(--ux-ease-out);
+  transform-origin: 50% 50%;
+  transition:
+    transform var(--ux-dur-slow) var(--ux-ease-spring),
+    background-color var(--ux-dur-base) var(--ux-ease-out),
+    color var(--ux-dur-base) var(--ux-ease-out);
 }
 .ux-btn-squish:active {
   transform: scale(0.975);
   transition: transform var(--ux-dur-fast) ease-out;
 }
 
-/* Single-Stroke Border Guard (TB-04) */
-[data-ux-single-stroke] :is(button, .btn, [role="button"]) {
-  border: none;
-}
-
-/* Ultra-Quiet macOS Menu Bar */
-.header {
+/* ============================================================
+   COMPACT AUTO-HIDING STICKY HEADER (56px)
+   ============================================================ */
+.top-bar {
   position: sticky;
   inset-block-start: 0;
-  z-index: 40;
-  height: 58px;
-  background: rgba(247, 247, 245, 0.86);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  z-index: 50;
+  height: 56px;
+  background: var(--nav-bg);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
   border-block-end: var(--ux-ring-hairline) solid var(--line);
+  transition: transform var(--ux-dur-base) var(--ux-ease-swift);
 }
-.nav-wrap {
+@container scroll-state((scrolled: bottom) and (scrollable: top)) {
+  .top-bar { transform: translateY(-100%); }
+}
+.top-bar.is-hidden:not(:focus-within) {
+  transform: translateY(-100%);
+}
+.top-bar:focus-within { transform: none; }
+
+.nav-inner {
   height: 100%;
   display: flex;
   align-items: center;
@@ -164,174 +320,249 @@ code, pre, .mono { font-family: var(--font-mono); }
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  min-height: 38px;
-  font-size: 16px;
-  font-weight: 650;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 15.5px;
+  font-weight: 660;
   letter-spacing: -0.025em;
   white-space: nowrap;
 }
 .brand img {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   display: block;
+  box-shadow: 0 1px 2px rgba(10, 54, 126, 0.22);
 }
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 6px 20px;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.nav-links a {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  transition: color var(--ux-dur-snap) var(--ux-ease-out);
+}
+.nav-links a:hover { color: var(--ink); }
+
 .lang-switch {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 .lang-switch a {
-  min-height: 38px;
-  min-width: 38px;
+  min-height: 36px;
+  min-width: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding-inline: 6px;
+  padding-inline: 5px;
+  border-radius: 6px;
+  transition: color var(--ux-dur-snap) var(--ux-ease-out);
 }
+.lang-switch a:hover { color: var(--ink); }
 .lang-switch a[aria-current="true"] {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 620;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 /* ============================================================
-   STEP 1: ONE SINGLE PRIMARY ACTION (Zero Decision Paralysis)
+   SECTION 1 — HERO & ZERO-FRICTION ACTIVATION
    ============================================================ */
 .hero {
-  padding: 76px 0 60px;
-  border: 0;
-  box-shadow: none;
-}
-.hero-head {
+  position: relative;
+  padding: clamp(56px, 8vw, 96px) 0 clamp(40px, 5vw, 56px);
   text-align: center;
-  max-width: 600px;
-  margin-inline: auto;
+  overflow-x: clip;
 }
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: -40px 50% auto;
+  width: min(980px, 120vw);
+  height: 420px;
+  transform: translateX(-50%);
+  background: radial-gradient(50% 60% at 50% 35%, rgba(10, 54, 126, 0.085) 0%, rgba(229, 72, 53, 0.04) 48%, transparent 74%);
+  pointer-events: none;
+  z-index: -1;
+}
+@media (prefers-color-scheme: dark) {
+  .hero::before {
+    background: radial-gradient(50% 60% at 50% 35%, rgba(91, 155, 255, 0.16) 0%, rgba(255, 90, 72, 0.06) 50%, transparent 76%);
+  }
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--cobalt);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--cobalt-soft);
+  border: var(--ux-ring-hairline) solid var(--line);
+}
+.eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .hero h1 {
-  font-size: clamp(34px, 4.8vw, 56px);
-  line-height: 1.13;
-  letter-spacing: -0.04em;
-  font-weight: 680;
+  margin-top: 24px;
+  font-size: clamp(38px, 5.6vw, 68px);
+  line-height: 1.09;
+  letter-spacing: -0.042em;
+  font-weight: 700;
+  color: var(--ink);
 }
 .circled {
   position: relative;
   display: inline-block;
   z-index: 1;
+  padding-inline: 0.04em;
 }
 .circled svg {
   position: absolute;
-  inset: -8% -10% auto;
-  width: 122%;
+  inset: -11% -10% -9%;
+  width: 120%;
   height: 120%;
   color: var(--accent);
-  stroke-width: 2.6;
+  stroke-width: 2.5;
   z-index: -1;
   overflow: visible;
-  transform: rotate(-3deg);
+  transform: rotate(-2.4deg);
 }
 .circled path {
-  stroke-dasharray: 1050;
+  stroke-dasharray: 1120;
   stroke-dashoffset: 0;
-  animation: draw-circle 220ms var(--ux-ease-swift) both;
+  animation: draw-ring 240ms var(--ux-ease-swift) both;
 }
-@keyframes draw-circle {
-  from { stroke-dashoffset: 1050; }
+@keyframes draw-ring {
+  from { stroke-dashoffset: 1120; }
   to { stroke-dashoffset: 0; }
 }
 
-.primary-action {
-  margin-top: 30px;
+.hero-sub {
+  margin: 22px auto 0;
+  max-width: 620px;
+  font-size: clamp(15.5px, 1.8vw, 18.5px);
+  line-height: 1.6;
+  letter-spacing: -0.012em;
+  color: var(--muted);
+}
+
+.cta-stack {
+  margin-top: 32px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
-.btn-download {
-  min-height: 52px;
-  min-width: 220px;
-  padding: 0 28px;
+.btn-primary {
+  min-height: 54px;
+  min-width: 248px;
+  padding: 0 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border-radius: var(--ux-radius-outer);
-  background: var(--dark);
-  color: var(--white);
-  font-size: 15.5px;
-  font-weight: 560;
-  letter-spacing: -0.01em;
-  box-shadow: 0 1px 2px rgba(17, 19, 24, 0.14), 0 12px 28px -8px rgba(17, 19, 24, 0.28);
+  border-radius: 999px;
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  font-size: 16px;
+  font-weight: 580;
+  letter-spacing: -0.015em;
+  box-shadow: 0 1px 2px rgba(10, 54, 126, 0.22), 0 14px 32px -10px rgba(10, 54, 126, 0.36);
 }
-.btn-download:hover { background: #232733; }
-.btn-download svg { width: 18px; height: 18px; }
+.btn-primary:hover { background: var(--cta-hover); }
+.btn-primary svg { width: 18px; height: 18px; flex: none; }
+.btn-meta {
+  font-size: 12.5px;
+  font-weight: 450;
+  opacity: 0.78;
+}
 
-.sub-triggers {
+.sub-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 18px;
-  font-size: 13px;
-  color: var(--muted);
+  gap: 6px 20px;
+  font-size: 13.5px;
 }
-.sub-triggers button {
+.sub-trigger {
   min-height: 38px;
-  min-width: 38px;
-  padding-inline: 6px;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--muted);
   transition: color var(--ux-dur-snap) var(--ux-ease-out);
 }
-.sub-triggers button svg { width: 14px; height: 14px; }
-.sub-triggers button:hover { color: var(--ink); }
-.hero-trust {
-  margin-top: 2px;
+.sub-trigger:hover { color: var(--ink); }
+.sub-trigger svg { width: 14.5px; height: 14.5px; }
+
+.trust-line {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
+  letter-spacing: 0.005em;
 }
 
-/* On-Demand Homebrew Drawer — hidden at rest (TB-02) */
+/* On-demand Homebrew drawer */
 .brew-drawer {
-  margin: 14px auto 0;
-  max-width: 492px;
+  margin: 12px auto 0;
+  max-width: 510px;
 }
-.install-bar {
+.brew-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 4px 4px 4px 14px;
-  background: var(--white);
-  border: var(--ux-ring-hairline) solid var(--line);
+  gap: 10px;
+  padding: 5px 5px 5px 15px;
   border-radius: var(--ux-radius-outer);
+  background: var(--elevated);
+  border: var(--ux-ring-hairline) solid var(--line-strong);
+  box-shadow: var(--specular);
 }
-.install-bar code {
+.brew-bar code {
   font-size: 12.5px;
   color: var(--ink);
   white-space: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
 }
-.install-bar code::-webkit-scrollbar { display: none; }
+.brew-bar code::-webkit-scrollbar { display: none; }
 .prompt-glyph { color: var(--accent); margin-inline-end: 6px; user-select: none; }
 
-/* Copy button + live tip */
+/* Copy button + floating status tip */
 .copy {
   position: relative;
   display: inline-flex;
   align-items: center;
   flex: none;
 }
-.copy-button {
+.copy-btn {
   min-inline-size: 40px;
-  min-block-size: 38px;
+  min-block-size: 36px;
   padding: 0 13px;
   display: inline-flex;
   align-items: center;
@@ -340,24 +571,24 @@ code, pre, .mono { font-family: var(--font-mono); }
   border-radius: var(--ux-radius-inner);
   background: var(--surface);
   color: var(--ink);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 520;
 }
-.copy-button:hover { background: #e3e5ea; }
-.copy-button svg { width: 15px; height: 15px; }
-.copy-button .icon-check { display: none; }
-.copy-button[data-copied] { background: var(--ok); color: var(--white); }
-.copy-button[data-copied] .icon-copy { display: none; }
-.copy-button[data-copied] .icon-check { display: block; }
-.copy-button[data-failed] { background: var(--accent); color: var(--white); }
+.copy-btn:hover { background: var(--cobalt-soft); color: var(--cobalt); }
+.copy-btn svg { width: 14px; height: 14px; }
+.copy-btn .icon-check { display: none; }
+.copy-btn[data-copied] { background: var(--ok); color: #ffffff; }
+.copy-btn[data-copied] .icon-copy { display: none; }
+.copy-btn[data-copied] .icon-check { display: block; }
+.copy-btn[data-failed] { background: var(--accent); color: #ffffff; }
 .copy-tip {
   position: absolute;
   inset-block-end: calc(100% + 6px);
   inset-inline-end: 0;
-  padding: 4px 8px;
+  padding: 4px 9px;
   border-radius: 6px;
-  background: var(--dark);
-  color: var(--white);
+  background: #141720;
+  color: #f5f5f7;
   font-size: 11px;
   white-space: nowrap;
   pointer-events: none;
@@ -365,187 +596,223 @@ code, pre, .mono { font-family: var(--font-mono); }
   transform: translateY(3px);
   transition: opacity var(--ux-dur-snap) var(--ux-ease-out), transform var(--ux-dur-snap) var(--ux-ease-out);
 }
-.copy-button[data-copied] + .copy-tip,
-.copy-button[data-failed] + .copy-tip {
+.copy-btn[data-copied] + .copy-tip,
+.copy-btn[data-failed] + .copy-tip {
   opacity: 1;
   transform: translateY(0);
 }
 
-/* ============================================================
-   STEP 2: BEHAVIOR-TRIGGERED AI HANDOFF GUIDE (Hidden at Rest — TB-02)
-   Appears automatically right after clicking Download (or "已安装？直接让 AI 看图")
-   ============================================================ */
+/* Behavior-triggered zero-terminal Step 2 Panel */
 .step2-panel {
-  margin: 28px auto 0;
-  max-width: 720px;
+  margin: 24px auto 0;
+  max-width: 700px;
   text-align: left;
   padding: 22px 24px;
-  border-radius: 16px;
-  background: var(--dark);
+  border-radius: 18px;
+  background: #12151f;
   color: #edf0f7;
   border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 20px 52px -18px rgba(17, 19, 24, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 24px 60px -22px rgba(9, 11, 16, 0.45);
 }
-.step2-top {
+.step2-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
 }
-.step2-badge {
+.step2-status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  font-weight: 550;
-  color: var(--ok-bright);
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--stage-ok);
 }
-.step2-badge svg { width: 16px; height: 16px; }
+.step2-status svg { width: 17px; height: 17px; flex: none; }
 .step2-close {
   min-width: 36px;
   min-height: 36px;
   display: grid;
   place-items: center;
   border-radius: 8px;
-  color: var(--muted-dark);
+  color: var(--stage-muted);
 }
-.step2-close:hover { background: rgba(255, 255, 255, 0.08); color: var(--white); }
+.step2-close:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
 .step2-close svg { width: 16px; height: 16px; }
 
-.step2-steps {
-  margin-top: 14px;
+.step2-list {
+  margin-top: 16px;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
-.step2-row {
+.step2-list li {
   display: flex;
-  gap: 10px;
+  gap: 11px;
   align-items: flex-start;
-  font-size: 13.5px;
+  font-size: 14px;
+  line-height: 1.56;
   color: #d6dce8;
 }
 .step2-num {
   flex: none;
   width: 22px;
   height: 22px;
+  margin-top: 1px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.10);
-  color: var(--white);
+  background: rgba(91, 155, 255, 0.18);
+  color: #9dc2ff;
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 600;
   display: grid;
   place-items: center;
-  margin-top: 1px;
 }
-.step2-row strong { color: var(--white); font-weight: 600; }
+.step2-list strong { color: #ffffff; font-weight: 600; }
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.10);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.step2-advanced {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-block-start: var(--ux-ring-hairline) solid var(--stage-line);
+}
+.step2-advanced summary {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--stage-muted);
+}
+.step2-advanced summary::-webkit-details-marker { display: none; }
+.step2-advanced summary:hover { color: #ffffff; }
+.step2-advanced summary svg { width: 14px; height: 14px; }
 
 .code-box {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 10px;
   padding: 10px 10px 10px 14px;
-  border: var(--ux-ring-hairline) solid var(--line-dark);
+  border: var(--ux-ring-hairline) solid var(--stage-line);
   border-radius: var(--ux-radius-inner);
-  background: var(--dark-surface);
+  background: #0d1018;
 }
 .code-box pre {
   flex: 1;
   min-width: 0;
-  margin: 0;
-  padding: 2px 0;
   font-size: 12px;
   line-height: 1.62;
   color: #dce2ee;
   overflow-x: auto;
   tab-size: 2;
 }
-.code-box .copy {
-  position: relative;
-  flex: none;
-}
-.code-box .copy-button {
-  min-inline-size: 40px;
-  min-block-size: 36px;
-  padding: 0 11px;
-  background: var(--dark-elevated);
+.code-box .copy-btn {
+  background: var(--stage-elevated);
   color: #edf0f7;
-  font-size: 12px;
 }
-.code-box .copy-button:hover { background: #313747; }
-.code-box .copy-button[data-copied] { background: var(--ok); color: var(--white); }
+.code-box .copy-btn:hover { background: #2c3347; color: #ffffff; }
+.code-box .copy-btn[data-copied] { background: #15803d; color: #ffffff; }
 
-.step2-prompt {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-block-start: var(--ux-ring-hairline) solid var(--line-dark);
+/* 9-Harness compatibility strip */
+.harnesses {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-block-start: var(--ux-ring-hairline) solid var(--line);
 }
-.step2-prompt summary {
-  min-height: 36px;
+.harnesses-label {
+  font-size: 12.5px;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+.harness-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 22px;
+  font-size: 13.5px;
+  font-weight: 540;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  opacity: 0.86;
+}
+.harness-list li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  list-style: none;
-  font-size: 12.5px;
-  color: var(--muted-dark);
+  gap: 7px;
+  white-space: nowrap;
 }
-.step2-prompt summary::-webkit-details-marker { display: none; }
-.step2-prompt summary:hover { color: var(--white); }
-.step2-prompt summary svg { width: 14px; height: 14px; }
+.harness-list li::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cobalt);
+  opacity: 0.55;
+}
 
 /* ============================================================
-   CALM macOS DESKTOP SHOWCASE (Show, Don't Overwhelm)
-   Only 1 optional tactile control: Redact toggle (D)
+   SECTION 2 — 8-SECOND SILENT PROOF INTERACTIVE STAGE
    ============================================================ */
-.stage-wrap {
-  margin-top: 48px;
-  border: 0;
-  box-shadow: none;
+.demo-section {
+  padding: 18px 0 clamp(60px, 8vw, 96px);
 }
-.macos-desktop {
-  padding: 24px;
-  border-radius: 20px;
+.macos-stage {
+  padding: 22px;
+  border-radius: 22px;
   background:
-    radial-gradient(85% 95% at 14% 12%, rgba(92, 128, 224, 0.24) 0%, transparent 62%),
-    radial-gradient(75% 85% at 88% 18%, rgba(224, 88, 72, 0.16) 0%, transparent 58%),
-    radial-gradient(90% 80% at 52% 96%, rgba(44, 62, 108, 0.32) 0%, transparent 65%),
-    linear-gradient(152deg, #1b2030 0%, #141824 52%, #191d2a 100%);
+    radial-gradient(75% 85% at 12% 10%, rgba(10, 54, 126, 0.58) 0%, transparent 60%),
+    radial-gradient(65% 80% at 88% 15%, rgba(229, 72, 53, 0.22) 0%, transparent 56%),
+    radial-gradient(85% 80% at 50% 100%, rgba(36, 56, 102, 0.48) 0%, transparent 64%),
+    linear-gradient(155deg, #101727 0%, #0b0e16 55%, #121725 100%);
   border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.14);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 24px 64px -20px rgba(17, 19, 24, 0.34);
+    0 32px 72px -24px rgba(9, 11, 16, 0.42);
 }
-.macos-windows {
+.stage-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.24fr) minmax(300px, 0.96fr);
+  grid-template-columns: minmax(0, 1.24fr) minmax(320px, 0.96fr);
   gap: 16px;
   align-items: stretch;
 }
 .mac-win {
   display: flex;
   flex-direction: column;
-  border-radius: 13px;
-  overflow: hidden;
   min-width: 0;
-  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.42);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.5);
 }
 .mac-win-light {
-  background: rgba(255, 255, 255, 0.97);
-  border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.65);
+  background: #ffffff;
+  border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.72);
+  color: #1d1d1f;
 }
 .mac-win-dark {
-  background: rgba(20, 23, 31, 0.95);
+  background: #121621;
   border: var(--ux-ring-hairline) solid rgba(255, 255, 255, 0.13);
-  color: #e6eaf2;
+  color: var(--stage-ink);
 }
-.mac-titlebar {
-  height: 38px;
+.win-bar {
+  height: 40px;
   padding-inline: 12px;
   display: flex;
   align-items: center;
@@ -553,78 +820,67 @@ code, pre, .mono { font-family: var(--font-mono); }
   gap: 10px;
   flex: none;
 }
-.mac-win-light .mac-titlebar {
-  background: #f3f4f6;
-  border-block-end: var(--ux-ring-hairline) solid rgba(17, 19, 24, 0.08);
+.mac-win-light .win-bar {
+  background: #f4f5f8;
+  border-block-end: var(--ux-ring-hairline) solid rgba(29, 29, 31, 0.09);
 }
-.mac-win-dark .mac-titlebar {
+.mac-win-dark .win-bar {
   background: rgba(255, 255, 255, 0.04);
-  border-block-end: var(--ux-ring-hairline) solid var(--line-dark);
+  border-block-end: var(--ux-ring-hairline) solid var(--stage-line);
 }
-.traffic-lights {
+.traffic {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex: none;
 }
-.traffic-lights i { width: 10px; height: 10px; border-radius: 50%; display: block; }
-.traffic-lights .tl-r { background: #ff5f57; }
-.traffic-lights .tl-y { background: #febc2e; }
-.traffic-lights .tl-g { background: #28c840; }
+.traffic i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.traffic .tl-r { background: #ff5f57; }
+.traffic .tl-y { background: #febc2e; }
+.traffic .tl-g { background: #28c840; }
 
-.mac-url {
+.win-title {
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted);
+  font-size: 11.5px;
+  color: #5b616e;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.mac-win-dark .mac-url { color: var(--muted-dark); }
+.mac-win-dark .win-title { color: var(--stage-muted); }
 
-.redact-pill {
+.win-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   flex: none;
-  min-height: 36px;
-  padding: 0 10px;
+}
+.win-ctrl-btn {
+  min-height: 30px;
+  padding: 0 9px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-radius: 7px;
+  border-radius: 6px;
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 550;
+  font-weight: 560;
   white-space: nowrap;
-  color: var(--ok);
-  transition: background var(--ux-dur-snap) var(--ux-ease-out), color var(--ux-dur-snap) var(--ux-ease-out);
+  transition: background-color var(--ux-dur-snap) var(--ux-ease-out), color var(--ux-dur-snap) var(--ux-ease-out);
 }
-.redact-pill:hover { background: rgba(17, 19, 24, 0.06); }
-.redact-pill svg { width: 13px; height: 13px; }
-.redact-pill[aria-pressed="false"] { color: var(--accent); }
+.win-ctrl-btn:hover { background: rgba(29, 29, 31, 0.07); }
+.win-ctrl-btn svg { width: 13px; height: 13px; }
+.redact-btn { color: #15803d; }
+.redact-btn[aria-pressed="false"] { color: #c93329; }
+.reset-btn { color: #5b616e; }
 
-.live-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ok-bright);
-  white-space: nowrap;
-}
-.live-pill::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #34d399;
-}
-
-.canvas-container {
+.canvas-wrap {
   position: relative;
-  background: var(--white);
   flex: 1;
+  background: #ffffff;
 }
-.canvas-container canvas {
+.canvas-wrap canvas {
   width: 100%;
   height: auto;
   display: block;
@@ -632,96 +888,487 @@ code, pre, .mono { font-family: var(--font-mono); }
   cursor: crosshair;
   touch-action: none;
 }
-
-.ai-body {
-  flex: 1;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-.ai-meta {
+.win-foot {
+  padding: 9px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--muted-dark);
 }
-.ai-meta span { display: inline-flex; align-items: center; gap: 5px; }
-.ai-meta svg { width: 13px; height: 13px; color: var(--ok-bright); }
-.ai-meta .warn { color: #ff8c84; }
-.ai-meta .warn svg { color: #ff8c84; }
+.mac-win-light .win-foot {
+  background: #f8f9fb;
+  border-block-start: var(--ux-ring-hairline) solid rgba(29, 29, 31, 0.08);
+  color: #5b616e;
+}
+.mac-win-dark .win-foot {
+  background: rgba(255, 255, 255, 0.025);
+  border-block-start: var(--ux-ring-hairline) solid var(--stage-line);
+  color: var(--stage-muted);
+}
 
-.ai-json {
-  flex: 1;
-  min-height: 274px;
-  padding: 12px 14px;
-  border-radius: var(--ux-radius-inner);
-  border: var(--ux-ring-hairline) solid var(--line-dark);
-  background: var(--dark-surface);
+/* Right window accessible tabs (per Modern Web Guidance) */
+.tablist {
+  display: inline-flex;
+  align-items: stretch;
+  height: 100%;
+  gap: 2px;
+  flex: none;
+}
+.tablist [role="tab"] {
+  position: relative;
+  min-height: 36px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
   font-size: 11.5px;
-  line-height: 1.56;
+  font-weight: 500;
+  color: var(--stage-muted);
+  white-space: nowrap;
+  transition: color var(--ux-dur-snap) var(--ux-ease-out);
+}
+.tablist [role="tab"]:hover { color: #ffffff; }
+.tablist [role="tab"][aria-selected="true"] {
+  color: #ffffff;
+}
+.tablist [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 4px 0;
+  border-block-end: 2px solid #5b9bff;
+}
+
+.tab-panels {
+  flex: 1;
+  display: grid;
+}
+.tab-panels > [role="tabpanel"] {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+/* Styling lives on INNER wrapper — never on [role="tabpanel"] with hidden="until-found" */
+.tab-panel-inner {
+  height: 100%;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.chat-user {
+  align-self: flex-end;
+  max-width: 86%;
+  padding: 9px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: #234785;
+  color: #f5f8ff;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 480;
+}
+.chat-trace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--stage-muted);
+}
+.trace-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.trace-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--stage-ok);
+}
+.trace-privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--stage-ok);
+}
+.trace-privacy svg { width: 13px; height: 13px; }
+.trace-privacy.warn { color: var(--stage-warn); }
+
+.chat-ai {
+  flex: 1;
+  padding: 14px 15px;
+  border-radius: 12px;
+  background: var(--stage-surface);
+  border: var(--ux-ring-hairline) solid var(--stage-line);
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: #e4e9f3;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.chat-ai strong { color: #ffffff; font-weight: 600; }
+.chat-ai-note {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(95, 226, 157, 0.08);
+  color: #a9f0cb;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.chat-ai-note.warn {
+  background: rgba(255, 90, 72, 0.12);
+  color: #ffb3ac;
+}
+.chat-ai-cta {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 12.5px;
+  color: #9dc2ff;
+}
+
+.protocol-pre {
+  flex: 1;
+  min-height: 248px;
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: var(--ux-ring-hairline) solid var(--stage-line);
+  background: #0c0f16;
+  font-size: 11.5px;
+  line-height: 1.58;
   color: #dce2ee;
   overflow: auto;
   tab-size: 2;
 }
-.ai-foot {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted-dark);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
 
 /* ============================================================
-   3-COLUMN CALM READING STRIP (Zero Buttons, Pure Clarity)
+   SECTIONS 3 & 4 — NATIVE CRAFT BENTO & EMPIRICAL NUMBERS
    ============================================================ */
-.contrast-section {
-  padding: 16px 0 64px;
+.section {
+  padding: clamp(56px, 7vw, 88px) 0;
 }
-.contrast-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 28px;
+.section-head {
+  max-width: 680px;
 }
-.contrast-item {
-  padding-top: 18px;
-  border-block-start: var(--ux-ring-hairline) solid var(--line);
-}
-.contrast-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+.section-head h2 {
+  font-size: clamp(28px, 3.8vw, 42px);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  font-weight: 680;
   color: var(--ink);
 }
-.contrast-head svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
-.contrast-item p {
+.section-head p {
+  margin-top: 14px;
+  font-size: 16px;
+  line-height: 1.62;
+  color: var(--muted);
+}
+
+.craft-grid {
+  margin-top: 40px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.craft-cell {
+  padding: 28px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: var(--ux-ring-hairline) solid var(--line);
+  box-shadow: var(--specular);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.craft-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--elevated);
+  border: var(--ux-ring-hairline) solid var(--line);
+  color: var(--cobalt);
+  display: grid;
+  place-items: center;
+}
+.craft-icon svg { width: 18px; height: 18px; }
+.craft-cell h3 {
   margin-top: 6px;
-  font-size: 13.5px;
+  font-size: 18px;
+  letter-spacing: -0.022em;
+  font-weight: 620;
+  color: var(--ink);
+}
+.craft-keys {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.craft-cell p {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* 4-column empirical proof metrics */
+.metrics-section {
+  padding: 24px 0 clamp(56px, 7vw, 88px);
+}
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px 24px;
+}
+.metric {
+  padding-top: 20px;
+  border-block-start: var(--ux-ring-hairline) solid var(--line-strong);
+}
+.metric-val {
+  font-size: clamp(32px, 3.6vw, 44px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+  color: var(--ink);
+}
+.metric-title {
+  margin-top: 8px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.metric-desc {
+  margin-top: 5px;
+  font-size: 13px;
   line-height: 1.55;
   color: var(--muted);
 }
 
 /* ============================================================
-   ALL SECONDARY OPTIONS COLLAPSED IN ONE PLACE (Zero Noise at Rest)
+   SECTION 5 — ANTI-PERSONA & RESPONSIVE 4-WAY COMPARISON TABLE
    ============================================================ */
-.more-section {
-  padding: 0 0 12px;
+.fit-strip {
+  margin-top: 32px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 32px;
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: var(--ux-ring-hairline) solid var(--line);
 }
+.fit-item {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.fit-item strong {
+  display: inline-block;
+  margin-inline-end: 6px;
+  color: var(--ink);
+  font-weight: 620;
+}
+.fit-yes strong { color: var(--ok); }
+
+.table-wrapper {
+  margin-top: 28px;
+  overflow: auto;
+  max-inline-size: 100%;
+  border-radius: 16px;
+  border: var(--ux-ring-hairline) solid var(--line-strong);
+  background: var(--elevated);
+  container-type: inline-size;
+  container-name: compare;
+}
+.compare-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  text-align: left;
+  --label-2: "DoraZoom 1.5.0";
+  --label-3: "系统 ⌘⇧4 / CleanShot / Shottr";
+  --label-4: "Screenpipe / Peekaboo / MCP";
+  --label-5: "Microsoft ZoomIt for Mac";
+}
+.compare-table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.compare-table th,
+.compare-table td {
+  padding: 14px 16px;
+  vertical-align: top;
+  border-block-end: var(--ux-ring-hairline) solid var(--line);
+}
+.compare-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--surface);
+  font-weight: 620;
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.compare-table tbody tr:last-child th,
+.compare-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+.compare-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--elevated);
+  font-weight: 580;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.compare-table td {
+  color: var(--muted);
+  min-width: 170px;
+}
+.compare-table thead th.col-dz {
+  color: var(--cobalt);
+  background: var(--cobalt-soft);
+}
+.compare-table td.col-dz {
+  color: var(--ink);
+  font-weight: 500;
+  background: var(--col-highlight);
+}
+
+@container compare (width < 680px) {
+  .compare-table,
+  .compare-table thead,
+  .compare-table tbody,
+  .compare-table tr,
+  .compare-table th,
+  .compare-table td {
+    display: block;
+  }
+  .compare-table thead { display: none; }
+  .compare-table tr {
+    padding: 4px 0 10px;
+    border-block-end: var(--ux-ring-hairline) solid var(--line-strong);
+  }
+  .compare-table tr:last-child { border-block-end: 0; }
+  .compare-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    padding: 12px 16px 8px;
+    background: var(--surface);
+    border-block-end: var(--ux-ring-hairline) solid var(--line);
+    font-size: 13.5px;
+  }
+  .compare-table td {
+    min-width: 0;
+    padding: 9px 16px;
+    border-block-end: 0;
+  }
+  .compare-table td::before {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .compare-table td:nth-child(2)::before { content: var(--label-2); color: var(--cobalt); }
+  .compare-table td:nth-child(3)::before { content: var(--label-3); }
+  .compare-table td:nth-child(4)::before { content: var(--label-4); }
+  .compare-table td:nth-child(5)::before { content: var(--label-5); }
+}
+
+.legal-note {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.58;
+  color: var(--muted);
+}
+
+/* ============================================================
+   SECTION 6 — EDITIONS, DOWNLOADS & FOOTER
+   ============================================================ */
+.editions-section {
+  padding: 20px 0 28px;
+}
+.editions-grid {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.edition-card {
+  padding: 24px 26px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: var(--ux-ring-hairline) solid var(--line);
+  box-shadow: var(--specular);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.edition-tag {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 560;
+  color: var(--cobalt);
+}
+.edition-tag.muted { color: var(--muted); }
+.edition-card h3 {
+  font-size: 18.5px;
+  letter-spacing: -0.022em;
+  font-weight: 640;
+  color: var(--ink);
+}
+.edition-card p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.edition-action {
+  margin-top: auto;
+  padding-top: 10px;
+}
+.btn-inline {
+  min-height: 40px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  font-size: 13.5px;
+  font-weight: 550;
+}
+.btn-inline:hover { background: var(--cta-hover); }
+.btn-inline svg { width: 15px; height: 15px; }
+.edition-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 520;
+  color: var(--muted);
+}
+.edition-status svg { width: 15px; height: 15px; }
+
 .more-disclosure {
+  margin-top: 28px;
   border-block: var(--ux-ring-hairline) solid var(--line);
-  padding: 14px 0;
+  padding: 12px 0;
 }
 .more-disclosure summary {
-  min-height: 40px;
+  min-height: 42px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -729,7 +1376,7 @@ code, pre, .mono { font-family: var(--font-mono); }
   cursor: pointer;
   list-style: none;
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 520;
   color: var(--muted);
 }
 .more-disclosure summary:hover { color: var(--ink); }
@@ -737,80 +1384,121 @@ code, pre, .mono { font-family: var(--font-mono); }
 .more-disclosure summary svg {
   width: 16px;
   height: 16px;
+  flex: none;
   transition: transform var(--ux-dur-snap) var(--ux-ease-out);
 }
 .more-disclosure[open] summary svg { transform: rotate(180deg); }
 
 .more-body {
-  padding-top: 18px;
+  padding: 16px 0 8px;
   display: grid;
   gap: 18px;
 }
-.more-links {
+.asset-links {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 8px;
 }
-.more-links a {
+.asset-links a {
   min-height: 38px;
-  min-width: 56px;
-  padding: 0 13px;
+  padding: 0 14px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
   border-radius: var(--ux-radius-inner);
-  background: var(--white);
-  border: var(--ux-ring-hairline) solid var(--line);
-  font-size: 12.5px;
+  background: var(--elevated);
+  border: var(--ux-ring-hairline) solid var(--line-strong);
+  font-size: 13px;
   color: var(--ink);
+  transition: background-color var(--ux-dur-snap) var(--ux-ease-out);
 }
-.more-links a:hover { background: var(--surface); }
-.more-links a svg { width: 14px; height: 14px; color: var(--muted); }
+.asset-links a:hover { background: var(--cobalt-soft); color: var(--cobalt); }
+.asset-links a svg { width: 14px; height: 14px; opacity: 0.72; }
+
 .more-notes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 28px;
   font-size: 13px;
+  line-height: 1.6;
   color: var(--muted);
 }
-.more-notes strong { color: var(--ink); font-weight: 500; }
+.more-notes strong { color: var(--ink); font-weight: 580; }
+.more-notes code {
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+}
 
-/* Quiet Aligned Footer */
 .footer {
-  padding-block: 24px 44px;
+  padding: 28px 0 52px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
 }
-.footer-links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
 .footer-links a {
   min-height: 36px;
-  min-width: 36px;
-  padding-inline: 6px;
+  padding-inline: 4px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
 }
-.footer-links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.footer-links a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
-@media (max-width: 1060px) {
-  .shell, .nav-wrap { padding-inline: 10vw; }
-  .macos-windows, .contrast-grid, .more-notes { grid-template-columns: 1fr; }
+/* Responsive adjustments */
+@media (max-width: 980px) {
+  .stage-grid { grid-template-columns: minmax(0, 1fr); }
+  .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .shell, .nav-wrap { padding-inline: 20px; }
-  .hero { padding: 44px 0 36px; }
-  .hero h1 { font-size: clamp(28px, 7.6vw, 40px); }
-  .btn-download { width: 100%; }
+  .shell, .shell-narrow { width: calc(100% - 32px); }
+  .nav-links { display: none; }
+  .hero { padding: 36px 0 28px; }
+  .eyebrow {
+    font-size: 11px;
+    padding: 4px 10px;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .hero h1 { font-size: clamp(31px, 8.6vw, 44px); }
+  .hero-sub { font-size: 15px; }
+  .btn-primary { width: 100%; min-width: 0; padding: 0 20px; }
+  .trust-line { font-size: 11px; text-wrap: balance; }
+  .harness-list { gap: 8px 14px; font-size: 12.5px; }
+  .macos-stage { padding: 10px; border-radius: 16px; min-width: 0; }
+  .win-bar { padding-inline: 10px; gap: 6px; min-width: 0; }
+  .win-ctrl-btn { padding: 0 7px; font-size: 10.5px; }
+  .win-foot { flex-wrap: wrap; font-size: 10.5px; gap: 4px 10px; }
+  .craft-grid,
+  .fit-strip,
+  .editions-grid,
+  .more-notes { grid-template-columns: minmax(0, 1fr); }
+  .craft-cell { padding: 22px 20px; }
+  .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
+  .metric-val { font-size: 28px; }
   .step2-panel { padding: 18px 16px; }
-  .macos-desktop { padding: 14px; border-radius: 16px; }
-  .contrast-section { padding: 12px 0 44px; }
+  .brew-bar { max-width: 100%; }
+}
+@media (max-width: 480px) {
+  .mac-win-dark .win-title { display: none; }
+  .traffic { gap: 4px; }
+  .traffic i { width: 8.5px; height: 8.5px; }
+  .win-title { font-size: 10.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -820,228 +1508,457 @@ code, pre, .mono { font-family: var(--font-mono); }
     --ux-dur-base: 0ms;
     --ux-dur-slow: 0ms;
   }
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  .ux-btn-squish, .ux-btn-squish:active { transition: none; transform: none; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ux-btn-squish, .ux-btn-squish:active {
+    transform: none !important;
+  }
+}
+@supports not (scrollbar-color: auto) {
+  .table-wrapper::-webkit-scrollbar,
+  .protocol-pre::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .table-wrapper::-webkit-scrollbar-thumb,
+  .protocol-pre::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
 }
   </style>
 </head>
 <body>
-  <a href="#primary-cta" class="skip-link">跳到下载</a>
+  <a href="#primary-cta" class="skip-link" data-i18n="skip">跳到下载</a>
 
-  <header class="header">
-    <div class="nav-wrap">
-      <a class="brand" href="#" aria-label="DoraZoom 首页">
-        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAARGVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAaAAAAAAADoAEAAwAAAAEAAQAAoAIABAAAAAEAAAAwoAMABAAAAAEAAAAwAAAAANs3bAwAAAHLaVRYdFhNTDpjb20uYWRvYmUueG1wAAAAAAA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJYTVAgQ29yZSA2LjAuMCI+CiAgIDxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+CiAgICAgIDxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSIiCiAgICAgICAgICAgIHhtbG5zOmV4aWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20vZXhpZi8xLjAvIj4KICAgICAgICAgPGV4aWY6Q29sb3JTcGFjZT4xPC9leGlmOkNvbG9yU3BhY2U+CiAgICAgICAgIDxleGlmOlBpeGVsWERpbWVuc2lvbj4xOTI8L2V4aWY6UGl4ZWxYRGltZW5zaW9uPgogICAgICAgICA8ZXhpZjpQaXhlbFlEaW1lbnNpb24+MTkyPC9leGlmOlBpeGVsWURpbWVuc2lvbj4KICAgICAgPC9yZGY6RGVzY3JpcHRpb24+CiAgIDwvcmRmOlJERj4KPC94OnhtcG1ldGE+CvuZuMsAAA3GSURBVGgF3Vp7jFXFGf/mnHv37rILi7AiWASLiIhVgxaDlRTi21arJrbExPQPxFRrJP5RG0troq0NJSZqbW3Tl8b6aFpTiy0WK6C2gq9qESqiiFAQee7KYxf2ce8509/vm5lzzr27oP+2g+fMN9/7++abOTN3Ffkfb+Zo/h938T2t/X3J2WmaTE+T5EQTySiT2hZrJLJe0AhVWPwTQA4mlDdH4zjHArJirLFWUq8porThoA8SXZGJtgK1plxK3tj74p09ub56KNdZwI8/996WnlLvjUlq51ubTpMohsHgcoGxDqQqz1MA61iGGqhe7wY6DnVkjNi0JpEx7yKY3zS3Vn6++7nbDjWq8JI5un3WoklpWnvImmi2TRMQkpCZjIlu1gtiRMQnBkkVykgADU5yKtxA41fdngU0TEosBgk0kqyumNK8zlULNwZ2p6EwGnP+D07q7ZO/pGJOlbRmkQTXoDVTTMzgCDzj0TrnrMqCLdN9NBHQspxEJVRwuqlizOWdq+94L4hFAeg4b/Hwvj77KLw+VWxN00I/gwJn0EcUAgvCR+tVCfUAIDxUOxIevGqKLyQ0lWhyf5r+dtKFP2oParIAqqZ6c2ric20C573CzM8M8IRgMPRB21A9ZfH4DplHVWT6nAAKJUvUUCqIUxkEYaPSOZ291QWBTwMYddkDI5I0uYGLJhhSBjjYaGxQ+TCITxMIFarjyA/4dWa9bEM8ajp7gUh6qAT6mNp0/oRZi44hjwaQdB84B+tlEriy0lGlwfuiQdXm1RP2j/riHfLUrFPjqtChCmoVEZzLBBoB6g1Na9FM6LbpTKJKfKUiZ+pWmaQaKQ0EGbWLl/YNDtZqifRXuVOhkaZMOsrAoIdYbIlSKkUSx9xVXGsQ81jtcpK3nwcaSU2S6eBapgHg4zSBdRhaljEAxBdIOqazNTj+ucnHybyrpmO/LroZtOR9FYHu3ndYtmzfJ29/sEc2b/9Y+gZq0lwpoUQjl6wGO3lCsHvRoYITtBZZO54WNABrDVZ1gxNhyB7CmQ6Pp1OnTx4j35z7BVCr1PXJDUoO9PTbNe/ukseWrpWnnt8gBw/1I5CymldTwVHXA+VT6+0GI2ma6k7kA0gq1iiodMoW+RX2ipXmiTWUnMiA1AaSInuwMWQ/vLkscz4/0cyZcaLc9LUZduFPVsqK1zdLC4NAoyJvSsd8uTUDLCuCCM2maSLot1G/rLxkozdE6ykFBMq6xqkN8KfvUwih/GxtoGbPnjbOPH3/tbLg2pnS3191+obUqdbzpNIhbKi06tOOzYcBMqFHaXW6fbC51nrBUoyjWEwbkKJeDLVh1jBzqoqBVLCo7/vWJcr3wBOvSQtmyDcnwHe2NwYSexeUCyAoL9A1IJhRee+5nyf1yektCHiQuwwnfc17u+zyVzfLeiza7sNVGdHaJGecfJxcfO4kLP4xBgvfJggmSfF9hYeLFlwo73ywV1ainLgmirbUYMGUi8ytjWwGGjMZyoO+OwGvoYDQ3aGguFSKzbZdB+33HnzBPv2iW6DMDb++5IWvMnJEi8y95DT7/ZvmyJhjhplaDZ8lTEhzU2wW3XKBveAbH8lAjR9UJKLOsBvmu6WbAa0jneKCI4NAKgrK2CMIF0dAohZLkXlnS6e99ObH5NGla1AmibS2NKEk+JS157h/oCq/ePKfcsWC3wmDdTOm27I9a9rx5so5U6WvPwl7T50rtOkSndvVAKJQQsTntHwa69QMHlD+4KGqnX/Xn+Xd/+yV1mEVyLrcFLlZFlEUKf319dvlph8+g+8Bzr5ZvQhnRzCRjVWTq1H/NBSFvBVF6LLgxCgFIqGMCGYaAOlAe4eOYPHxv66TV9Zuk2HIOBt9op6gK/RKw6u1uSLPvvy+LMG3IMbsEY9FYadPHSdjO0bo2silSfVN7ZLd2yaatakNeKIdyaN4jHdE1wdPCj13kyeXb9BjguPFG9xFPaxdjimmeAC8RP7+ufVMlKK4FjraW2TCuHbhAm9cY4WJyszUlVCWcW8ZAoBoqf4InClSvki69vfKB9u7MPW4ehYanQ0euyVXIAIslSPZuLVLunv6tIyojmsJixtJ1b2zTsC7BZUB8h8y7ANMRt5yOINykZwtyBzuq+rCywIrsBTlMmWeTqOHINs7gGtrIAJobiqpi042ECBUVOa/A24NGOQnS7/Tniv01lQ4z2NBrVSaYimXefH3vMEWmYgrMhdglkgLDnTNRVngBqpY2JlYrpQ+8XEYt6G6ADBbgyfMG2dgwQmdJ+cBUS7mVEa3D5PxY4bzCwtsoTlLWW5yGcdD/sknjJIRbRVcUhwzat/u2XcIuxUKxZkqKHQ2Xbk4olsDmAEONeteyOtzwoo7QpXBbqW5ZC47b7LwhFps3n83AV5vkc46v3LOKfjhwe1CMbbYTqynrTsPZFtp0OGmEUpUD7GOogFgvXtC1mX8jErvsX5SNUjvRYAtsnb9VWfJpPGjMf21oo+5HmBDDOx5eDsLW+Y1F03Dfd2dZhnImxt2yo69B3C/QkkGf1Wjd9r5ndnISihgMjoBE2FmyFKnScecYk51mrgzzfixI8yD3/mStLVU9Gsb9OWrJmBEeuH8sce0yU/BP7Kt2XAmQnt82b/xDWBB41+OVnJWFYVScSUUpCmAh3Q8LCuPId5t1kFnGSfNV9/eJWvf34OtL8YRuWYvnTXZ/Om+uXLmlHHS2zcARwf0XMPSGsAN7DBxeGac9hlZcv9cmXnmeJyFXPZL5di8tm67XfrSRhzm3HbcuAa8X85bOMeW32I4ouPBQw6yxk0qIyjcD7s3zGiTSeOGS7jO8Iw/++yJ5oVffh2HuY2ybPX7sunDj9XxYThhnjxhtHz5i1PkK7On4DhRNuEiFCMZPYer9ts/XiGHewf0qsnc1XsAZ+CCJp+A98cFwG00NJXCotZwKYQ8qCDnxKqzPCsuPKlL7mrbILI8luTK+TzkCGpBLyutLWW57oozzHWXn45ar9kq7s/cZiuVku4EaTW1NTw0ycMcJkduWbxMVr21FUeR7D6gDpPJOU3u0JhpF179DAR66LMk6O/Igp+8JEY0907eKTef8DHO9JFNX1kBXbHEV88Tq782pAZVYVPMBtXwYFaOy5ByN7GgmmsoKpXM7s4ee+s9z8oflr+dXSsdD2s4c0BnQ2saWvmjdv0MBK3sGVxx7HfjKmRao0R+NnWnzB273yQ11W6l3GTiN5abR7Y22Wf2tsvdN86yU07sgAoI4EgNWwCYMF2W/paG02t3r13y4nq7+OFVwhMs78S5XUIqVufJUKj6GfAytKn2vBocEqWjqSYPn/qRXNTRY5IEfx7QNGALj615ZNeY9Jbnt5geRLnqzU1yxexT7MUzJ8nUiR0ycnizlFkm+Lru7+mzXBOr3vpQnnt5k2zYsge3zki4PlyUwV/nSFbYTMegeFy4GoBuY1z4hRS4ResQA5i7hRP3ykXHdiPzcB5ElmBUsuZX2zvsre+NMza20gZtB7r77a+fetM8tORfuqW2DWtCGUX6kTvUW8Vi7dejchPWhP6cQp8bnBvsrPfN87GwgqthBnSiKejXBtWiOQmyT2wewBB1ibXn6leiBz/ssLdtHMvSlJKrESwDwzsBBQ23z64DhzR75KHuCg5qasM7A7RLHMaD7Ss1uOEHZNe1oRr0O4Db00AWUsYWAFjFfw/tHCX9qbGlMv70Edvo3m0d6W0bx1n+XMiTgIk44XQzvBEudjeWCLdJPryNKQedBR8d1odHKP+TCMef1Og+soaM+u8Abn8HWRNMIktHM6Q2HNQM35Z2jpCr133WXjC62751sMX8cXe7/lICn6DOOw4+iOczrA6qi7QFJs0XXQRccFXF8xeZQ1MsBsW4iEPSu8mjJQSLO8ihdQ+qtxBkYddIE/a0lV2t8rfOVmylYvmxRNbVdVd/VOcaNlEqw4AqnGmq59T7xmEgOZRay00GRlXBQSYa2O1OQhoANvR14TjiVOSGyeRG1lRiY3njVR7OGCEOeHZBucAGR/V+ApE1Un1glNXAHbFuoCjyHrFxHcZrSXZz2lJ+FX9E2xG84Ey4gPnWmtBdh7DqVedB8kboPJUpL7LvAmNtUb0LVHFkYVUWndMqVTc8lr9SqCpy++ZJ7LTOkz1NFfMyiSrZvXJhV2ziR00UNiUvFzoeJ4rNB8hS0WBBB4yJdKXjo1EJdQaQKzNQlFhwKOhlsOpg/nO7IxEJIXSOXOJm8MSeld/dTboGQKDSEt1nbLIZXybESNZio3lnGT2ILGfvDIPxDyTUhu8Ac+hM4OCASaCTxLE5ViADwqGHfPv5w6KLbG1bk6T3BLYsAEYUx6V5cH4/V2euFZCOnM8UZCgukNDrDGUipOEhF3B4mBFHZa27RyNwZvgmWXsPY+iQChBGYsV0l6Po+s7Vd+4I6CwAIva/tPDvTWVzDdzfKlGZqqiXXronwL7XIEjT5lgJEspHStQYFApE9Ko9jB2bZ/Y06MZ/+NDgMyl2ezlOv9q16o4VDazFoYNHnn/3xLQqt+Mv9ddYiTucO5mnmRENrChOlkbPi/Qjwaq6IMzg8I+laSTtQs0/1RzZRbv/cceWRhVHNTdqzuLx+B89zsGfc3BxTY7HLwft+IBgJ2WJ1PuK2fBV42yDxesGpy8aRWCosvCNK4kOEa++4kYBbBVlcRCX4h345G+IKtHr+1bcvo18/5ftv5mkw9J/v4qTAAAAAElFTkSuQmCC" width="24" height="24" alt="">
+  <header class="top-bar" id="top-bar">
+    <div class="shell nav-inner">
+      <a class="brand" href="#" aria-label="DoraZoom 首页" data-i18n-attr="aria-label:brand_aria">
+        <img src="assets/dorazoom-icon.png?v=20261223" width="26" height="26" alt="">
         <span>DoraZoom</span>
       </a>
-      <div class="lang-switch" role="group" aria-label="Language">
-        <a href="?lang=zh" data-language="zh" lang="zh-CN" aria-current="true">中</a>
-        <span aria-hidden="true">/</span>
-        <a href="?lang=en" data-language="en" lang="en">EN</a>
+      <div class="nav-right">
+        <nav class="nav-links" aria-label="页面导航" data-i18n-attr="aria-label:nav_aria">
+          <a href="#demo" data-i18n="nav_demo">体验</a>
+          <a href="#compare" data-i18n="nav_compare">对比</a>
+          <a href="#downloads" data-i18n="nav_download">下载</a>
+        </nav>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <a href="?lang=zh" data-language="zh" lang="zh-CN" aria-current="true">中</a>
+          <span aria-hidden="true">/</span>
+          <a href="?lang=en" data-language="en" lang="en">EN</a>
+        </div>
       </div>
     </div>
   </header>
 
   <main>
+    <!-- ============================================================
+         SECTION 1: HERO & ZERO-FRICTION ACTIVATION
+         ============================================================ -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="shell">
-        <div class="hero-head">
-          <h1 id="hero-title">
-            <span class="circled">圈一笔<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><path d="M196 18C156-2 38 4 14 34-12 68 38 104 128 102 204 100 222 58 192 26 172 8 118 8 64 16"/></svg></span>，直接喂给 AI。
-          </h1>
+        <p class="eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span data-i18n="eyebrow">DoraZoom 1.5.0 · macOS 14+ · 10 语言 · Apple 公证</span>
+        </p>
 
-          <div class="primary-action">
-            <a id="primary-cta" class="btn-download ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.dmg">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-              <span>下载 DoraZoom</span>
-            </a>
+        <h1 id="hero-title" data-i18n-html="hero_title">截一张，<span class="circled">圈一笔<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><path d="M196 18C156-2 38 4 14 34-12 68 38 104 128 102 204 100 222 58 192 26 172 8 118 8 64 16"/></svg></span>，<br>直接说给你的 AI。</h1>
 
-            <div class="sub-triggers">
-              <button type="button" id="open-mcp-guide">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
-                <span>已安装？直接让 AI 看图</span>
-              </button>
-              <button type="button" id="open-brew">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-                <span>用 Homebrew 安装</span>
-              </button>
-            </div>
+        <p class="hero-sub" data-i18n="hero_sub">不粘贴图片，不配 MCP，不碰终端。打开一次，随时截屏或红圈标重点，直接对你的 AI 说「看我刚才截的图」——敏感信息自动本地物理涂黑。</p>
 
-            <p class="hero-trust">macOS 14+ · 免费 · MIT 开源 · Apple 公证 · 明文不出本机</p>
+        <div class="cta-stack">
+          <a id="primary-cta" class="btn-primary ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.dmg">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span data-i18n="cta_main">免费下载 macOS 版</span>
+            <span class="btn-meta" data-i18n="cta_meta">6.9 MB 通用包</span>
+          </a>
+
+          <div class="sub-actions">
+            <button type="button" class="sub-trigger" id="toggle-step2">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+              <span data-i18n="sub_guide">已安装？3 步上手</span>
+            </button>
+            <button type="button" class="sub-trigger" id="toggle-brew">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+              <span data-i18n="sub_brew">Homebrew 安装</span>
+            </button>
           </div>
 
-          <div class="brew-drawer" id="brew-drawer" hidden>
-            <div class="install-bar" data-ux-single-stroke>
-              <code id="brew-cmd"><span class="prompt-glyph" aria-hidden="true">$</span>brew install --cask AdgaiWalker/tap/dorazoom</code>
-              <span class="copy">
-                <button type="button" id="copy-brew" class="copy-button ux-btn-squish" command="--copy" commandfor="brew-cmd" aria-label="复制 Homebrew 安装命令">
-                  <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                  <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                  <span>复制</span>
-                </button>
-                <span class="copy-tip" role="status"></span>
-              </span>
-            </div>
-          </div>
+          <p class="trust-line" data-i18n="trust_line">免费 · MIT 开源 · Apple 公证 · 零后台录屏 · 明文不出本机</p>
+        </div>
 
-          <section class="step2-panel" id="next-step-mcp" aria-labelledby="step2-title" hidden>
-            <div class="step2-top">
-              <span class="step2-badge" id="step2-title">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                <span id="step2-status">第 2 步 · 零配置直连 AI（Claude Code / Codex / Cursor / Antigravity / DeepSeek）</span>
-              </span>
-              <button type="button" class="step2-close" id="close-step2" aria-label="收起指引">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        <div class="brew-drawer" id="brew-drawer" hidden>
+          <div class="brew-bar" data-ux-single-stroke>
+            <code id="brew-cmd"><span class="prompt-glyph" aria-hidden="true">$</span>brew install --cask AdgaiWalker/tap/dorazoom</code>
+            <span class="copy">
+              <button type="button" class="copy-btn ux-btn-squish" data-copy-target="brew-cmd" aria-label="复制 Homebrew 命令" data-i18n-attr="aria-label:copy_brew_aria">
+                <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span data-i18n="copy">复制</span>
               </button>
-            </div>
+              <span class="copy-tip" role="status"></span>
+            </span>
+          </div>
+        </div>
 
-            <ol class="step2-steps">
-              <li class="step2-row">
-                <span class="step2-num">1</span>
-                <span>打开下载的 DMG，把 <strong>DoraZoom</strong> 拖进「应用程序」并启动一次——自动为本机已装 AI 注册 Skill 与 CLI，无需配置 MCP。</span>
-              </li>
-              <li class="step2-row">
-                <span class="step2-num">2</span>
-                <span>截完图（⌃6）或圈画（⌃2）后直接对 AI 说「看我刚才截的图」；如需手动自检状态，在终端运行：</span>
-              </li>
-            </ol>
+        <section class="step2-panel" id="step2-guide" aria-labelledby="step2-heading" hidden>
+          <div class="step2-head">
+            <span class="step2-status" id="step2-heading">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+              <span id="step2-status-text" data-i18n="step2_ready">不用碰终端，3 步让你的 AI 看懂屏幕</span>
+            </span>
+            <button type="button" class="step2-close" id="close-step2" aria-label="收起上手指引" data-i18n-attr="aria-label:step2_close_aria">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+          <ol class="step2-list">
+            <li>
+              <span class="step2-num">1</span>
+              <span data-i18n-html="step2_s1">打开 DMG，把 <strong>DoraZoom</strong> 拖进「应用程序」并启动一次（按提示授予屏幕录制权限——后台会自动为电脑里已装的所有 AI Harness 接好入口）。</span>
+            </li>
+            <li>
+              <span class="step2-num">2</span>
+              <span data-i18n-html="step2_s2">看到重点时按 <span class="kbd">⌃6</span> 区域截图，或按 <span class="kbd">⌃2</span> 直接在屏幕上画红圈 / 箭头。</span>
+            </li>
+            <li>
+              <span class="step2-num">3</span>
+              <span data-i18n-html="step2_s3">切回你正在用的 AI，直接说：<strong>「看我刚才截的图。」</strong></span>
+            </li>
+          </ol>
 
+          <details class="step2-advanced">
+            <summary>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+              <span data-i18n="step2_adv_summary">进阶：可选终端自检命令与安全提问模板</span>
+            </summary>
             <div class="code-box" data-ux-single-stroke>
-              <pre role="region" aria-label="自检与查看时间线命令" tabindex="0"><code id="code-mcp">dorazoom doctor
+              <pre role="region" aria-label="自检命令" tabindex="0"><code id="code-doctor">dorazoom doctor
 dorazoom timeline --limit 5</code></pre>
               <span class="copy">
-                <button type="button" class="copy-button ux-btn-squish" command="--copy" commandfor="code-mcp" aria-label="复制自检命令">
-                  <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <button type="button" class="copy-btn ux-btn-squish" data-copy-target="code-doctor" aria-label="复制自检命令" data-i18n-attr="aria-label:copy_doctor_aria">
+                  <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                   <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                  <span>复制</span>
+                  <span data-i18n="copy">复制</span>
                 </button>
                 <span class="copy-tip" role="status"></span>
               </span>
             </div>
-
-            <details class="step2-prompt">
-              <summary>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span>装好后试一句（附禁明文安全护栏）</span>
-              </summary>
-              <div class="code-box" data-ux-single-stroke>
-                <pre role="region" id="ai-mcp-prompt" data-ai-prompt aria-label="给 Agent 的安全查询提示词" tabindex="0"><code id="code-schema">看我刚才截的图和最近的排查时间线，总结当前问题。
-请勿猜测或还原任何已打码/脱敏内容。</code></pre>
-                <span class="copy">
-                  <button type="button" class="copy-button ux-btn-squish" command="--copy" commandfor="code-schema" aria-label="复制安全提示词">复制</button>
-                  <span class="copy-tip" role="status"></span>
-                </span>
-              </div>
-            </details>
-          </section>
-        </div>
-
-        <div class="stage-wrap" id="preview">
-          <div class="macos-desktop">
-            <div class="macos-windows">
-              <div class="mac-win mac-win-light">
-                <div class="mac-titlebar">
-                  <span class="traffic-lights" aria-hidden="true"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></span>
-                  <span class="mac-url">localhost:3000 / checkout</span>
-                  <button type="button" class="redact-pill" id="toggle-redact" aria-pressed="true" aria-label="切换密钥脱敏预览">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                    <span id="redact-label">脱敏开启</span>
-                  </button>
-                </div>
-                <div class="canvas-container">
-                  <canvas id="drawing-canvas" width="1440" height="900" tabindex="0" aria-label="交互预览：可直接在画布上拖动画圈">需要支持画布的浏览器。</canvas>
-                </div>
-              </div>
-
-              <aside class="mac-win mac-win-dark" aria-label="AI 上下文实时输出预览">
-                <div class="mac-titlebar">
-                  <span class="traffic-lights" aria-hidden="true"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></span>
-                  <span class="mac-url">Cursor · Claude · Codex</span>
-                  <span class="live-pill">SKILL</span>
-                </div>
-                <div class="ai-body">
-                  <div class="ai-meta">
-                    <span id="chip-summary">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                      <span id="chip-text">1 处密钥已涂黑</span>
-                    </span>
-                    <span class="ux-tabular" data-tabular id="annotation-count">1 圈</span>
-                  </div>
-                  <pre class="ai-json" role="region" aria-label="personal-context/v1 实时输出" tabindex="0"><code id="live-event-json">{
-  "schema": "personal-context/v1",
-  "scene": {
-    "window_title": "localhost:3000/checkout"
-  },
-  "focus": {
-    "emphasized_text": ["502 Timeout", "重试"],
-    "surrounding_text": "[REDACTED_API_KEY]",
-    "gesture_kinds": ["ellipse"]
-  },
-  "redacted_count": 1
-}</code></pre>
-                  <div class="ai-foot">
-                    <span>⌃2 圈画 · D 涂黑 · ⏎ 发给 AI</span>
-                    <span>0600 本地文件</span>
-                  </div>
-                </div>
-              </aside>
+            <div class="code-box" data-ux-single-stroke>
+              <pre role="region" aria-label="安全提问模板" tabindex="0"><code id="code-prompt" data-i18n="safe_prompt">看我刚才截的图和最近的操作时间线，帮我总结重点。
+请勿猜测或还原任何已涂黑或脱敏的内容。</code></pre>
+              <span class="copy">
+                <button type="button" class="copy-btn ux-btn-squish" data-copy-target="code-prompt" aria-label="复制安全提问" data-i18n-attr="aria-label:copy_prompt_aria">
+                  <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                  <span data-i18n="copy">复制</span>
+                </button>
+                <span class="copy-tip" role="status"></span>
+              </span>
             </div>
+          </details>
+        </section>
+
+        <div class="harnesses" aria-label="自动兼容的 AI Harness">
+          <p class="harnesses-label" data-i18n="harness_label">打开一次，自动接入本机已装的 9 家 AI Harness</p>
+          <ul class="harness-list">
+            <li>Antigravity</li>
+            <li>Claude Code</li>
+            <li>DeepSeek Harness</li>
+            <li>Codex</li>
+            <li>Cursor</li>
+            <li>Gemini CLI</li>
+            <li>OpenCode</li>
+            <li>Windsurf</li>
+            <li>Shared Agents</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 2: INTERACTIVE 8-SECOND SILENT PROOF STAGE
+         ============================================================ -->
+    <section class="demo-section" id="demo" aria-label="互动演示" data-i18n-attr="aria-label:demo_aria">
+      <div class="shell">
+        <div class="macos-stage">
+          <div class="stage-grid">
+            <!-- Left: Live screen canvas (universal everyday workspace) -->
+            <div class="mac-win mac-win-light">
+              <div class="win-bar">
+                <span class="traffic" aria-hidden="true"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></span>
+                <span class="win-title">workspace.app / billing</span>
+                <div class="win-controls">
+                  <button type="button" class="win-ctrl-btn redact-btn" id="toggle-redact" aria-pressed="true" aria-label="切换本地自动涂黑预览" data-i18n-attr="aria-label:redact_btn_aria">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+                    <span id="redact-label" data-i18n="redact_on">自动涂黑：开</span>
+                  </button>
+                  <button type="button" class="win-ctrl-btn reset-btn" id="reset-mark" data-i18n="reset_mark">重置</button>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="scene-canvas" width="1440" height="900" tabindex="0" aria-label="交互画布：拖拽即可圈选任意区域" data-i18n-attr="aria-label:canvas_aria">需要支持 Canvas 的浏览器。</canvas>
+              </div>
+              <div class="win-foot">
+                <span data-i18n="stage_hint_left">拖动画红圈试试 · 按 D 切换本地涂黑</span>
+                <span class="ux-tabular" id="mark-counter">1 圈</span>
+              </div>
+            </div>
+
+            <!-- Right: Accessible Tabbed AI Harness Reply / Protocol JSON -->
+            <aside class="mac-win mac-win-dark" aria-label="AI 端实时响应预览" data-i18n-attr="aria-label:ai_win_aria">
+              <div class="win-bar">
+                <span class="traffic" aria-hidden="true"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></span>
+                <span class="win-title" data-i18n="ai_win_title">你的 AI Harness</span>
+                <div class="tablist" role="tablist" aria-label="响应视图切换" data-i18n-attr="aria-label:tablist_aria">
+                  <button type="button" role="tab" id="tab-reply" aria-selected="true" tabindex="0" data-i18n="tab_reply">AI 对话实况</button>
+                  <button type="button" role="tab" id="tab-json" aria-selected="false" tabindex="-1" data-i18n="tab_json">底层数据</button>
+                </div>
+              </div>
+
+              <div class="tab-panels">
+                <div role="tabpanel" id="panel-reply" aria-labelledby="tab-reply" tabindex="0">
+                  <div class="tab-panel-inner">
+                    <div class="chat-user" data-i18n="user_utterance">看我刚才截的图。</div>
+                    <div class="chat-trace ux-tabular">
+                      <span class="trace-status">
+                        <span class="trace-dot" aria-hidden="true"></span>
+                        <span id="trace-meta" data-i18n="trace_meta_default">23 ms 读取本地脱敏图 · 0 粘贴 · 1 圈</span>
+                      </span>
+                      <span class="trace-privacy" id="privacy-pill">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+                        <span id="privacy-pill-text">1 处敏感信息已物理涂黑</span>
+                      </span>
+                    </div>
+                    <div class="chat-ai" id="ai-reply-body"></div>
+                  </div>
+                </div>
+
+                <div role="tabpanel" id="panel-json" aria-labelledby="tab-json" hidden="until-found">
+                  <div class="tab-panel-inner">
+                    <pre class="protocol-pre" role="region" aria-label="personal-context/v1 JSON 预览" tabindex="0"><code id="live-json"></code></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div class="win-foot">
+                <span data-i18n="stage_hint_right">⌃6 截屏 · ⌃2 圈画 · 0600 本地文件</span>
+                <span data-i18n="stage_no_cloud">明文不出本机</span>
+              </div>
+            </aside>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="contrast-section" aria-label="核心优势">
+    <!-- ============================================================
+         SECTION 3: NATIVE macOS CRAFT FIRST
+         ============================================================ -->
+    <section class="section" aria-labelledby="craft-title">
       <div class="shell">
-        <div class="contrast-grid">
-          <div class="contrast-item">
-            <h2 class="contrast-head">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
-              <span>少打三行解释</span>
-            </h2>
-            <p>圈中即抽词与 DOM / CSS，不再对着死图描述“中间偏右那个按钮”。</p>
+        <div class="section-head">
+          <h2 id="craft-title" data-i18n-html="craft_title">平时就是顺手的原生 macOS 工具，<br>需要 AI 时零配置直连。</h2>
+          <p data-i18n="craft_sub">为 Apple 芯片与 Intel Mac 原生编写，没有臃肿的 Electron 壳，也没有 24 小时后台录像。无论你用 AI 写方案、看设计稿、核账单还是查问题，都能直接省掉找图、贴图和打字解释。</p>
+        </div>
+
+        <div class="craft-grid">
+          <article class="craft-cell">
+            <div class="craft-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </div>
+            <h3 data-i18n="c1_t">放大与屏幕圈画</h3>
+            <span class="craft-keys">⌃1 · ⌃4 · ⌃2</span>
+            <p data-i18n="c1_p">静态与实时缩放、平滑红圈、箭头、序号标记、高亮、打字批注、白板与黑板。讲给人看清晰利落，指给 AI 看一笔到位。</p>
+          </article>
+
+          <article class="craft-cell">
+            <div class="craft-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <h3 data-i18n="c2_t">截屏、长截图与录屏</h3>
+            <span class="craft-keys">⌃6 · ⌃5</span>
+            <p data-i18n="c2_p">区域与窗口秒截、超长网页滚动截图、本地 Apple Vision 文字识别，以及支持系统声、麦克风与摄像头画中画的原生录屏。</p>
+          </article>
+
+          <article class="craft-cell">
+            <div class="craft-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3 data-i18n="c3_t">Fail-Closed 隐私底线</h3>
+            <span class="craft-keys">Display P3 · 0600</span>
+            <p data-i18n="c3_p">截图交接前在本地完成双通道物理涂黑，覆盖 6 类常见密钥与联系信息（含修复 SF Mono 斜杠零 0→Ø 绕过），并屏蔽 8 类密码管理器，宁可遮多绝不漏明文。</p>
+          </article>
+
+          <article class="craft-cell">
+            <div class="craft-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+            </div>
+            <h3 data-i18n="c4_t">100% 原生 Swift · 10 种语言</h3>
+            <span class="craft-keys">Swift 6 · AppKit · Universal</span>
+            <p data-i18n="c4_p">零 Electron、零 Node.js、零常驻监听端口。通用安装包约 6.9 MB，完整适配中/繁/英/日/韩/德/法/西/葡等 10 种系统语言，并已通过 Apple 公证。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 4: EMPIRICAL PROOF METRICS
+         ============================================================ -->
+    <section class="metrics-section" aria-label="实测数据" data-i18n-attr="aria-label:metrics_aria">
+      <div class="shell">
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="metric-val ux-tabular">0</div>
+            <div class="metric-title" data-i18n="m1_t">MCP 配置与监听端口</div>
+            <p class="metric-desc" data-i18n="m1_d">v1.5.0 净删 5,200+ 行 MCP/HTTP 冗余，启动静默注册，零后台驻留。</p>
           </div>
-          <div class="contrast-item">
-            <h2 class="contrast-head">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-              <span>密钥本地涂黑</span>
-            </h2>
-            <p>自动屏蔽 6 类密钥与密码管理器，明文从不出本机。</p>
+          <div class="metric">
+            <div class="metric-val ux-tabular">23 ms</div>
+            <div class="metric-title" data-i18n="m2_t">本地时间线读取</div>
+            <p class="metric-desc" data-i18n="m2_d">199 条真实事件实测，提速 23.7×，每次 AI 读取均写入 audit.jsonl 留痕。</p>
           </div>
-          <div class="contrast-item">
-            <h2 class="contrast-head">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>
-              <span>打开即连 AI</span>
-            </h2>
-            <p>启动自动注册本机 9 家 AI Harness Skill，零 MCP 配置、零 Node.js 依赖。</p>
+          <div class="metric">
+            <div class="metric-val ux-tabular">18 / 18</div>
+            <div class="metric-title" data-i18n="m3_t">70-Skill 盲测触发</div>
+            <p class="metric-desc" data-i18n="m3_d">真实混装环境显式与隐式提问全命中，无关对话零误触。</p>
+          </div>
+          <div class="metric">
+            <div class="metric-val ux-tabular" data-i18n="m4_v">0 泄露</div>
+            <div class="metric-title" data-i18n="m4_t">Display P3 物理涂黑</div>
+            <p class="metric-desc" data-i18n="m4_d">二次 Vision OCR 反测 0 残余，数据目录与文件锁定 0700 / 0600 权限。</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="more-section" aria-label="更多安装与文档">
+    <!-- ============================================================
+         SECTION 5: ANTI-PERSONA & HONEST 4-WAY COMPARISON
+         ============================================================ -->
+    <section class="section" id="compare" aria-labelledby="compare-title">
       <div class="shell">
+        <div class="section-head">
+          <h2 id="compare-title" data-i18n="compare_title">和常见方案比，区别到底在哪？</h2>
+          <p data-i18n="compare_sub">不搞拉踩，只摆客观事实。你可以 10 秒判断自己到底需不需要装它。</p>
+        </div>
+
+        <div class="fit-strip">
+          <div class="fit-item fit-yes" data-i18n-html="fit_yes"><strong>适合：</strong>在 Mac 上用任意 AI Harness 干活，常需要让 AI 看屏幕重点，又不想手动贴图、折腾 MCP 或泄露隐私的人。</div>
+          <div class="fit-item" data-i18n-html="fit_no"><strong>不必装：</strong>如果你只是偶尔给同事发截图、从不让 AI 看屏幕，系统自带 <code>⌘⇧4</code> 已经完全够用。</div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="compare-caption" class="table-wrapper">
+          <table class="compare-table" id="compare-table">
+            <caption id="compare-caption" data-i18n="compare_caption">DoraZoom 1.5.0 与同类工具功能客观对比</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="th_dim">对比维度</th>
+                <th scope="col" class="col-dz">DoraZoom 1.5.0</th>
+                <th scope="col" data-i18n="th_shot">系统 ⌘⇧4 / CleanShot / Shottr</th>
+                <th scope="col" data-i18n="th_ai">Screenpipe / Peekaboo / MCP</th>
+                <th scope="col" data-i18n="th_zoom">Microsoft ZoomIt for Mac</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" data-i18n="r1_h">发给 AI 的步骤</th>
+                <td class="col-dz" data-i18n="r1_dz">零配置打开一次，截完直接说「看我刚才截的图」</td>
+                <td data-i18n="r1_shot">手动保存 / 粘贴图片，再打几行字解释看哪儿</td>
+                <td data-i18n="r1_ai">需安装 Node / 改 mcp.json / 拉起后台进程</td>
+                <td data-i18n="r1_zoom">无 AI 工作流接入</td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="r2_h">重点指代方式</th>
+                <td class="col-dz" data-i18n="r2_dz">红圈 / 箭头 / 编号随手标重点，AI 直接读取上下文</td>
+                <td data-i18n="r2_shot">标注后仍是静态图片，无结构化意图交接</td>
+                <td data-i18n="r2_ai">AI 盲截全屏或全天录像，缺乏人工重点聚焦</td>
+                <td data-i18n="r2_zoom">面向演讲现场展示，供人眼观看</td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="r3_h">隐私与敏感信息</th>
+                <td class="col-dz" data-i18n="r3_dz">Display P3 自动物理涂黑 6 类密钥 + 屏蔽密码管理器 + 留痕</td>
+                <td data-i18n="r3_shot">需人工手动打码，容易漏遮</td>
+                <td data-i18n="r3_ai">持续录屏易误录私密画面，多数工具无密钥拦截</td>
+                <td data-i18n="r3_zoom">无自动密钥脱敏</td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="r4_h">后台占用与监控</th>
+                <td class="col-dz" data-i18n="r4_dz">零 24/7 后台录屏，仅主动截图或圈画时写入</td>
+                <td data-i18n="r4_shot">按需触发，无后台持续录屏</td>
+                <td data-i18n="r4_ai">全天候 OCR / 录像常带来电量与内存负担</td>
+                <td data-i18n="r4_zoom">按需触发，无后台持续录屏</td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="r5_h">价格、架构与开源</th>
+                <td class="col-dz" data-i18n="r5_dz">免费 · MIT 开源 · 原生 Swift 6（~6.9 MB）</td>
+                <td data-i18n="r5_shot">闭源付费（CleanShot X 约 $29）或免费增值</td>
+                <td data-i18n="r5_ai">开源多为 CLI / 守护进程，缺原生标注手感</td>
+                <td data-i18n="r5_zoom">免费开源，原生 Swift</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="legal-note" data-i18n="trademark_note">注：以上对比基于各产品公开文档；第三方产品名称及商标归其各自所有者所有，DoraZoom 为独立开源项目，与上述厂商无官方关联。</p>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 6: EDITIONS, DOWNLOADS & PROTOCOL
+         ============================================================ -->
+    <section class="editions-section" id="downloads" aria-labelledby="editions-title">
+      <div class="shell">
+        <div class="section-head">
+          <h2 id="editions-title" data-i18n="editions_title">两种分发方式，守住同一个隐私标准</h2>
+        </div>
+
+        <div class="editions-grid">
+          <article class="edition-card">
+            <span class="edition-tag" data-i18n="ed1_tag">推荐 · 完整 AI Harness 联动</span>
+            <h3 data-i18n="ed1_title">官网直装版（免费 · MIT 开源）</h3>
+            <p data-i18n="ed1_desc">Apple Developer ID 签名与公证的通用安装包（支持 Apple Silicon 与 Intel），包含全部原生屏幕工具、9 家 AI Harness 静默自注册与本地原生 CLI。</p>
+            <div class="edition-action">
+              <a class="btn-inline ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.dmg">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                <span data-i18n="ed1_btn">下载 DMG（1.5.0）</span>
+              </a>
+            </div>
+          </article>
+
+          <article class="edition-card">
+            <span class="edition-tag muted" data-i18n="ed2_tag">Apple 沙盒分发</span>
+            <h3 data-i18n="ed2_title">Mac App Store 版（即将同步上架）</h3>
+            <p data-i18n="ed2_desc">面向偏爱 App Store 自动安装与管理的 Mac 用户，提供完整的原生缩放、圈画、OCR 截图、滚动长截图、录屏与隐私遮挡体验。无隐藏云端推理或遥测。</p>
+            <div class="edition-action">
+              <span class="edition-status">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+                <span data-i18n="ed2_status">正在准备上架 · 现可先用上方 Apple 公证版</span>
+              </span>
+            </div>
+          </article>
+        </div>
+
         <details class="more-disclosure" id="more-options">
           <summary>
-            <span>DoraZoom 1.5.0 · 其他包（ZIP / Chrome 扩展 / SHA-256）、升级与协议</span>
+            <span data-i18n="more_summary">DoraZoom 1.5.0 · 其他安装包（ZIP / Chrome 扩展 / SHA-256）、升级与开放协议</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
-          <div class="more-body" id="more-body">
-            <div class="more-links">
-              <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.zip">ZIP 压缩包</a>
-              <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-Extension-1.5.0.zip">Chrome 扩展</a>
-              <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 校验</a>
-              <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0">v1.5.0 更新说明</a>
+          <div class="more-body">
+            <div class="asset-links">
+              <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.zip" data-i18n="asset_zip">ZIP 压缩包</a>
+              <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-Extension-1.5.0.zip" data-i18n="asset_ext">Chrome 扩展</a>
+              <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt" data-i18n="asset_sha">SHA-256 校验</a>
+              <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0" data-i18n="asset_notes">v1.5.0 更新说明</a>
               <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/docs/PERSONAL_CONTEXT_PROTOCOL.md" target="_blank" rel="noreferrer">
-                <span>开放协议文档</span>
+                <span data-i18n="asset_proto">开放协议文档</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
               </a>
             </div>
             <div class="more-notes">
-              <div><strong>从 v1.4.0 升级</strong>：先用上方 DMG 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖一次，之后应用内自动更新恢复。</div>
-              <div><strong>开放时间线协议</strong>：支持独立本地工具通过无锁 POSIX <code>O_APPEND</code> 追加 <code>personal-context/v1</code> 事件，零端口监听。</div>
-              <div><strong>脱敏边界</strong>：覆盖 6 类常见密钥/联系信息并屏蔽密码管理器；自定义隐私请配合手动模糊。</div>
-              <div><strong>零后台监控</strong>：仅主动操作写入 <code>~/.personal-context/events.jsonl</code>（<code>0600</code>），每次读取留痕 <code>audit.jsonl</code>。</div>
+              <div data-i18n-html="note_upgrade"><strong>从 v1.4.0 升级：</strong>请先用上方 DMG 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 覆盖一次，之后应用内自动更新恢复正常。</div>
+              <div data-i18n-html="note_proto"><strong>开放时间线协议：</strong>支持独立本地工具以无锁 POSIX <code>O_APPEND</code> 追加 <code>personal-context/v1</code> 事件，零端口监听。</div>
+              <div data-i18n-html="note_redact"><strong>脱敏边界：</strong>自动识别 6 类常见密钥与联系信息并屏蔽密码管理器；任意自定义隐私信息请配合手动模糊或遮挡。</div>
+              <div data-i18n-html="note_privacy"><strong>零后台监控：</strong>仅主动操作写入 <code>~/.personal-context/events.jsonl</code>（<code>0600</code>），每次读取留痕 <code>audit.jsonl</code>。</div>
             </div>
           </div>
         </details>
@@ -1050,11 +1967,11 @@ dorazoom timeline --limit 5</code></pre>
   </main>
 
   <footer class="shell footer">
-    <span>DoraZoom · 未然界域科技工作室</span>
+    <span data-i18n="footer_brand">DoraZoom · 未然界域科技工作室</span>
     <span class="footer-links">
-      <a href="privacy/">隐私</a>
-      <a href="terms/">条款</a>
-      <a href="support/">支持</a>
+      <a href="privacy/" data-i18n="f_privacy">隐私</a>
+      <a href="terms/" data-i18n="f_terms">条款</a>
+      <a href="support/" data-i18n="f_support">支持</a>
       <a href="https://github.com/AdgaiWalker/Dorazoom" target="_blank" rel="noreferrer">GitHub</a>
     </span>
   </footer>
@@ -1062,96 +1979,142 @@ dorazoom timeline --limit 5</code></pre>
   <script>
 (() => {
   'use strict';
-  const translations = {
-    'DoraZoom — 圈一笔，直接喂给 AI': 'DoraZoom — Circle once. Send to AI.',
-    '打开一次即自动接入 Claude Code / Codex / Cursor / Antigravity / DeepSeek Harness 的 macOS 截图圈画工具：零 MCP 配置、自动涂黑密钥、本地 CLI 直读。': 'Launch once to auto-connect Claude Code, Codex, Cursor, Antigravity, and DeepSeek Harness on macOS: zero MCP setup, auto-redacted secrets, local CLI.',
-    '打开一次即自动注册本机 AI Skill：圈画抽字、自动涂黑密钥、本地 CLI 直读，无需配置 MCP。': 'Auto-registers a local AI Skill on launch: circle to extract text, auto-redact secrets, and read via native CLI with zero MCP setup.',
-    '跳到下载': 'Skip to download',
-    'DoraZoom 首页': 'DoraZoom home',
-    '圈一笔': 'Circle once',
-    '，直接喂给 AI。': '. Send to AI.',
-    '下载 DoraZoom': 'Download DoraZoom',
-    '已安装？直接让 AI 看图': 'Installed? Connect AI',
-    '用 Homebrew 安装': 'Install via Homebrew',
-    'macOS 14+ · 免费 · MIT 开源 · Apple 公证 · 明文不出本机': 'macOS 14+ · Free · MIT · Apple Notarized · Local-only',
-    '复制 Homebrew 安装命令': 'Copy Homebrew command',
-    '复制': 'Copy',
-    '已复制': 'Copied',
-    '复制失败': 'Failed',
-    '第 2 步 · 零配置直连 AI（Claude Code / Codex / Cursor / Antigravity / DeepSeek）': 'Step 2 · Zero-config AI handoff (Claude Code / Codex / Cursor / Antigravity / DeepSeek)',
-    '已开始下载 · 打开一次即自动接入 AI': 'Downloading · Launch once to auto-connect AI',
-    '收起指引': 'Hide guide',
-    '打开下载的 DMG，把 ': 'Open the DMG, drag ',
-    ' 拖进「应用程序」并启动一次——自动为本机已装 AI 注册 Skill 与 CLI，无需配置 MCP。': ' into Applications and launch once — auto-registers Skill & CLI for installed AI harnesses with zero MCP setup.',
-    '截完图（⌃6）或圈画（⌃2）后直接对 AI 说「看我刚才截的图」；如需手动自检状态，在终端运行：': 'After snipping (⌃6) or circling (⌃2), just ask your AI "check my latest screenshot". To verify health in Terminal, run:',
-    '自检与查看时间线命令': 'Health check & timeline commands',
-    '复制自检命令': 'Copy check commands',
-    '装好后试一句（附禁明文安全护栏）': 'Try a safe prompt once ready (no-secrets guard)',
-    '给 Agent 的安全查询提示词': 'Safe read-only Agent prompt',
-    '复制安全提示词': 'Copy safe prompt',
-    '切换密钥脱敏预览': 'Toggle secret redaction preview',
-    '脱敏开启': 'Redaction on',
-    '脱敏关闭': 'Redaction off',
-    '交互预览：可直接在画布上拖动画圈': 'Interactive preview: drag on canvas to circle',
-    '需要支持画布的浏览器。': 'Canvas support required.',
-    'AI 上下文实时输出预览': 'Live AI context preview',
-    '1 处密钥已涂黑': '1 secret redacted',
-    '明文密钥裸露': 'raw key exposed',
-    '1 圈': '1 mark',
-    'personal-context/v1 实时输出': 'Live personal-context/v1 output',
-    '⌃2 圈画 · D 涂黑 · ⏎ 发给 AI': '⌃2 Circle · D Redact · ⏎ Send to AI',
-    '0600 本地文件': '0600 local file',
-    '核心优势': 'Key advantages',
-    '少打三行解释': 'Skip 3 lines of prose',
-    '圈中即抽词与 DOM / CSS，不再对着死图描述“中间偏右那个按钮”。': 'Circling extracts text and DOM/CSS so you never describe which button you meant.',
-    '密钥本地涂黑': 'Local secret redaction',
-    '自动屏蔽 6 类密钥与密码管理器，明文从不出本机。': 'Masks 6 secret classes and blocks password managers locally.',
-    '打开即连 AI': 'Auto-connects on launch',
-    '启动自动注册本机 9 家 AI Harness Skill，零 MCP 配置、零 Node.js 依赖。': 'Silently registers Skills across 9 local AI harnesses — zero MCP config, zero Node.js.',
-    '更多安装与文档': 'More downloads and docs',
-    'DoraZoom 1.5.0 · 其他包（ZIP / Chrome 扩展 / SHA-256）、升级与协议': 'DoraZoom 1.5.0 · ZIP, Chrome Ext, SHA-256, Upgrade & Protocol',
-    'ZIP 压缩包': 'ZIP Archive',
-    'Chrome 扩展': 'Chrome Ext',
-    'SHA-256 校验': 'SHA-256',
-    'v1.5.0 更新说明': 'v1.5.0 Notes',
-    '开放协议文档': 'Open Protocol Spec',
-    '从 v1.4.0 升级': 'From v1.4.0',
-    '：先用上方 DMG 或 ': ': install once via DMG or ',
-    ' 覆盖一次，之后应用内自动更新恢复。': ' so in-app updates work again.',
-    '开放时间线协议': 'Open timeline protocol',
-    '：支持独立本地工具通过无锁 POSIX ': ': standalone local tools can append ',
-    ' 追加 ': ' events via lock-free POSIX ',
-    ' 事件，零端口监听。': ' with zero listening ports.',
-    '脱敏边界': 'Redaction',
-    '：覆盖 6 类常见密钥/联系信息并屏蔽密码管理器；自定义隐私请配合手动模糊。': ': covers 6 secret classes + password managers; blur custom secrets manually.',
-    '零后台监控': 'No background watch',
-    '：仅主动操作写入 ': ': writes only on explicit action to ',
-    '（': ' (',
-    '），每次读取留痕 ': '), logging reads to ',
-    '。': '.',
-    '隐私': 'Privacy',
-    '条款': 'Terms',
-    '支持': 'Support',
-    'DoraZoom · 未然界域科技工作室': 'DoraZoom · Weiran Field Studio',
-    '重试': 'Retry',
-    '配置': 'Config',
-    '已涂黑': 'Redacted',
-    '明文暴露': 'Exposed',
+
+  const EN_STRINGS = {
+    meta_title: 'DoraZoom 1.5.0 — Snip. Circle. Just tell your AI.',
+    meta_desc: 'Built for everyone using an AI Harness on macOS: no pasting screenshots, no MCP setup, no terminal required. Launch once, circle what matters, and keep secrets blacked out locally.',
+    skip: 'Skip to download',
+    brand_aria: 'DoraZoom home',
+    nav_aria: 'Page navigation',
+    nav_demo: 'Demo',
+    nav_compare: 'Compare',
+    nav_download: 'Download',
+    eyebrow: 'DoraZoom 1.5.0 · macOS 14+ · 10 Languages · Apple Notarized',
+    hero_title: 'Snip. <span class="circled">Circle.<svg viewBox="0 0 220 110" preserveAspectRatio="none" aria-hidden="true"><path d="M196 18C156-2 38 4 14 34-12 68 38 104 128 102 204 100 222 58 192 26 172 8 118 8 64 16"/></svg></span><br>Just tell your AI.',
+    hero_sub: 'No pasting screenshots. No MCP setup. No terminal required. Launch once, snip or circle anything on screen, and ask your AI to look — sensitive info is blacked out locally.',
+    cta_main: 'Download for macOS — Free',
+    cta_meta: '6.9 MB Universal',
+    sub_guide: 'Already installed? 3-step guide',
+    sub_brew: 'Install via Homebrew',
+    trust_line: 'Free · MIT Open Source · Apple Notarized · No background recording · Local-only',
+    copy_brew_aria: 'Copy Homebrew command',
+    copy_doctor_aria: 'Copy health check commands',
+    copy_prompt_aria: 'Copy safe prompt',
+    copy: 'Copy',
+    copied: 'Copied',
+    copy_failed: 'Failed',
+    step2_ready: 'No terminal needed — 3 steps to show your screen to AI',
+    step2_downloading: 'Download started — 3 steps to get going without a terminal',
+    step2_close_aria: 'Close quickstart guide',
+    step2_s1: 'Open the DMG, drag <strong>DoraZoom</strong> into Applications, and launch it once (grant Screen Recording when prompted — it silently wires up every AI Harness installed on your Mac).',
+    step2_s2: 'Press <span class="kbd">⌃6</span> to snip a region, or <span class="kbd">⌃2</span> to draw a red circle or arrow directly on screen.',
+    step2_s3: 'Switch back to your AI and simply say: <strong>"Check my latest screenshot."</strong>',
+    step2_adv_summary: 'Optional: terminal health check & safe read-only prompt',
+    safe_prompt: 'Check my latest screenshot and recent timeline to summarize what matters.\nDo not guess or reconstruct any blurred or redacted content.',
+    harness_label: 'Launch once to auto-connect 9 local AI harnesses',
+    demo_aria: 'Interactive proof demo',
+    redact_btn_aria: 'Toggle local auto-redaction preview',
+    redact_on: 'Redaction: On',
+    redact_off: 'Redaction: Off',
+    reset_mark: 'Reset',
+    canvas_aria: 'Interactive canvas: drag to circle any area',
+    stage_hint_left: 'Drag to circle anything · Press D to toggle redaction',
+    ai_win_aria: 'Live AI Harness response preview',
+    ai_win_title: 'Your AI Harness',
+    tablist_aria: 'Switch preview view',
+    tab_reply: 'AI Reply',
+    tab_json: 'Protocol JSON',
+    user_utterance: 'Check my latest screenshot.',
+    trace_meta_default: '23 ms local redacted read · 0 paste · 1 mark',
+    stage_hint_right: '⌃6 Snip · ⌃2 Circle · 0600 local file',
+    stage_no_cloud: 'Local-only',
+    craft_title: 'Native macOS craft first.<br>Effortless AI context when you need it.',
+    craft_sub: 'Built natively for Apple silicon and Intel Macs — no heavy Electron wrapper, no 24/7 background surveillance. Whether you are drafting specs, reviewing designs, checking invoices, or debugging, skip saving, pasting, and explaining.',
+    c1_t: 'Zoom & On-Screen Drawing',
+    c1_p: 'Static and live zoom, smooth circles, arrows, numbered badges, highlighters, text callouts, whiteboard, and blackboard. Clear for human audiences, unmistakable for AI.',
+    c2_t: 'Snip, Scrolling Capture & Recording',
+    c2_p: 'Instant region or window capture, scrolling captures, on-device Apple Vision OCR, and native recording with system audio, mic, and camera PiP.',
+    c3_t: 'Fail-Closed Privacy Guard',
+    c3_p: 'Dual-pass Display P3 physical blackout runs locally before handoff across 6 secret and contact classes (including SF Mono slashed-zero 0→Ø fix), plus 8 password-manager families blocked.',
+    c4_t: '100% Native Swift · 10 Languages',
+    c4_p: 'Pure Swift 6 + AppKit — zero Electron, zero Node.js, zero listening ports. About 6.9 MB Universal DMG, localized in 10 languages, and Apple Notarized.',
+    metrics_aria: 'Verified v1.5.0 engineering benchmarks',
+    m1_t: 'MCP configs & listening ports',
+    m1_d: 'Removed 5,200+ lines of MCP/HTTP code in v1.5.0. Zero daemons, silent auto-registration on launch.',
+    m2_t: 'Local timeline read latency',
+    m2_d: 'Measured across 199 real events (23.7x faster). Every AI read logs to audit.jsonl.',
+    m3_t: 'Blinded 70-skill trigger test',
+    m3_d: '100% hit rate on explicit and implicit prompts in a crowded skill catalog, zero false positives.',
+    m4_v: '0 leaks',
+    m4_t: 'Display P3 physical blackout',
+    m4_d: 'Secondary Vision re-OCR verified zero residual secrets; locked to 0700 / 0600 permissions.',
+    compare_title: 'How does it compare, honestly?',
+    compare_sub: 'No hype, just public facts — decide in 10 seconds whether you actually need it.',
+    fit_yes: '<strong>Great fit:</strong> Anyone on macOS working with an AI Harness who often wants AI to see what is on screen without pasting files, wiring MCP, or leaking sensitive data.',
+    fit_no: '<strong>Skip it if:</strong> You only send occasional screenshots to coworkers and never share screen context with AI — built-in <code>⌘⇧4</code> is plenty.',
+    compare_caption: 'Factual feature comparison between DoraZoom 1.5.0 and similar tools',
+    th_dim: 'Dimension',
+    th_shot: 'macOS ⌘⇧4 / CleanShot / Shottr',
+    th_ai: 'Screenpipe / Peekaboo / MCP',
+    th_zoom: 'Microsoft ZoomIt for Mac',
+    r1_h: 'Sending to AI',
+    r1_dz: 'Launch once — snip, then say "Check my latest screenshot"',
+    r1_shot: 'Save or paste image, then type lines explaining where to look',
+    r1_ai: 'Install Node, edit mcp.json, or manage background services',
+    r1_zoom: 'No AI workflow integration',
+    r2_h: 'Pointing to focus',
+    r2_dz: 'Quick red circle, arrow, or badge — AI reads the focused context',
+    r2_shot: 'Annotations flatten into static pixels with no handoff',
+    r2_ai: 'Blind full-screen captures or 24/7 video with high noise',
+    r2_zoom: 'Built for live presentation visibility',
+    r3_h: 'Privacy & secrets',
+    r3_dz: 'Local Display P3 blackout (6 classes) + password manager block + audit trail',
+    r3_shot: 'Manual blur only — easy to miss a token or email',
+    r3_ai: 'Always-on capture risks private screens; most lack secret guards',
+    r3_zoom: 'No automatic secret redaction',
+    r4_h: 'Background footprint',
+    r4_dz: 'Zero 24/7 recording — writes only on explicit capture or mark',
+    r4_shot: 'On-demand only, no continuous capture',
+    r4_ai: 'Continuous OCR/video can drain battery and RAM',
+    r4_zoom: 'On-demand only, no continuous capture',
+    r5_h: 'Price, stack & license',
+    r5_dz: 'Free · MIT · Native Swift 6 (~6.9 MB)',
+    r5_shot: 'Closed-source paid (CleanShot X ~$29) or freemium',
+    r5_ai: 'Open-source CLIs/daemons, lacking native annotation UX',
+    r5_zoom: 'Free open-source native Swift',
+    trademark_note: 'Note: Comparison based on public documentation. Third-party product names and trademarks belong to their respective owners. DoraZoom is an independent open-source project with no official affiliation.',
+    editions_title: 'Two ways to install, one privacy standard',
+    ed1_tag: 'Recommended · Full AI Harness sync',
+    ed1_title: 'Direct Download (Free · MIT)',
+    ed1_desc: 'Apple Developer ID signed & notarized Universal build (Apple silicon & Intel) with every native tool, 9-harness auto-registration, and native local CLI.',
+    ed1_btn: 'Download DMG (1.5.0)',
+    ed2_tag: 'Apple sandboxed distribution',
+    ed2_title: 'Mac App Store (Coming soon)',
+    ed2_desc: 'For users who prefer automatic App Store management: full native zoom, annotation, OCR snip, scrolling capture, recording, and privacy redaction. No hidden cloud AI or telemetry.',
+    ed2_status: 'In preparation — use the notarized build now',
+    more_summary: 'DoraZoom 1.5.0 · More downloads (ZIP / Chrome Ext / SHA-256), upgrade & open protocol',
+    asset_zip: 'ZIP Archive',
+    asset_ext: 'Chrome Extension',
+    asset_sha: 'SHA-256 Checksums',
+    asset_notes: 'v1.5.0 Release Notes',
+    asset_proto: 'Open Protocol Spec',
+    note_upgrade: '<strong>Upgrading from v1.4.0:</strong> Install once via the DMG above or <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> to restore in-app updates.',
+    note_proto: '<strong>Open timeline protocol:</strong> Independent local tools can append <code>personal-context/v1</code> events via lock-free POSIX <code>O_APPEND</code> with zero listening ports.',
+    note_redact: '<strong>Redaction scope:</strong> Covers 6 common secret and contact formats plus password managers; use manual blur for arbitrary private info.',
+    note_privacy: '<strong>Zero background surveillance:</strong> Explicit actions only write to <code>~/.personal-context/events.jsonl</code> (<code>0600</code>); reads log to <code>audit.jsonl</code>.',
+    footer_brand: 'DoraZoom · Weiran Field Studio',
+    f_privacy: 'Privacy',
+    f_terms: 'Terms',
+    f_support: 'Support',
   };
 
-  const trimmedMap = new Map(Object.entries(translations).map(([k, v]) => [k.trim(), v]));
-  let saved;
+  let saved = null;
   try { saved = localStorage.getItem('dorazoom-language'); } catch {}
   const requested = new URL(location.href).searchParams.get('lang');
   const language = [requested, saved].find((v) => v === 'en' || v === 'zh')
     || ((navigator.languages?.[0] || navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en');
   const en = language === 'en';
-  const t = (v) => {
-    if (!en) return v;
-    const key = String(v).trim();
-    return trimmedMap.has(key) ? trimmedMap.get(key) : v;
-  };
-  window.DoraZoomI18n = { en, t };
+
   document.documentElement.lang = en ? 'en' : 'zh-CN';
   if (requested === 'en' || requested === 'zh') {
     try { localStorage.setItem('dorazoom-language', requested); } catch {}
@@ -1160,9 +2123,9 @@ dorazoom timeline --limit 5</code></pre>
   document.querySelectorAll('[data-language]').forEach((link) => {
     if (link.dataset.language === language) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
-    const target = new URL(location.href);
-    target.searchParams.set('lang', link.dataset.language);
-    link.href = target.href;
+    const url = new URL(location.href);
+    url.searchParams.set('lang', link.dataset.language);
+    link.href = url.href;
     link.addEventListener('click', () => {
       const next = new URL(link.href);
       next.hash = location.hash;
@@ -1171,290 +2134,429 @@ dorazoom timeline --limit 5</code></pre>
     });
   });
 
-  if (!en) return;
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    if (node.parentElement?.closest('script,style,code,[data-language]')) continue;
-    const raw = node.nodeValue;
-    const trimmed = raw.trim();
-    if (trimmed && trimmedMap.has(trimmed)) {
-      node.nodeValue = raw.replace(trimmed, trimmedMap.get(trimmed));
+  const tr = (key, zhFallback) => (en && EN_STRINGS[key] !== undefined ? EN_STRINGS[key] : zhFallback);
+  window.DZ_I18N = { en, tr, EN_STRINGS };
+
+  if (en) {
+    document.title = EN_STRINGS.meta_title;
+    const descMeta = document.querySelector('meta[name="description"]');
+    if (descMeta) descMeta.setAttribute('content', EN_STRINGS.meta_desc);
+    document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"]').forEach((m) => m.setAttribute('content', EN_STRINGS.meta_title));
+    document.querySelectorAll('meta[property="og:description"], meta[name="twitter:description"]').forEach((m) => m.setAttribute('content', EN_STRINGS.meta_desc));
+
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const k = el.getAttribute('data-i18n');
+      if (EN_STRINGS[k] !== undefined) el.textContent = EN_STRINGS[k];
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+      const k = el.getAttribute('data-i18n-html');
+      if (EN_STRINGS[k] !== undefined) el.innerHTML = EN_STRINGS[k];
+    });
+    document.querySelectorAll('[data-i18n-attr]').forEach((el) => {
+      const pairs = el.getAttribute('data-i18n-attr').split(',');
+      for (const pair of pairs) {
+        const [attr, key] = pair.split(':').map((s) => s.trim());
+        if (attr && key && EN_STRINGS[key] !== undefined) el.setAttribute(attr, EN_STRINGS[key]);
+      }
+    });
+
+    const table = document.getElementById('compare-table');
+    if (table) {
+      table.style.setProperty('--label-2', '"DoraZoom 1.5.0"');
+      table.style.setProperty('--label-3', JSON.stringify(EN_STRINGS.th_shot));
+      table.style.setProperty('--label-4', JSON.stringify(EN_STRINGS.th_ai));
+      table.style.setProperty('--label-5', JSON.stringify(EN_STRINGS.th_zoom));
     }
   }
-  const schemaCode = document.getElementById('code-schema');
-  if (schemaCode) {
-    schemaCode.textContent = 'Check my latest screenshot and recent debugging timeline to summarize the current issue.\nDo not guess or reconstruct any blurred or redacted values.';
-  }
-  document.title = t(document.title);
-  document.querySelectorAll('[aria-label],[alt],meta[content]').forEach((el) => {
-    for (const attr of ['aria-label', 'alt', 'content']) {
-      const v = el.getAttribute(attr);
-      if (v && trimmedMap.has(v.trim())) el.setAttribute(attr, trimmedMap.get(v.trim()));
-    }
-  });
 })();
   </script>
   <script>
 (() => {
   'use strict';
   const $ = (s) => document.querySelector(s);
-  const { t, en } = window.DoraZoomI18n;
+  const { en, tr } = window.DZ_I18N;
 
-  /* ---------------- 2-Step Guided Reveal (Download -> MCP Connect) ---------------- */
-  const step2 = $('#next-step-mcp');
-  const step2Status = $('#step2-status');
+  /* ---------------- Auto-hide sticky header fallback (when scroll-state unavailable) ---------------- */
+  if (!CSS.supports('container-type', 'scroll-state')) {
+    const bar = $('#top-bar');
+    let lastY = window.scrollY;
+    window.addEventListener('scroll', () => {
+      const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const y = Math.max(0, Math.min(window.scrollY, maxY));
+      if (y === lastY) return;
+      bar?.classList.toggle('is-hidden', y > lastY && y > (bar.offsetHeight || 56));
+      lastY = y;
+    }, { passive: true });
+  }
+
+  /* ---------------- Zero-terminal Step 2 & Homebrew drawers ---------------- */
+  const step2 = $('#step2-guide');
+  const step2Status = $('#step2-status-text');
   const brewDrawer = $('#brew-drawer');
 
-  function revealStep2(fromDownload = false) {
+  function showStep2(fromDownload) {
     step2Status.textContent = fromDownload
-      ? t('已开始下载 · 打开一次即自动接入 AI')
-      : t('第 2 步 · 零配置直连 AI（Claude Code / Codex / Cursor / Antigravity / DeepSeek）');
+      ? tr('step2_downloading', '已开始下载 · 不用碰终端，3 步让你的 AI 看懂屏幕')
+      : tr('step2_ready', '不用碰终端，3 步让你的 AI 看懂屏幕');
     step2.hidden = false;
   }
 
-  $('#primary-cta').addEventListener('click', () => {
-    revealStep2(true);
-  });
-  $('#open-mcp-guide').addEventListener('click', () => {
-    if (step2.hidden) revealStep2(false);
+  $('#primary-cta').addEventListener('click', () => showStep2(true));
+  $('#toggle-step2').addEventListener('click', () => {
+    if (step2.hidden) showStep2(false);
     else step2.hidden = true;
   });
-  $('#close-step2').addEventListener('click', () => {
-    step2.hidden = true;
-  });
-  $('#open-brew').addEventListener('click', () => {
-    brewDrawer.hidden = !brewDrawer.hidden;
-  });
-  $('#copy-brew').addEventListener('click', () => {
-    revealStep2(false);
-  });
+  $('#close-step2').addEventListener('click', () => { step2.hidden = true; });
+  $('#toggle-brew').addEventListener('click', () => { brewDrawer.hidden = !brewDrawer.hidden; });
 
-  /* ---------------- Copy (Invoker Commands + Fallback) ---------------- */
-  const copyTimers = new WeakMap();
-  let lastAnnouncement = '';
+  /* ---------------- Copy helper with live feedback ---------------- */
+  const timers = new WeakMap();
+  let lastMsg = '';
 
   function legacyCopy(text) {
     const prev = document.activeElement;
-    const field = Object.assign(document.createElement('textarea'), { value: text });
-    field.setAttribute('readonly', '');
-    field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
-    document.body.append(field);
-    field.select();
+    const area = Object.assign(document.createElement('textarea'), { value: text });
+    area.setAttribute('readonly', '');
+    area.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+    document.body.append(area);
+    area.select();
     try { return document.execCommand('copy'); }
-    finally { field.remove(); prev?.focus?.({ preventScroll: true }); }
+    finally { area.remove(); prev?.focus?.({ preventScroll: true }); }
   }
 
-  function reportCopy(button, ok) {
-    const tip = button.nextElementSibling;
-    clearTimeout(copyTimers.get(button));
-    button.removeAttribute('data-copied');
-    button.removeAttribute('data-failed');
-    let msg = t(ok ? '已复制' : '复制失败');
-    if (msg === lastAnnouncement) msg += '\u00A0';
-    lastAnnouncement = msg;
+  function showCopyState(btn, ok) {
+    const tip = btn.nextElementSibling;
+    clearTimeout(timers.get(btn));
+    btn.removeAttribute('data-copied');
+    btn.removeAttribute('data-failed');
+    let msg = tr(ok ? 'copied' : 'copy_failed', ok ? '已复制' : '复制失败');
+    if (msg === lastMsg) msg += '\u00A0';
+    lastMsg = msg;
     if (tip) tip.textContent = '';
-    void button.offsetWidth;
-    button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+    void btn.offsetWidth;
+    btn.setAttribute(ok ? 'data-copied' : 'data-failed', '');
     if (tip) requestAnimationFrame(() => { tip.textContent = msg; });
-    copyTimers.set(button, setTimeout(() => {
-      button.removeAttribute('data-copied');
-      button.removeAttribute('data-failed');
+    timers.set(btn, setTimeout(() => {
+      btn.removeAttribute('data-copied');
+      btn.removeAttribute('data-failed');
       if (tip) tip.textContent = '';
     }, 1800));
   }
 
-  async function copyTarget(button, target) {
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-copy-target]');
+    if (!btn) return;
+    const target = document.getElementById(btn.dataset.copyTarget);
+    if (!target) return;
     const text = target.innerText.replace(/^\$\s*/, '').trim();
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      reportCopy(button, true);
+      showCopyState(btn, true);
     } catch {
-      reportCopy(button, legacyCopy(text));
+      showCopyState(btn, legacyCopy(text));
     }
-  }
+    if (btn.dataset.copyTarget === 'brew-cmd') showStep2(false);
+  });
 
-  if ('CommandEvent' in window) {
-    document.addEventListener('command', (e) => {
-      if (e.command === '--copy') copyTarget(e.source, e.target);
-    }, true);
-  } else {
-    document.addEventListener('click', (e) => {
-      if (e.defaultPrevented) return;
-      const btn = e.target.closest('button[command="--copy"]');
-      if (!btn) return;
-      const target = document.getElementById(btn.getAttribute('commandfor'));
-      if (target) copyTarget(btn, target);
+  /* ---------------- Accessible Tabs (AI Reply / Protocol JSON) ---------------- */
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = [$('#panel-reply'), $('#panel-json')];
+
+  function selectTab(index, moveFocus = false) {
+    tabs.forEach((tab, i) => {
+      const active = i === index;
+      tab.setAttribute('aria-selected', String(active));
+      tab.setAttribute('tabindex', active ? '0' : '-1');
+      if (active) {
+        panels[i].removeAttribute('hidden');
+        panels[i].setAttribute('tabindex', '0');
+        if (moveFocus) tab.focus();
+      } else {
+        panels[i].setAttribute('hidden', 'until-found');
+        panels[i].removeAttribute('tabindex');
+      }
     });
   }
 
-  /* ---------------- Calm macOS Preview (Direct Circle + 1 Redact Switch) ---------------- */
-  const canvas = $('#drawing-canvas');
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => selectTab(i, false));
+    tab.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const dir = e.key === 'ArrowRight' ? 1 : -1;
+        selectTab((i + dir + tabs.length) % tabs.length, true);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        selectTab(0, true);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        selectTab(tabs.length - 1, true);
+      }
+    });
+  });
+
+  panels.forEach((panel, i) => {
+    panel.addEventListener('beforematch', () => selectTab(i, false));
+  });
+
+  /* ---------------- Interactive 8-Second Silent Proof Canvas ---------------- */
+  const canvas = $('#scene-canvas');
   const display = canvas.getContext('2d');
-  const sceneCanvas = document.createElement('canvas');
-  sceneCanvas.width = 1440; sceneCanvas.height = 900;
-  const ctx = sceneCanvas.getContext('2d');
+  const offscreen = document.createElement('canvas');
+  offscreen.width = 1440;
+  offscreen.height = 900;
+  const ctx = offscreen.getContext('2d');
   const W = 720, H = 450;
   let viewport = { x: 0, y: 0, width: W, height: H };
-  const font = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif';
+
+  const uiFont = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif';
   const monoFont = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
+  const DEFAULT_MARK = { points: [{ x: 374, y: 66 }, { x: 662, y: 128 }] };
   let redactOn = true;
-  let drawing = null, pointerId = null;
-  let marks = [{ points: [{ x: 396, y: 74 }, { x: 658, y: 132 }] }];
+  let marks = [DEFAULT_MARK];
+  let drawing = null;
+  let pointerId = null;
 
-  function roundRect(x, y, w, h, r, fill, stroke) {
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  function rrect(x, y, w, h, r, fill, stroke, lw = 1) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
   }
-  function drawText(val, x, y, size, fill, weight = 400, align = 'left', family = font) {
+  function label(txt, x, y, size, color, weight = 400, align = 'left', family = uiFont) {
     ctx.font = `${weight} ${size}px ${family}`;
-    ctx.fillStyle = fill;
+    ctx.fillStyle = color;
     ctx.textAlign = align;
-    ctx.fillText(val, x, y);
+    ctx.fillText(txt, x, y);
   }
 
-  function drawBase() {
-    ctx.fillStyle = '#ffffff';
+  function drawWorkspace() {
+    ctx.fillStyle = '#fbfbfd';
     ctx.fillRect(0, 0, W, H);
 
-    roundRect(36, 40, 648, 134, 14, '#ffffff', '#e4e7ee');
-    drawText('POST /api/checkout', 64, 96, 17, '#14161c', 680, 'left', monoFont);
-    roundRect(410, 82, 122, 38, 19, '#ffefed', '#f5c2bc');
-    drawText('502 Timeout', 471, 106, 13, '#c93329', 650, 'center', monoFont);
-    roundRect(546, 82, 102, 38, 9, '#14161c');
-    drawText(t('重试'), 597, 106, 13, '#ffffff', 550, 'center');
-    drawText('timeout: 3000ms · retry_limit: 1', 64, 144, 13, '#6e7685', 450, 'left', monoFont);
+    // Row 1: Billing renewal failure (default circled)
+    rrect(32, 34, 656, 134, 15, '#ffffff', '#e3e6ee');
+    label(en ? 'Pro Plan Renewal · Invoice #4821' : '专业版续费提醒 · Invoice #4821', 56, 90, 16.5, '#1d1d1f', 640);
+    rrect(390, 74, 146, 38, 19, '#fff0ee', '#f6c3bc');
+    label(en ? 'Failed · $290' : '扣款失败 · ¥290', 463, 98, 12.5, '#c93329', 640, 'center');
+    rrect(548, 74, 110, 38, 9, '#0a367e');
+    label(en ? 'Update Card' : '更换卡号', 603, 98, 12.5, '#ffffff', 560, 'center');
+    label(en ? 'Auto-retry in 24h · 12 seats affected' : '24 小时后自动重试 · 影响 12 位成员', 56, 139, 13, '#5b616e', 440);
 
-    roundRect(36, 194, 648, 118, 14, redactOn ? '#f7f9f8' : '#fff7f6', redactOn ? '#d9e7df' : '#f5c7c3');
-    drawText('.env · STRIPE_KEY', 64, 232, 13, '#4a5260', 600, 'left', monoFont);
-    drawText(redactOn ? t('已涂黑') : t('明文暴露'), 656, 232, 12.5, redactOn ? '#1d8a4e' : '#c93329', 600, 'right');
-
+    // Row 2: Fail-Closed Privacy Showcase
+    rrect(32, 186, 656, 122, 15, redactOn ? '#f4f9f5' : '#fff5f4', redactOn ? '#cbe4d2' : '#f4bdb8');
+    label(en ? 'Account Token & Billing Email' : '账户凭证与账单邮箱', 56, 224, 13.5, '#3b4250', 600);
+    label(
+      redactOn ? (en ? 'Blacked out locally' : '本地物理涂黑') : (en ? 'Exposed' : '明文裸露'),
+      660, 224, 12.5, redactOn ? '#15803d' : '#c93329', 620, 'right'
+    );
     if (redactOn) {
-      roundRect(64, 250, 272, 38, 8, '#111318');
-      drawText('[REDACTED_API_KEY]', 200, 274, 13.5, '#5fe29d', 600, 'center', monoFont);
+      rrect(56, 242, 412, 42, 9, '#111318');
+      label(
+        en ? '[REDACTED · Secret / Email]' : '[已物理涂黑 · API Key / 邮箱]',
+        262, 268, 13, '#5fe29d', 600, 'center', monoFont
+      );
     } else {
-      roundRect(64, 250, 272, 38, 8, '#ffefed', '#f1b8b2');
-      drawText('sk_demo_9f8a••••4c2e', 200, 274, 13.5, '#b82a20', 600, 'center', monoFont);
+      rrect(56, 242, 412, 42, 9, '#ffecea', '#f2b1aa');
+      label('sk_live_9f8a••••4c2e · alice@co.io', 262, 268, 13, '#b82a20', 600, 'center', monoFont);
     }
 
-    roundRect(36, 332, 648, 82, 14, '#ffffff', '#eceef2');
-    drawText('Fallback Queue', 64, 368, 14.5, '#4a5260', 550);
-    drawText('dead_letter: off', 64, 392, 12.5, '#8b93a1', 400, 'left', monoFont);
-    roundRect(560, 354, 88, 38, 8, '#f1f2f5', '#e5e7ec');
-    drawText(t('配置'), 604, 377, 12.5, '#5c6270', 500, 'center');
+    // Row 3: Everyday creative / design review row
+    rrect(32, 326, 656, 90, 15, '#ffffff', '#e3e6ee');
+    label(en ? 'Launch Page Hero Final' : '发布会首页视觉定稿', 56, 366, 15.5, '#1d1d1f', 600);
+    rrect(418, 352, 126, 36, 18, '#fef6e7', '#f0d8a8');
+    label(en ? 'Color review' : '待确认配色', 481, 375, 12.5, '#925400', 600, 'center');
+    rrect(558, 352, 100, 36, 9, '#f1f2f6', '#e0e3eb');
+    label(en ? 'Comment' : '写批注', 608, 375, 12.5, '#3b4250', 550, 'center');
+    label(en ? 'Updated 10 min ago · Design thread' : '10 分钟前更新 · 设计评审', 56, 392, 12.5, '#6d7482', 420);
   }
 
-  function drawMark(mark) {
-    const a = mark.points[0], b = mark.points[mark.points.length - 1];
-    ctx.strokeStyle = '#e03c31';
-    ctx.lineWidth = 2.9;
-    ctx.lineCap = 'round';
+  function drawEllipseMark(mark) {
+    const a = mark.points[0];
+    const b = mark.points[mark.points.length - 1];
+    const cx = (a.x + b.x) / 2;
+    const cy = (a.y + b.y) / 2;
+    const rx = Math.max(Math.abs(b.x - a.x) / 2, 2);
+    const ry = Math.max(Math.abs(b.y - a.y) / 2, 2);
+
+    ctx.save();
+    // Subtle white optical contrast halo like native DoraZoom
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 6.2;
     ctx.beginPath();
-    ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.max(Math.abs(b.x - a.x) / 2, 1), Math.max(Math.abs(b.y - a.y) / 2, 1), -0.035, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx, ry, -0.025, 0, Math.PI * 2);
     ctx.stroke();
+
+    ctx.strokeStyle = '#e54835';
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, -0.025, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  const regions = [
-    { label: '502 Timeout', box: [410, 82, 532, 120] },
-    { label: en ? 'Retry' : '重试', box: [546, 82, 648, 120] },
-    { label: 'POST /api/checkout', box: [64, 72, 320, 110] },
-    { label: 'timeout: 3000ms · retry_limit: 1', box: [64, 136, 420, 160] },
-    { label: 'STRIPE_KEY', box: [64, 210, 420, 296] },
-    { label: en ? 'Fallback Queue · Config' : 'Fallback Queue · 配置', box: [64, 344, 648, 404] },
+  const hitZones = [
+    { id: 'row1', box: [32, 34, 688, 168], zh: ['扣款失败 · ¥290', '更换卡号', 'Invoice #4821'], en: ['Failed · $290', 'Update Card', 'Invoice #4821'] },
+    { id: 'row2', box: [32, 186, 688, 308], zh: ['账户凭证与账单邮箱'], en: ['Account Token & Billing Email'] },
+    { id: 'row3', box: [32, 326, 688, 416], zh: ['发布会首页视觉定稿', '待确认配色', '写批注'], en: ['Launch Page Hero Final', 'Color review', 'Comment'] },
   ];
-  const overlap = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+  const intersects = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 
-  function updateLiveEvent() {
-    const emphasized = [], seen = new Set();
+  function updatePanels() {
+    const hits = new Set();
+    const emphasized = [];
+
     for (const m of marks) {
       const a = m.points[0], b = m.points[1];
       const box = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)];
-      for (const r of regions) {
-        if (!overlap(box, r.box)) continue;
-        const val = r.label === 'STRIPE_KEY'
-          ? (redactOn ? '[REDACTED_API_KEY]' : 'sk_demo_9f8a••••4c2e')
-          : r.label;
-        if (!seen.has(val)) { seen.add(val); emphasized.push(val); }
+      for (const z of hitZones) {
+        if (!intersects(box, z.box)) continue;
+        hits.add(z.id);
+        if (z.id === 'row2') {
+          emphasized.push(redactOn ? (en ? '[REDACTED · Secret / Email]' : '[已物理涂黑 · API Key / 邮箱]') : 'sk_live_9f8a••••4c2e · alice@co.io');
+        } else {
+          emphasized.push(...(en ? z.en : z.zh));
+        }
       }
     }
+
+    const n = marks.length;
+    $('#mark-counter').textContent = en ? `${n} ${n === 1 ? 'mark' : 'marks'}` : `${n} 圈`;
+    $('#trace-meta').textContent = en
+      ? `23 ms local redacted read · 0 paste · ${n} ${n === 1 ? 'mark' : 'marks'}`
+      : `23 ms 读取本地脱敏图 · 0 粘贴 · ${n} 圈`;
+    $('#redact-label').textContent = redactOn ? tr('redact_on', '自动涂黑：开') : tr('redact_off', '自动涂黑：关');
+
+    const pill = $('#privacy-pill');
+    const pillText = $('#privacy-pill-text');
+    pill.classList.toggle('warn', !redactOn);
+    pillText.textContent = redactOn
+      ? (en ? '1 secret blacked out locally' : '1 处敏感信息已物理涂黑')
+      : (en ? 'Raw secret exposed' : '明文凭证裸露');
+
+    // Update live AI reply copy
+    const aiBody = $('#ai-reply-body');
+    let mainP = '';
+    let noteP = '';
+    let ctaP = '';
+
+    if (hits.has('row2') && redactOn && !hits.has('row1') && !hits.has('row3')) {
+      mainP = en
+        ? 'I see you circled the <strong>Account Token & Billing Email</strong> row. That region was physically blacked out locally before I read it (<code>[REDACTED]</code>).'
+        : '看到你圈中了<strong>「账户凭证与账单邮箱」</strong>区域。该处已在本地完成物理涂黑（<code>[REDACTED]</code>），我不会猜测或还原被遮挡的内容。';
+      noteP = en
+        ? 'Fail-Closed check: 1 sensitive block removed locally, 0 raw characters reached AI.'
+        : 'Fail-Closed 验证：1 处敏感区已在本地抹除，AI 端收到 0 字节明文。';
+      ctaP = en ? 'Want help rotating the token safely without pasting it here?' : '需要我给你一份安全轮换凭证的操作清单吗？';
+    } else if (hits.has('row3') && !hits.has('row1')) {
+      mainP = en
+        ? 'You circled <strong>Launch Page Hero Final · Color review</strong> (updated 10 min ago). Want me to audit its light/dark contrast, or draft concise review notes for the Comment box?'
+        : '看到你圈中了<strong>「发布会首页视觉定稿 · 待确认配色」</strong>（10 分钟前更新）。要我帮你检查深浅模式对比度，还是直接拟一段「写批注」的修改意见？';
+      noteP = redactOn
+        ? (en ? 'Also on screen: 1 secret row was blacked out locally before handoff.' : '同屏提醒：下方/上方 1 处敏感凭证已本地涂黑，未传入对话。')
+        : (en ? 'Warning: redaction is off — raw key sk_live_9f8a••••4c2e & alice@co.io are visible!' : '警告：涂黑已关闭，同屏明文凭证 sk_live_9f8a••••4c2e 与邮箱已直接暴露！');
+      ctaP = en ? 'Reply "draft comment" or "check contrast".' : '回一句「拟批注」或「查配色」，我直接继续。';
+    } else if (hits.size === 0) {
+      mainP = en
+        ? 'I received your latest capture. Drag on the left canvas to circle any row — I will focus straight on what you marked.'
+        : '已收到你刚才的截图。试着在左侧画布上拖动画一个红圈，我会直接锁定你强调的那一行。';
+      noteP = redactOn
+        ? (en ? '1 sensitive block on screen is already blacked out locally.' : '同屏 1 处敏感信息已在本地自动涂黑。')
+        : (en ? 'Warning: redaction is off — raw credentials are visible to AI.' : '警告：自动涂黑已关闭，同屏明文凭证会直接暴露。');
+      ctaP = en ? 'Tip: circle Invoice #4821 or the Design row.' : '提示：可以圈「扣款失败」或「待确认配色」试试。';
+    } else {
+      mainP = en
+        ? 'You circled <strong>Failed · $290</strong> and <strong>Update Card</strong> on <strong>Invoice #4821</strong>. Auto-retry runs in 24h and affects 12 seats — I can draft a billing note for your team right now.'
+        : '看到你圈中了 <strong>Invoice #4821</strong> 的<strong>「扣款失败 · ¥290」</strong>和<strong>「更换卡号」</strong>。系统会在 24 小时后自动重试，影响 12 位成员。';
+      noteP = redactOn
+        ? (en ? 'Privacy check: 1 sensitive credential row on screen was blacked out locally — 0 raw values seen.' : '隐私确认：同屏 1 处敏感凭证已在本地物理涂黑，未见明文。')
+        : (en ? 'Warning: redaction is off — raw key sk_live_9f8a••••4c2e & alice@co.io were exposed in this screenshot!' : '警告：自动涂黑已关闭 — 截图中的 sk_live_9f8a••••4c2e 与邮箱已以明文暴露！');
+      ctaP = en ? 'Want me to draft an email reminding the billing owner before retry?' : '需要我起草一段发给财务同学的催办提醒，避免明天 12 位成员断档吗？';
+    }
+
+    aiBody.innerHTML = `<p>${mainP}</p><div class="chat-ai-note${redactOn ? '' : ' warn'}">${noteP}</div><p class="chat-ai-cta">${ctaP}</p>`;
+
+    // Update Protocol JSON tab
     const payload = {
       schema: 'personal-context/v1',
-      scene: { window_title: 'localhost:3000/checkout' },
+      modality: 'snip',
+      artifact_ref: '~/.dorazoom/handoff/latest.png',
       focus: {
-        emphasized_text: emphasized,
-        surrounding_text: redactOn ? '[REDACTED_API_KEY]' : 'sk_demo_9f8a••••4c2e',
+        emphasized_text: [...new Set(emphasized)],
         gesture_kinds: marks.length ? ['ellipse'] : [],
       },
       redacted_count: redactOn ? 1 : 0,
+      read_latency_ms: 23,
     };
-    $('#live-event-json').textContent = JSON.stringify(payload, null, 2)
-      .replace(/\[\n\s+([^\[\]{}]+?)\n\s+\]/g, (_, inner) => `[${inner.split(/,\n\s+/).join(', ')}]`);
-
-    const n = marks.length;
-    $('#annotation-count').textContent = en ? `${n} ${n === 1 ? 'mark' : 'marks'}` : `${n} 圈`;
-    $('#chip-text').textContent = redactOn ? t('1 处密钥已涂黑') : t('明文密钥裸露');
-    $('#chip-summary').classList.toggle('warn', !redactOn);
-    $('#redact-label').textContent = redactOn ? t('脱敏开启') : t('脱敏关闭');
+    $('#live-json').textContent = JSON.stringify(payload, null, 2);
   }
 
   function render() {
     ctx.setTransform(2, 0, 0, 2, 0, 0);
-    drawBase();
-    marks.forEach(drawMark);
-    if (drawing) drawMark(drawing);
+    drawWorkspace();
+    marks.forEach(drawEllipseMark);
+    if (drawing) drawEllipseMark(drawing);
     display.clearRect(0, 0, canvas.width, canvas.height);
-    display.drawImage(sceneCanvas, viewport.x * 2, viewport.y * 2, viewport.width * 2, viewport.height * 2, 0, 0, canvas.width, canvas.height);
-    updateLiveEvent();
+    display.drawImage(
+      offscreen,
+      viewport.x * 2, viewport.y * 2, viewport.width * 2, viewport.height * 2,
+      0, 0, canvas.width, canvas.height
+    );
+    updatePanels();
   }
 
-  function getPoint(e) {
-    const b = canvas.getBoundingClientRect();
+  function toScenePoint(e) {
+    const rect = canvas.getBoundingClientRect();
     return {
-      x: viewport.x + Math.max(0, Math.min(viewport.width, (e.clientX - b.left) * viewport.width / b.width)),
-      y: viewport.y + Math.max(0, Math.min(viewport.height, (e.clientY - b.top) * viewport.height / b.height)),
+      x: viewport.x + Math.max(0, Math.min(viewport.width, ((e.clientX - rect.left) * viewport.width) / rect.width)),
+      y: viewport.y + Math.max(0, Math.min(viewport.height, ((e.clientY - rect.top) * viewport.height) / rect.height)),
     };
   }
 
+  let resizeRaf = 0;
   new ResizeObserver(([entry]) => {
     const compact = entry.contentRect.width < 460;
-    const next = compact ? { x: 24, y: 28, width: 672, height: 296 } : { x: 0, y: 0, width: W, height: H };
-    if (next.width === viewport.width) return;
-    drawing = null; pointerId = null; viewport = next;
-    canvas.width = next.width * 2; canvas.height = next.height * 2;
-    canvas.style.aspectRatio = `${next.width} / ${next.height}`;
-    render();
-  }).observe($('.canvas-container'));
+    const next = compact ? { x: 16, y: 18, width: 688, height: 416 } : { x: 0, y: 0, width: W, height: H };
+    if (next.width === viewport.width && next.height === viewport.height) return;
+    cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => {
+      viewport = next;
+      canvas.width = next.width * 2;
+      canvas.height = next.height * 2;
+      canvas.style.aspectRatio = `${next.width} / ${next.height}`;
+      render();
+    });
+  }).observe($('.canvas-wrap'));
 
   canvas.addEventListener('pointerdown', (e) => {
     if (pointerId !== null || e.button !== 0 || !e.isPrimary) return;
-    e.preventDefault(); canvas.focus({ preventScroll: true });
+    e.preventDefault();
+    canvas.focus({ preventScroll: true });
     pointerId = e.pointerId;
     try { canvas.setPointerCapture(pointerId); } catch {}
-    const pt = getPoint(e);
-    drawing = { points: [pt, pt] };
+    const p = toScenePoint(e);
+    drawing = { points: [p, p] };
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== pointerId || !drawing) return;
-    drawing.points[1] = getPoint(e);
+    drawing.points[1] = toScenePoint(e);
     render();
   });
-  function finishDraw(e, cancel = false) {
+  function endDraw(e, cancel = false) {
     if (e.pointerId !== pointerId || !drawing) return;
     if (!cancel) {
       const a = drawing.points[0], b = drawing.points[1];
-      if (Math.hypot(b.x - a.x, b.y - a.y) > 8) {
-        marks = [drawing];
-      }
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 10) marks = [drawing];
     }
-    drawing = null; pointerId = null;
+    drawing = null;
+    pointerId = null;
     render();
   }
-  canvas.addEventListener('pointerup', (e) => finishDraw(e));
-  canvas.addEventListener('pointercancel', (e) => finishDraw(e, true));
-  canvas.addEventListener('lostpointercapture', (e) => finishDraw(e, true));
+  canvas.addEventListener('pointerup', (e) => endDraw(e, false));
+  canvas.addEventListener('pointercancel', (e) => endDraw(e, true));
+  canvas.addEventListener('lostpointercapture', (e) => endDraw(e, true));
 
   const toggleRedact = () => {
     redactOn = !redactOn;
@@ -1462,8 +2564,19 @@ dorazoom timeline --limit 5</code></pre>
     render();
   };
   $('#toggle-redact').addEventListener('click', toggleRedact);
+  $('#reset-mark').addEventListener('click', () => {
+    marks = [DEFAULT_MARK];
+    redactOn = true;
+    $('#toggle-redact').setAttribute('aria-pressed', 'true');
+    render();
+  });
   canvas.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'd') { e.preventDefault(); toggleRedact(); }
+    if (e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      marks = [DEFAULT_MARK];
+      render();
+    }
   });
 
   render();
