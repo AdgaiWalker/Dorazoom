@@ -298,9 +298,11 @@ code, pre, .mono { font-family: var(--font-mono); }
   color: var(--muted);
 }
 .folio-nav a {
-  min-height: 34px;
+  min-height: 36px;
+  min-width: 36px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   transition: color var(--ux-dur-snap) var(--ux-ease-out);
 }
 .folio-nav a:hover { color: var(--ink); }
@@ -313,8 +315,8 @@ code, pre, .mono { font-family: var(--font-mono); }
   color: var(--muted);
 }
 .lang-switch a {
-  min-height: 34px;
-  min-width: 28px;
+  min-height: 36px;
+  min-width: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -453,13 +455,15 @@ code, pre, .mono { font-family: var(--font-mono); }
 .quiet-actions {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--muted);
 }
 .quiet-actions button {
-  min-height: 30px;
+  min-height: 36px;
+  min-width: 36px;
+  padding-inline: 2px;
   color: var(--muted);
   border-block-end: 1px solid transparent;
   transition: color var(--ux-dur-snap) var(--ux-ease-out), border-color var(--ux-dur-snap) var(--ux-ease-out);
@@ -470,12 +474,17 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 .slash { opacity: 0.4; user-select: none; }
 
-/* Behavior-triggered print drawers */
+/* Full-width behavior-triggered drawers below opening spread (keeps columns level) */
+.full-drawers:not(:empty) {
+  display: grid;
+  gap: 12px;
+}
 .print-drawer {
   width: 100%;
-  padding: 14px 16px;
+  margin-top: 16px;
+  padding: 18px 22px;
   background: var(--plate);
-  border: var(--ux-ring-hairline) solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: 2px;
 }
 .drawer-head {
@@ -483,7 +492,7 @@ code, pre, .mono { font-family: var(--font-mono); }
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-bottom: 8px;
+  padding-bottom: 10px;
   border-block-end: var(--ux-ring-hairline) solid var(--rule);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -491,8 +500,8 @@ code, pre, .mono { font-family: var(--font-mono); }
   font-weight: 600;
 }
 .drawer-close {
-  min-width: 28px;
-  min-height: 28px;
+  min-width: 36px;
+  min-height: 36px;
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -500,16 +509,17 @@ code, pre, .mono { font-family: var(--font-mono); }
 .drawer-close:hover { color: var(--ink); }
 .drawer-close svg { width: 14px; height: 14px; }
 .step-list {
-  margin-top: 10px;
+  margin-top: 14px;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 8px;
-  font-size: 13px;
-  line-height: 1.5;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 28px;
+  font-size: 13.5px;
+  line-height: 1.56;
   color: var(--ink);
 }
-.step-list li { display: flex; gap: 9px; align-items: baseline; }
+.step-list li { display: flex; gap: 10px; align-items: baseline; }
 .step-no {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -564,8 +574,9 @@ code, pre, .mono { font-family: var(--font-mono); }
 
 .copy { position: relative; display: inline-flex; flex: none; }
 .copy-btn {
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 36px;
+  min-width: 44px;
+  padding: 0 12px;
   background: var(--stone);
   color: var(--ink);
   font-family: var(--font-mono);
@@ -626,8 +637,8 @@ code, pre, .mono { font-family: var(--font-mono); }
   min-width: 0;
 }
 .plate-head {
-  height: 36px;
-  padding: 0 14px;
+  min-height: 40px;
+  padding: 2px 14px;
   border-block-end: var(--ux-ring-hairline) solid var(--rule);
   display: flex;
   align-items: center;
@@ -642,11 +653,13 @@ code, pre, .mono { font-family: var(--font-mono); }
 .plate-controls {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   flex: none;
 }
 .plate-toggle {
-  min-height: 26px;
+  min-height: 36px;
+  min-width: 36px;
+  padding-inline: 6px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -665,7 +678,9 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 .plate-toggle[aria-pressed="false"] { color: var(--vermilion); }
 .plate-reset {
-  min-height: 26px;
+  min-height: 36px;
+  min-width: 36px;
+  padding-inline: 6px;
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.04em;
@@ -683,7 +698,7 @@ code, pre, .mono { font-family: var(--font-mono); }
 
 .proof-canvas-wrap {
   position: relative;
-  background: #faf8f3;
+  background: var(--plate);
   border-block-end: var(--ux-ring-hairline) solid var(--rule);
 }
 .proof-canvas-wrap canvas {
@@ -733,7 +748,8 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 .tablist [role="tab"] {
   position: relative;
-  min-height: 34px;
+  min-height: 36px;
+  min-width: 36px;
   padding: 0 8px;
   font-family: var(--font-mono);
   font-size: 10.5px;
@@ -776,18 +792,19 @@ code, pre, .mono { font-family: var(--font-mono); }
 
 .plate-foot {
   border-block-start: var(--ux-ring-hairline) solid var(--rule);
-  padding: 6px 14px;
+  padding: 2px 14px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 12px;
+  gap: 4px 12px;
   font-family: var(--font-mono);
   font-size: 10.5px;
 }
-.beats { display: inline-flex; align-items: center; gap: 14px; }
+.beats { display: inline-flex; align-items: center; gap: 10px; }
 .beat-btn {
-  min-height: 26px;
+  min-height: 36px;
+  padding-inline: 2px;
   color: var(--muted);
   border-block-end: 1.5px solid transparent;
   letter-spacing: 0.04em;
@@ -1066,7 +1083,8 @@ code, pre, .mono { font-family: var(--font-mono); }
   max-width: 44ch;
 }
 .edition-action {
-  margin-top: 8px;
+  margin-top: 4px;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1074,11 +1092,12 @@ code, pre, .mono { font-family: var(--font-mono); }
   font-size: 12px;
   font-weight: 600;
   color: var(--ink);
-  border-block-end: 1.5px solid var(--ink);
-  padding-bottom: 2px;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
   align-self: flex-start;
 }
-.edition-action:hover { color: var(--vermilion); border-block-end-color: var(--vermilion); }
+.edition-action:hover { color: var(--vermilion); }
 .edition-status {
   margin-top: 8px;
   font-family: var(--font-mono);
@@ -1129,13 +1148,17 @@ code, pre, .mono { font-family: var(--font-mono); }
 .metric-label { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .metric-note { margin-top: 3px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 
-.asset-links { display: flex; flex-wrap: wrap; gap: 10px 20px; font-family: var(--font-mono); font-size: 12px; }
+.asset-links { display: flex; flex-wrap: wrap; gap: 4px 20px; font-family: var(--font-mono); font-size: 12px; }
 .asset-links a {
-  padding-bottom: 2px;
-  border-block-end: var(--ux-ring-hairline) solid var(--rule-strong);
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+  text-decoration-thickness: var(--ux-ring-hairline);
+  text-underline-offset: 4px;
   color: var(--ink);
 }
-.asset-links a:hover { color: var(--vermilion); border-block-end-color: var(--vermilion); }
+.asset-links a:hover { color: var(--vermilion); }
 
 .appendix-notes {
   display: grid;
@@ -1168,6 +1191,13 @@ code, pre, .mono { font-family: var(--font-mono); }
   color: var(--muted);
 }
 .footer-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.footer-links a {
+  min-height: 36px;
+  min-width: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 .footer-links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Responsive */
@@ -1175,6 +1205,7 @@ code, pre, .mono { font-family: var(--font-mono); }
   .opening-spread { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .lead-col { padding-inline-end: 0; border-inline-end: 0; }
   .plate-col { padding-inline-start: 0; }
+  .step-list { grid-template-columns: minmax(0, 1fr); }
   .anatomy-grid { grid-template-columns: minmax(0, 1fr); }
   .anatomy-col, .anatomy-col:first-child, .anatomy-col:last-child { padding: 24px 0; }
   .anatomy-col + .anatomy-col { border-inline-start: 0; border-block-start: var(--ux-ring-hairline) solid var(--rule); }
@@ -1211,7 +1242,7 @@ code, pre, .mono { font-family: var(--font-mono); }
   <header class="masthead" id="masthead">
     <div class="sheet masthead-inner">
       <a class="wordmark" href="#" aria-label="DoraZoom 首页" data-i18n-attr="aria-label:brand_aria">
-        <img src="assets/dorazoom-icon.png?v=20261223" width="22" height="22" alt="">
+        <img src="data:image/png;base64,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" width="22" height="22" alt="">
         <span>DoraZoom</span>
       </a>
       <div class="nav-right">
@@ -1258,43 +1289,6 @@ code, pre, .mono { font-family: var(--font-mono); }
               <button type="button" id="toggle-brew">Homebrew</button>
             </div>
           </div>
-
-          <!-- Behavior-triggered Homebrew drawer -->
-          <div class="print-drawer" id="brew-drawer" hidden>
-            <div class="brew-row" data-ux-single-stroke>
-              <code id="brew-cmd">brew install --cask AdgaiWalker/tap/dorazoom</code>
-              <span class="copy">
-                <button type="button" class="copy-btn ux-btn-squish" data-copy-target="brew-cmd" data-i18n="copy">复制</button>
-                <span class="copy-tip" role="status"></span>
-              </span>
-            </div>
-          </div>
-
-          <!-- Behavior-triggered zero-terminal 3-step guide -->
-          <section class="print-drawer" id="step2-guide" aria-labelledby="step2-title" hidden>
-            <div class="drawer-head">
-              <span id="step2-title" data-i18n="step2_ready">不用碰终端，3 步开始</span>
-              <button type="button" class="drawer-close" id="close-step2" aria-label="收起" data-i18n-attr="aria-label:close_aria">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-              </button>
-            </div>
-            <ol class="step-list">
-              <li><span class="step-no">01</span><span data-i18n-html="step2_s1">拖入「应用程序」并打开一次，授予屏幕录制权限——会自动接好本机 AI 工具。</span></li>
-              <li><span class="step-no">02</span><span data-i18n-html="step2_s2">按 <span class="kbd">Control+6</span> 截屏，或 <span class="kbd">Control+2</span> 直接在屏幕画红圈。</span></li>
-              <li><span class="step-no">03</span><span data-i18n-html="step2_s3">切回你的 AI，说：<strong>「看我刚才截的图。」</strong></span></li>
-            </ol>
-            <details class="drawer-adv">
-              <summary data-i18n="step2_adv">进阶：可选终端自检</summary>
-              <div class="code-line" data-ux-single-stroke>
-                <pre role="region" aria-label="自检命令" tabindex="0"><code id="code-doctor">dorazoom doctor
-dorazoom timeline --limit 5</code></pre>
-                <span class="copy">
-                  <button type="button" class="copy-btn ux-btn-squish" data-copy-target="code-doctor" data-i18n="copy">复制</button>
-                  <span class="copy-tip" role="status"></span>
-                </span>
-              </div>
-            </details>
-          </section>
         </div>
 
         <div class="lead-colophon">
@@ -1360,6 +1354,44 @@ dorazoom timeline --limit 5</code></pre>
         </figure>
       </div>
     </section>
+
+    <!-- FULL-WIDTH BEHAVIOR-TRIGGERED DRAWERS (keeps opening spread columns level) -->
+    <div class="full-drawers">
+      <div class="print-drawer" id="brew-drawer" hidden>
+        <div class="brew-row" data-ux-single-stroke>
+          <code id="brew-cmd">brew install --cask AdgaiWalker/tap/dorazoom</code>
+          <span class="copy">
+            <button type="button" class="copy-btn ux-btn-squish" data-copy-target="brew-cmd" data-i18n="copy">复制</button>
+            <span class="copy-tip" role="status"></span>
+          </span>
+        </div>
+      </div>
+
+      <section class="print-drawer" id="step2-guide" aria-labelledby="step2-title" hidden>
+        <div class="drawer-head">
+          <span id="step2-title" data-i18n="step2_ready">不用碰终端，3 步开始</span>
+          <button type="button" class="drawer-close" id="close-step2" aria-label="收起" data-i18n-attr="aria-label:close_aria">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <ol class="step-list">
+          <li><span class="step-no">01</span><span data-i18n-html="step2_s1">拖入「应用程序」并打开一次，授予屏幕录制权限——会自动接好本机 AI 工具。</span></li>
+          <li><span class="step-no">02</span><span data-i18n-html="step2_s2">按 <span class="kbd">Control+6</span> 截屏，或 <span class="kbd">Control+2</span> 直接在屏幕画红圈。</span></li>
+          <li><span class="step-no">03</span><span data-i18n-html="step2_s3">切回你的 AI，说：<strong>「看我刚才截的图。」</strong></span></li>
+        </ol>
+        <details class="drawer-adv">
+          <summary data-i18n="step2_adv">进阶：可选终端自检</summary>
+          <div class="code-line" data-ux-single-stroke>
+            <pre role="region" aria-label="自检命令" tabindex="0"><code id="code-doctor">dorazoom doctor
+dorazoom timeline --limit 5</code></pre>
+            <span class="copy">
+              <button type="button" class="copy-btn ux-btn-squish" data-copy-target="code-doctor" data-i18n="copy">复制</button>
+              <span class="copy-tip" role="status"></span>
+            </span>
+          </div>
+        </details>
+      </section>
+    </div>
 
     <!-- SPREAD 02: OBJECT ANATOMY (MACGUFFIN 3-COLUMN PRINT GRID) -->
     <section class="spread" id="instrument" aria-labelledby="instrument-title">
@@ -1868,9 +1900,48 @@ dorazoom timeline --limit 5</code></pre>
     return pts;
   }
 
-  const LOOP_B1 = makeHandLoop(en ? 276 : 230, 109, en ? 252 : 208, 17.5, 0.3);
-  const LOOP_B2 = makeHandLoop(245, 213, 220, 23.5, 1.2);
-  const LOOP_B3 = makeHandLoop(248, 286, 226, 29, 2.5);
+  const LOOP_B1 = makeHandLoop(en ? 276 : 242, 109, en ? 250 : 214, 17.5, 0.3);
+  const LOOP_B2 = makeHandLoop(232, 213, 206, 22.5, 1.2);
+  const LOOP_B3 = makeHandLoop(236, 286, 214, 29, 2.5);
+
+  const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function getPalette() {
+    if (darkMq.matches) {
+      return {
+        bg: '#1c1b18',
+        ink: '#f0ece3',
+        body: '#d4cec2',
+        muted: '#a8a296',
+        rule: 'rgba(240,236,227,0.16)',
+        crop: 'rgba(240,236,227,0.28)',
+        vermilion: '#f25444',
+        halo: 'rgba(28,27,24,0.92)',
+        ok: '#63d19a',
+        barBg: '#090908',
+        barBorder: 'rgba(240,236,227,0.30)',
+        barFg: '#f0ece3',
+        warnBg: 'rgba(242,84,68,0.14)',
+        warnFg: '#ff9085',
+      };
+    }
+    return {
+      bg: '#faf8f3',
+      ink: '#161614',
+      body: '#3b3832',
+      muted: '#5c5850',
+      rule: 'rgba(22,22,20,0.16)',
+      crop: 'rgba(22,22,20,0.28)',
+      vermilion: '#d93829',
+      halo: 'rgba(250,248,243,0.92)',
+      ok: '#1b6b45',
+      barBg: '#161614',
+      barBorder: null,
+      barFg: '#faf8f3',
+      warnBg: 'rgba(217,56,41,0.09)',
+      warnFg: '#b82a1e',
+    };
+  }
 
   let redactOn = true;
   let activeBeat = 1;
@@ -1878,8 +1949,8 @@ dorazoom timeline --limit 5</code></pre>
   let livePts = null;
   let pointerId = null;
 
-  function drawCropMarks() {
-    ctx.strokeStyle = 'rgba(22,22,20,0.28)';
+  function drawCropMarks(pal) {
+    ctx.strokeStyle = pal.crop;
     ctx.lineWidth = 0.8;
     const m = 14, len = 10;
     const corners = [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]];
@@ -1898,78 +1969,88 @@ dorazoom timeline --limit 5</code></pre>
   }
 
   function drawProofSheet() {
-    ctx.fillStyle = '#faf8f3';
+    const pal = getPalette();
+    ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, W, H);
-    drawCropMarks();
+    drawCropMarks(pal);
 
-    // Header masthead inside printed proof sheet
-    drawText(en ? 'ISSUE BRIEF  ·  RELEASE PROOF' : '发布校样  ·  视觉与隐私核对', 40, 44, 11, '#5c5850', mono, 600);
-    drawText('PAGE 01 / 01', W - 40, 44, 10.5, '#5c5850', mono, 500, 'right');
-    ctx.strokeStyle = '#161614';
+    // Header masthead inside universal everyday proposal proof sheet
+    drawText(en ? 'PROPOSAL PROOF  ·  Q2 BUDGET' : '合作提案校样  ·  Q2 预算核对', 40, 44, 11, pal.muted, mono, 600);
+    drawText('PAGE 01 / 01', W - 40, 44, 10.5, pal.muted, mono, 500, 'right');
+    ctx.strokeStyle = pal.ink;
     ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(40, 54); ctx.lineTo(W - 40, 54); ctx.stroke();
 
-    // §1 Editorial Layout Check
-    drawText(en ? '§1  Layout & contrast check' : '§1  版式与对比度复核', 40, 82, 16.5, '#161614', serif, 600);
-    ctx.strokeStyle = '#d93829';
+    // §1 Timeline & fee clause
+    drawText(en ? '§1  Timeline & fee clause' : '§1  交付周期与报价条款', 40, 82, 16.5, pal.ink, serif, 600);
+    ctx.strokeStyle = pal.vermilion;
     ctx.lineWidth = 1;
     ctx.strokeRect(W - 104, 66, 64, 21);
-    drawText(en ? 'REVISE' : '待修改', W - 72, 80.5, 10, '#d93829', mono, 700, 'center');
+    drawText(en ? 'CHECK' : '待核对', W - 72, 80.5, 10, pal.vermilion, mono, 700, 'center');
     drawText(
-      en ? '“First fold must show the instrument cleanly at 1280×800 without card clutter.”'
-         : '「首屏需在 1280×800 内完整呈现器物画面，去掉多余装饰框。」',
-      40, 113, 13, '#3b3832', serif, 400
+      en ? '“Phase 1 delivers in 14 business days, including two revisions and handoff.”'
+         : '「首期设计交付周期为 14 个工作日，含两轮视觉修订与源码移交。」',
+      40, 113, 13, pal.body, serif, 400
     );
-    drawText(en ? 'Margin note: tighten header height and switch cards to hairline columns.' : '校对附注：收紧顶栏高度，将卡片网格改为瑞士印刷细栏线。', 40, 144, 11.5, '#6d685f', sans, 400);
+    drawText(
+      en ? 'Note: confirm whether public holidays extend the window.'
+         : '附注：请确认是否包含节假日顺延。',
+      40, 144, 11.5, pal.muted, sans, 400
+    );
 
     // Hairline divider
-    ctx.strokeStyle = 'rgba(22,22,20,0.16)';
+    ctx.strokeStyle = pal.rule;
     ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.moveTo(40, 160); ctx.lineTo(W - 40, 160); ctx.stroke();
 
     // §2 Physical Redaction Specimen
-    drawText(en ? '§2  Credentials & direct contact' : '§2  私人凭证与联系方式', 40, 184, 15.5, '#161614', serif, 600);
+    drawText(en ? '§2  Signer contact & key' : '§2  签约联系人与密钥', 40, 184, 15.5, pal.ink, serif, 600);
     drawText(
       redactOn ? (en ? '0 RAW BYTES' : '0 字节明文') : (en ? 'EXPOSED' : '明文可见'),
-      W - 40, 183, 10.5, redactOn ? '#1b6b45' : '#d93829', mono, 700, 'right'
+      W - 40, 183, 10.5, redactOn ? pal.ok : pal.vermilion, mono, 700, 'right'
     );
 
     if (redactOn) {
-      // Heavy solid carbon censorship ink bar — physical print redaction motif
-      ctx.fillStyle = '#161614';
-      ctx.fillRect(40, 198, 410, 30);
-      drawText(en ? 'REDACTED LOCALLY' : '本地物理涂黑', 245, 217, 10.5, '#faf8f3', mono, 600, 'center');
-      drawText(en ? 'Removed before handoff' : '交接前已物理抹除', 464, 217, 11, '#5c5850', sans, 400);
+      ctx.fillStyle = pal.barBg;
+      ctx.fillRect(40, 198, 384, 30);
+      if (pal.barBorder) {
+        ctx.strokeStyle = pal.barBorder;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(40, 198, 384, 30);
+      }
+      drawText(en ? 'REDACTED LOCALLY' : '本地物理涂黑', 232, 217, 10.5, pal.barFg, mono, 600, 'center');
+      drawText(en ? 'Removed before handoff' : '交接前已物理抹除', 456, 217, 11, pal.muted, sans, 400);
     } else {
-      ctx.fillStyle = 'rgba(217,56,41,0.09)';
-      ctx.fillRect(40, 198, 410, 30);
-      drawText('sk_live_9f8a••••4c2e   /   alice@studio.io', 245, 217, 11.5, '#b82a1e', mono, 600, 'center');
-      ctx.strokeStyle = '#d93829';
+      ctx.fillStyle = pal.warnBg;
+      ctx.fillRect(40, 198, 384, 30);
+      drawText('sk_live_9f8a••••4c2e  /  138••••0429', 232, 217, 11, pal.warnFg, mono, 600, 'center');
+      ctx.strokeStyle = pal.vermilion;
       ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(40, 228); ctx.lineTo(450, 228); ctx.stroke();
-      drawText(en ? 'Unredacted' : '未启用遮挡', 464, 217, 11, '#d93829', sans, 600);
+      ctx.beginPath(); ctx.moveTo(40, 228); ctx.lineTo(424, 228); ctx.stroke();
+      drawText(en ? 'Unredacted' : '未启用遮挡', 456, 217, 11, pal.vermilion, sans, 600);
     }
 
     // Hairline divider
-    ctx.strokeStyle = 'rgba(22,22,20,0.16)';
+    ctx.strokeStyle = pal.rule;
     ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.moveTo(40, 246); ctx.lineTo(W - 40, 246); ctx.stroke();
 
-    // §3 Release channels note
-    drawText(en ? '§3  Release channels' : '§3  发布渠道清单', 40, 274, 15.5, '#161614', serif, 600);
+    // §3 Next milestones
+    drawText(en ? '§3  Next milestones' : '§3  后续排期', 40, 274, 15.5, pal.ink, serif, 600);
     drawText(
-      en ? 'Apple notarized direct build (6.9 MB) alongside upcoming Mac App Store edition.'
-         : 'Apple 公证直装包（6.9 MB）与即将上架的 Mac App Store 版。',
-      40, 298, 12.5, '#5c5850', sans, 400
+      en ? 'Final review Tuesday 3 PM; sign-off due before Friday.'
+         : '下周二下午 3 点评审定稿，周五前确认最终签字版本。',
+      40, 298, 12.5, pal.muted, sans, 400
     );
 
-    ctx.strokeStyle = 'rgba(22,22,20,0.16)';
+    ctx.strokeStyle = pal.rule;
     ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.moveTo(40, H - 20); ctx.lineTo(W - 40, H - 20); ctx.stroke();
   }
 
   function drawFreehand(pts) {
     if (!pts || pts.length < 2) return;
+    const pal = getPalette();
     const buildPath = () => {
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
@@ -1983,21 +2064,19 @@ dorazoom timeline --limit 5</code></pre>
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    // Optical white halo matching real DoraZoom ink contrast
-    ctx.strokeStyle = 'rgba(250,248,243,0.9)';
-    ctx.lineWidth = 6.2;
+    ctx.strokeStyle = pal.halo;
+    ctx.lineWidth = 6.0;
     buildPath(); ctx.stroke();
-    // Proofreader's vermilion grease-pencil ink
-    ctx.strokeStyle = '#d93829';
+    ctx.strokeStyle = pal.vermilion;
     ctx.lineWidth = 2.8;
     buildPath(); ctx.stroke();
     ctx.restore();
   }
 
   const zones = [
-    { id: 'b1', box: [32, 62, 608, 150], zh: ['§1 版式与对比度复核', '待修改'], en: ['§1 Layout & contrast check', 'REVISE'] },
-    { id: 'b2', box: [32, 162, 608, 240], zh: ['§2 私人凭证与联系方式'], en: ['§2 Credentials & direct contact'] },
-    { id: 'b3', box: [32, 248, 608, 316], zh: ['§3 发布渠道清单'], en: ['§3 Release channels'] },
+    { id: 'b1', box: [32, 62, 608, 150], zh: ['§1 交付周期与报价条款', '待核对'], en: ['§1 Timeline & fee clause', 'CHECK'] },
+    { id: 'b2', box: [32, 162, 608, 240], zh: ['§2 签约联系人与密钥'], en: ['§2 Signer contact & key'] },
+    { id: 'b3', box: [32, 248, 608, 316], zh: ['§3 后续排期'], en: ['§3 Next milestones'] },
   ];
   const overlaps = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 
@@ -2027,21 +2106,21 @@ dorazoom timeline --limit 5</code></pre>
                  : '你圈中的区域已在本地<strong>物理涂黑</strong>，我收不到明文，也不会猜测被遮挡的内容。';
         status = en ? 'VERIFIED · 0 RAW SECRET BYTES RECEIVED' : '已核验 · AI 端收到 0 字节敏感明文';
       } else {
-        msg = en ? 'Warning: redaction is turned off — the circled key and email are exposed in plain text.'
-                 : '提醒：涂黑已关闭，圈中的凭证与邮箱正以明文传出。';
+        msg = en ? 'Warning: redaction is turned off — the circled key and phone number are exposed in plain text.'
+                 : '提醒：涂黑已关闭，圈中的密钥与手机号正以明文传出。';
         status = en ? 'WARNING · CREDENTIALS EXPOSED' : '警告 · 凭证处于明文状态';
         warn = true;
       }
     } else if (hits.has('b3') && !hits.has('b1')) {
-      msg = en ? 'You circled <strong>§3 Release channels</strong>. Want me to align the App Store checklist with the 6.9 MB notarized build?'
-               : '看到你圈中了<strong>「§3 发布渠道清单」</strong>。要我帮你核对直装包与 App Store 版的上架文案吗？';
+      msg = en ? 'You circled <strong>§3 Next milestones</strong>. Want me to draft a calendar reminder for Tuesday 3 PM and a Friday sign-off note?'
+               : '看到你圈中了<strong>「§3 后续排期」</strong>。要我帮你整理下周二评审的日程提醒和周五催签消息吗？';
       status = redactOn
         ? (en ? 'PRIVACY · 1 SECRET BLOCK REDACTED LOCALLY' : '隐私 · 同屏 1 处凭证已在本地物理涂黑')
         : (en ? 'WARNING · 1 SECRET BLOCK EXPOSED' : '警告 · 同屏 1 处凭证未遮挡');
       warn = !redactOn;
     } else {
-      msg = en ? 'You circled <strong>§1 Layout & contrast check (REVISE)</strong>: tighten the header and keep the instrument visible at 1280×800.'
-               : '看到你圈中了<strong>「§1 版式与对比度复核 · 待修改」</strong>：收紧顶栏高度，并让器物画面在 1280×800 内完整可见。';
+      msg = en ? 'You circled <strong>§1 Timeline & fee clause (CHECK)</strong>: 14 business days with two revisions. Want me to draft a polite holiday-extension question?'
+               : '看到你圈中了<strong>「§1 交付周期与报价条款 · 待核对」</strong>：14 个工作日含两轮修订。要我帮你拟一句确认节假日顺延的回复吗？';
       status = redactOn
         ? (en ? 'PRIVACY · 1 SECRET BLOCK REDACTED LOCALLY' : '隐私 · 同屏 1 处凭证已在本地物理涂黑')
         : (en ? 'WARNING · 1 SECRET BLOCK EXPOSED' : '警告 · 同屏 1 处凭证未遮挡');
@@ -2124,6 +2203,7 @@ dorazoom timeline --limit 5</code></pre>
     if (e.key.toLowerCase() === 'r') { e.preventDefault(); applyBeat(1); }
   });
 
+  darkMq.addEventListener('change', render);
   render();
 })();
   </script>
