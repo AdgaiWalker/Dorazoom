@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#090b10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
   <title>DoraZoom 技术支持</title>
   <meta name="description" content="DoraZoom 安装、升级、权限排查、AI Skill 自动注册与技术支持。">
   <link rel="canonical" href="https://dorazoom.goodloop.si/support/">
@@ -13,14 +13,15 @@
   <link rel="apple-touch-icon" href="../assets/dorazoom-icon.png?v=20261223">
   <style>
 :root {
-  --bg-light: #fbfbfd; --bg-dark: #090b10;
-  --surface-light: #f2f3f7; --surface-dark: #12151e;
-  --ink-light: #1d1d1f; --ink-dark: #f5f5f7;
-  --body-light: #3d4350; --body-dark: #cbd2df;
-  --muted-light: #5b616e; --muted-dark: #98a2b3;
-  --cobalt-light: #0a367e; --cobalt-dark: #6ea8ff;
-  --line-light: rgba(29, 29, 31, 0.10); --line-dark: rgba(255, 255, 255, 0.12);
-  --nav-bg-light: rgba(251, 251, 253, 0.84); --nav-bg-dark: rgba(9, 11, 16, 0.80);
+  --bg-light: #f4f1ea; --bg-dark: #111110;
+  --surface-light: #eae5d9; --surface-dark: #201f1c;
+  --ink-light: #161614; --ink-dark: #f0ece3;
+  --body-light: #36332d; --body-dark: #d1cbc0;
+  --muted-light: #5c5850; --muted-dark: #9e988d;
+  --cobalt-light: #0a367e; --cobalt-dark: #7aaeff;
+  --line-light: rgba(22, 22, 20, 0.16); --line-dark: rgba(240, 236, 227, 0.15);
+  --nav-bg-light: rgba(244, 241, 234, 0.90); --nav-bg-dark: rgba(17, 17, 16, 0.88);
+  --font-serif: "New York", "Iowan Old Style", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
 
   --bg: var(--bg-light); --surface: var(--surface-light);
   --ink: var(--ink-light); --body: var(--body-light); --muted: var(--muted-light);
@@ -63,11 +64,11 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
   background: var(--nav-bg);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-block-end: 1px solid var(--line);
+  border-block-end: 1.5px solid var(--ink);
 }
 .nav-inner, .wrap { width: min(100% - 40px, 820px); margin-inline: auto; }
 .nav-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font-weight: 660; font-size: 15px; letter-spacing: -0.025em; }
+.brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font-weight: 700; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; }
 .brand:hover { text-decoration: none; }
 .brand img { width: 24px; height: 24px; border-radius: 6px; display: block; }
 .nav-right { display: flex; align-items: center; gap: 16px; }
@@ -79,12 +80,12 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .lang-switch a[aria-current="true"] { color: var(--ink); font-weight: 620; text-decoration: underline; text-underline-offset: 4px; }
 .wrap { padding-block: 48px 80px; }
 .meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin: 0; }
-h1 { font-size: clamp(28px, 4vw, 38px); letter-spacing: -0.035em; line-height: 1.18; margin: 10px 0 12px; color: var(--ink); }
-h2 { font-size: 18px; letter-spacing: -0.02em; margin: 34px 0 10px; padding-top: 22px; border-block-start: 1px solid var(--line); color: var(--ink); }
+h1 { font-family: var(--font-serif); font-size: clamp(32px, 4.2vw, 44px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.18; margin: 10px 0 12px; color: var(--ink); }
+h2 { font-family: var(--font-serif); font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin: 34px 0 10px; padding-top: 22px; border-block-start: 1px solid var(--line); color: var(--ink); }
 p, li { color: var(--body); }
 ol { padding-inline-start: 20px; }
 li + li { margin-top: 6px; }
-code { font-family: var(--font-mono); font-size: 13px; background: var(--surface); padding: 2px 6px; border-radius: 5px; color: var(--ink); }
+code { font-family: var(--font-mono); font-size: 13px; background: var(--surface); padding: 2px 6px; border-radius: 2px; color: var(--ink); }
 pre { background: #10141e; color: #dce2ee; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; border: 1px solid rgba(255, 255, 255, 0.10); }
 pre code { background: none; padding: 0; color: inherit; }
 .doc-foot { margin-top: 48px; padding-top: 20px; border-block-start: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
