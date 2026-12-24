@@ -8,14 +8,7 @@
 [![Swift](https://img.shields.io/badge/Swift-6.0-F05138)](Package.swift)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<p align="center">
-  <img src="website/dist/assets/ai-result.png" alt="DoraZoom — 圈出重点、本地脱敏、一键智能裁切交给 AI" width="100%">
-</p>
-
 DoraZoom 是面向 macOS 14+ 的原生菜单栏屏幕缩放、圈画标注、本地隐私脱敏、截图 OCR、滚动长截图与教学录屏工具（Swift 6 + AppKit，零外部 SwiftPM 依赖）。
-
-- 官网与实时体验：[dorazoom.goodloop.si](https://dorazoom.goodloop.si/)
-- 法律与支持：[隐私政策](https://dorazoom.goodloop.si/privacy/) · [使用条款](https://dorazoom.goodloop.si/terms/) · [技术支持](https://dorazoom.goodloop.si/support/)
 
 ## 一步完成 AI 视觉协作
 

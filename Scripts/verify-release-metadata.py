@@ -26,10 +26,10 @@ assets = {f"{base}/download/{tag}/DoraZoom-{version}-macOS.{ext}" for ext in ("d
 assets.add(f"{base}/download/{tag}/DoraZoom-Extension-{version}.zip")
 assets.add(f"{base}/download/{tag}/SHA256SUMS.txt")
 release = f"{base}/tag/{tag}"
-for name in ("README.md", "website/dist/index.html", "website/dist/support/index.html"):
+for name in ("README.md",):
     text = (root / name).read_text(encoding="utf-8")
     links = set(re.findall(re.escape(base) + r'/(?:download|tag)/[^"\s)]+', text))
-    required = {release, f"{base}/download/{tag}/SHA256SUMS.txt"} if "/support/" in name else assets | {release}
+    required = assets | {release}
     if not required <= links or links - (assets | {release}):
         raise SystemExit(f"{name}: inconsistent {tag} release links: {sorted(links ^ required)}")
     versions = set(re.findall(r"DoraZoom(?: for Mac ·)? v?(\d+\.\d+\.\d+)", text, re.I))
@@ -52,4 +52,4 @@ if not re.search(r'^\s*sha256\s+"[0-9a-f]{64}"', cask_text, flags=re.M):
 
 if args.notes:
     args.notes.write_text(f"## DoraZoom {version}\n\n{notes}\n\n", encoding="utf-8")
-print(f"PASS: {tag} changelog, README, Cask and website downloads agree")
+print(f"PASS: {tag} changelog, README and Cask agree")
