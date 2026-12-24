@@ -7,17 +7,17 @@
   <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
   <title>DoraZoom 1.5.0 — 截一张，圈一笔，直接说给你的 AI</title>
-  <meta name="description" content="一件常驻 Mac 桌面的缩放、圈画、截屏与录屏工具。打开一次自动接入本机 AI，敏感信息在离开前物理涂黑。">
+  <meta name="description" content="macOS 缩放、圈画、截屏与录屏工具。打开一次自动接入本机 AI，敏感信息在传出前本地涂黑。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="DoraZoom 1.5.0 — 截一张，圈一笔，直接说给你的 AI">
-  <meta property="og:description" content="一件常驻 Mac 桌面的缩放、圈画、截屏与录屏工具。打开一次自动接入本机 AI，敏感信息在离开前物理涂黑。">
+  <meta property="og:description" content="macOS 缩放、圈画、截屏与录屏工具。打开一次自动接入本机 AI，敏感信息在传出前本地涂黑。">
   <meta property="og:url" content="https://dorazoom.goodloop.si/">
   <meta property="og:image" content="https://dorazoom.goodloop.si/assets/og-card.png">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="DoraZoom 1.5.0 — 截一张，圈一笔，直接说给你的 AI">
-  <meta name="twitter:description" content="一件常驻 Mac 桌面的缩放、圈画、截屏与录屏工具。打开一次自动接入本机 AI，敏感信息在离开前物理涂黑。">
+  <meta name="twitter:description" content="macOS 缩放、圈画、截屏与录屏工具。打开一次自动接入本机 AI，敏感信息在传出前本地涂黑。">
   <meta name="twitter:image" content="https://dorazoom.goodloop.si/assets/og-card.png">
   <link rel="canonical" href="https://dorazoom.goodloop.si/">
   <link rel="icon" href="assets/dorazoom-icon.png?v=20261223" type="image/png">
@@ -902,7 +902,7 @@ code, .mono { font-family: var(--font-mono); }
   letter-spacing: -0.024em;
   font-weight: 600;
   color: var(--ink);
-  max-width: 24ch;
+  max-width: 32ch;
 }
 .spread-sub {
   margin-top: 10px;
@@ -1288,9 +1288,9 @@ code, .mono { font-family: var(--font-mono); }
       </a>
       <div class="nav-right">
         <nav class="folio-nav" aria-label="章节导航" data-i18n-attr="aria-label:nav_aria">
-          <a href="#instrument" data-i18n="nav_01">01 器物</a>
-          <a href="#compare" data-i18n="nav_02">02 对照</a>
-          <a href="#editions" data-i18n="nav_03">03 获取</a>
+          <a href="#features" data-i18n="nav_01">01 功能</a>
+          <a href="#compare" data-i18n="nav_02">02 对比</a>
+          <a href="#download" data-i18n="nav_03">03 下载</a>
         </nav>
         <div class="lang-switch" role="group" aria-label="Language">
           <a href="?lang=zh" data-language="zh" lang="zh-CN" aria-current="true">中</a>
@@ -1306,9 +1306,9 @@ code, .mono { font-family: var(--font-mono); }
     <section class="opening-spread" aria-labelledby="hero-title">
       <div class="lead-col">
         <div class="lead-top">
-          <p class="kicker" data-i18n="kicker">1.5.0 · MACOS 14+ · 桌边光学文具</p>
+          <p class="kicker" data-i18n="kicker">1.5.0 · MACOS 14+ · 截屏与 AI 标注</p>
           <h1 id="hero-title" data-i18n-html="hero_title">截一张，<br><span class="proof-ring">圈一笔<svg viewBox="0 0 180 76" preserveAspectRatio="none" aria-hidden="true"><path d="M158 14C126 1 32 4 12 26-6 48 28 69 102 68 156 67 177 44 157 22 141 7 92 7 50 15"/></svg></span>，<br>直接说给你的 AI。</h1>
-          <p class="deck" data-i18n="deck">常驻 Mac 的缩放、圈画、截屏与录屏工具。打开一次自动接入本机 AI，敏感信息物理涂黑。</p>
+          <p class="deck" data-i18n="deck">常驻 Mac 的缩放、圈画、截屏与录屏工具。打开一次自动接入本机 AI，敏感信息在传出前本地涂黑。</p>
 
           <div class="action-block">
             <a id="primary-cta" class="btn-press ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.dmg">
@@ -1329,7 +1329,7 @@ code, .mono { font-family: var(--font-mono); }
       <div class="plate-col" id="demo">
         <figure class="archival-plate" data-video-slot="assets/demo.mp4">
           <figcaption class="plate-head">
-            <span data-i18n="plate_folio">FIG. 01 — 提案校样</span>
+            <span data-i18n="plate_folio">交互演示 · 点击段落或拖拽画圈</span>
             <div class="plate-controls">
               <button type="button" class="plate-toggle" id="toggle-redact" aria-pressed="true" data-i18n="redact_on">涂黑：开</button>
               <button type="button" class="plate-reset" id="reset-mark" data-i18n="reset_mark">重置</button>
@@ -1347,8 +1347,8 @@ code, .mono { font-family: var(--font-mono); }
               <span class="crop crop-br" aria-hidden="true"></span>
 
               <div class="ps-head">
-                <span class="ps-title" data-i18n="ps_title">合作提案校样 · Q2 预算核对</span>
-                <span>01 / 01</span>
+                <span class="ps-title" data-i18n="ps_title">项目文档示例 · Q2 预算</span>
+                <span data-i18n="ps_badge">示例</span>
               </div>
 
               <div class="proof-sec" id="sec-1" data-section="1">
@@ -1366,8 +1366,8 @@ code, .mono { font-family: var(--font-mono); }
                   <span class="sec-status" id="sec2-status" data-i18n="s2_safe">0 明文</span>
                 </div>
                 <div class="redact-row">
-                  <div class="redact-bar ink-target" id="target-2" data-i18n="s2_bar_on">本地物理涂黑</div>
-                  <span class="redact-cap" id="redact-cap" data-i18n="s2_cap_on">已抹除</span>
+                  <div class="redact-bar ink-target" id="target-2" data-i18n="s2_bar_on">本地涂黑</div>
+                  <span class="redact-cap" id="redact-cap" data-i18n="s2_cap_on">已遮盖</span>
                 </div>
               </div>
 
@@ -1379,7 +1379,7 @@ code, .mono { font-family: var(--font-mono); }
               </div>
             </div>
 
-            <canvas id="ink-canvas" class="ink-canvas" tabindex="0" aria-label="可交互校样：点击段落或拖拽画红圈" data-i18n-attr="aria-label:canvas_aria"></canvas>
+            <canvas id="ink-canvas" class="ink-canvas" tabindex="0" aria-label="可交互演示：点击段落或拖拽画红圈" data-i18n-attr="aria-label:canvas_aria"></canvas>
           </div>
 
           <div class="plate-transcript">
@@ -1416,10 +1416,10 @@ code, .mono { font-family: var(--font-mono); }
       </div>
     </section>
 
-    <!-- SPREAD 02: 3-COLUMN INSTRUMENT ANATOMY -->
-    <section class="spread" id="instrument" aria-labelledby="instrument-title">
-      <p class="folio-label">01 — THE INSTRUMENT</p>
-      <h2 class="spread-title" id="instrument-title" data-i18n="s2_title">顺手的桌边器物。</h2>
+    <!-- SPREAD 02: 3-COLUMN FEATURES -->
+    <section class="spread" id="features" aria-labelledby="features-title">
+      <p class="folio-label">01 — FEATURES</p>
+      <h2 class="spread-title" id="features-title" data-i18n="s2_title">不接 AI 时，也是完整的 Mac 截屏工具。</h2>
 
       <div class="anatomy-grid">
         <article class="anatomy-col">
@@ -1435,7 +1435,7 @@ code, .mono { font-family: var(--font-mono); }
               <line x1="126" y1="46" x2="168" y2="46" stroke="currentColor" stroke-width="1" opacity="0.45"/>
             </svg>
           </div>
-          <h3 data-i18n="c1_t">放大与红笔</h3>
+          <h3 data-i18n="c1_t">放大与标注</h3>
           <span class="anatomy-spec">Control+1 · Control+4 · Control+2</span>
           <p data-i18n="c1_p">静态/实时放大、红圈、箭头、高亮与白板。</p>
         </article>
@@ -1453,7 +1453,7 @@ code, .mono { font-family: var(--font-mono); }
           </div>
           <h3 data-i18n="c2_t">截屏与录屏</h3>
           <span class="anatomy-spec">Control+6 · Control+5</span>
-          <p data-i18n="c2_p">秒截、长图、文字识别与原生录屏。</p>
+          <p data-i18n="c2_p">区域与窗口截图、长图、文字识别与录屏。</p>
         </article>
 
         <article class="anatomy-col">
@@ -1470,7 +1470,7 @@ code, .mono { font-family: var(--font-mono); }
           </div>
           <h3 data-i18n="c3_t">本地涂黑</h3>
           <span class="anatomy-spec" data-i18n="c3_k">10 语言 · Apple 公证</span>
-          <p data-i18n="c3_p">自动抹除密钥与电话，无后台录屏。</p>
+          <p data-i18n="c3_p">自动涂黑密钥与电话，无后台录屏。</p>
         </article>
       </div>
     </section>
@@ -1521,20 +1521,20 @@ code, .mono { font-family: var(--font-mono); }
       <p class="trademark-note" data-i18n="trademark_note">注：第三方名称与商标归各自所有者所有；DoraZoom 为独立开源项目，与上述厂商无关联。</p>
     </section>
 
-    <!-- SPREAD 04: EDITIONS & COLLAPSED APPENDIX -->
-    <section class="editions-spread" id="editions" aria-labelledby="editions-title">
-      <p class="folio-label">03 — EDITIONS</p>
-      <h2 class="spread-title" id="editions-title" data-i18n="editions_title">获取 DoraZoom</h2>
+    <!-- SPREAD 04: DOWNLOAD & COLLAPSED DETAILS -->
+    <section class="editions-spread" id="download" aria-labelledby="download-title">
+      <p class="folio-label">03 — DOWNLOAD</p>
+      <h2 class="spread-title" id="download-title" data-i18n="editions_title">下载 DoraZoom</h2>
 
       <div class="editions-grid">
         <div class="edition">
-          <span class="edition-label">EDITION A</span>
+          <span class="edition-label" data-i18n="ch1_label">直接下载</span>
           <h3 data-i18n="ch1_t">直接下载（macOS 14+）</h3>
           <p data-i18n="ch1_d">免费 MIT 开源，Apple 签名公证，支持 Apple 芯片与 Intel Mac。</p>
           <a class="edition-action" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/DoraZoom-1.5.0-macOS.dmg" data-i18n="ch1_btn">下载 DMG · 1.5.0 · 6.9 MB</a>
         </div>
         <div class="edition">
-          <span class="edition-label quiet">EDITION B</span>
+          <span class="edition-label quiet">APP STORE</span>
           <h3>Mac App Store</h3>
           <p data-i18n="ch2_d">沙盒分发版，含缩放、圈画、文字识别、长图、录屏与隐私遮挡。</p>
           <span class="edition-status" data-i18n="ch2_status">即将上线</span>
@@ -1543,7 +1543,7 @@ code, .mono { font-family: var(--font-mono); }
 
       <details class="appendix" id="more-options">
         <summary>
-          <span data-i18n="more_summary">附录 · 实测数据、其他安装包与开放协议</span>
+          <span data-i18n="more_summary">实测数据、其他安装包与开放协议</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </summary>
         <div class="appendix-body">
@@ -1565,7 +1565,7 @@ code, .mono { font-family: var(--font-mono); }
             </div>
             <div>
               <div class="metric-val ux-tabular" data-i18n="m4_v">0 泄露</div>
-              <div class="metric-label" data-i18n="m4_t">Display P3 物理涂黑</div>
+              <div class="metric-label" data-i18n="m4_t">Display P3 本地涂黑</div>
               <div class="metric-note" data-i18n="m4_d">修复 SF Mono 0→Ø 识别绕过，二次 OCR 0 残余，权限 0700 / 0600。</div>
             </div>
           </div>
@@ -1607,24 +1607,25 @@ code, .mono { font-family: var(--font-mono); }
 
   const EN = {
     meta_title: 'DoraZoom 1.5.0 — Snip once. Circle it. Tell your AI.',
-    meta_desc: 'A quiet macOS tool for zooming, circling, capturing, and recording — wired to your local AI with on-device redaction.',
+    meta_desc: 'macOS app for zooming, circling, capturing, and recording. Auto-connects to local AI and blacks out sensitive info on device.',
     skip: 'Skip to download',
     brand_aria: 'DoraZoom home',
     nav_aria: 'Section navigation',
-    nav_01: '01 Tool',
+    nav_01: '01 Features',
     nav_02: '02 Compare',
-    nav_03: '03 Get',
-    kicker: '1.5.0 · MACOS 14+ · DESK INSTRUMENT',
+    nav_03: '03 Download',
+    kicker: '1.5.0 · MACOS 14+ · SCREEN CAPTURE FOR AI',
     hero_title: 'Snip once.<br><span class="proof-ring">Circle it.<svg viewBox="0 0 180 76" preserveAspectRatio="none" aria-hidden="true"><path d="M158 14C126 1 32 4 12 26-6 48 28 69 102 68 156 67 177 44 157 22 141 7 92 7 50 15"/></svg></span><br>Tell your AI.',
-    deck: 'A quiet macOS tool for zoom, red-pen circles, snips, and recording. Auto-connects to local AI with on-device redaction.',
+    deck: 'macOS app for zoom, annotation, capture, and recording. Auto-connects to local AI and blacks out sensitive info locally.',
     cta_main: 'Download macOS',
     btn_start: 'Install & start',
     compat_cap: 'Auto-connects on launch',
-    plate_folio: 'FIG. 01 — PROOF SHEET',
+    plate_folio: 'INTERACTIVE DEMO · CLICK OR DRAG',
     redact_on: 'Redact: On',
     redact_off: 'Redact: Off',
     reset_mark: 'Reset',
-    ps_title: 'PROPOSAL PROOF · Q2 BUDGET',
+    ps_title: 'SAMPLE DOCUMENT · Q2 BUDGET',
+    ps_badge: 'DEMO',
     s1_h: '§1 Delivery & fee',
     s1_stamp: 'CHECK',
     s1_q: '“Phase 1 delivers in 14 business days with two revisions.”',
@@ -1633,11 +1634,11 @@ code, .mono { font-family: var(--font-mono); }
     s2_safe: '0 RAW',
     s2_exposed: 'EXPOSED',
     s2_bar_on: 'REDACTED LOCALLY',
-    s2_cap_on: 'Stripped',
+    s2_cap_on: 'Redacted',
     s2_cap_off: 'Unredacted',
     s3_h: '§3 Milestones',
     s3_q: 'Review Tue 3 PM; sign-off before Friday.',
-    canvas_aria: 'Interactive proof sheet: click a section or drag to circle',
+    canvas_aria: 'Interactive demo: click a section or drag to circle',
     voice_tag: 'Prompt',
     voice_cmd: '“Check my latest screenshot.”',
     start_ready: 'No terminal needed — 3 steps',
@@ -1649,14 +1650,14 @@ code, .mono { font-family: var(--font-mono); }
     copy: 'Copy',
     copied: 'Copied',
     copy_failed: 'Failed',
-    s2_title: 'A quiet desk tool first.',
-    c1_t: 'Loupe & Red Pen',
-    c1_p: 'Static or live zoom, red circles, arrows, whiteboard.',
+    s2_title: 'A complete Mac capture tool on its own.',
+    c1_t: 'Zoom & Annotate',
+    c1_p: 'Static or live zoom, circles, arrows, highlight, whiteboard.',
     c2_t: 'Capture & Record',
-    c2_p: 'Snips, scrolling shots, text read, native recording.',
+    c2_p: 'Region/window capture, scrolling shots, text read, recording.',
     c3_t: 'Local Redaction',
     c3_k: '10 Languages · Notarized',
-    c3_p: 'Masks keys and contacts locally. No 24/7 recording.',
+    c3_p: 'Blacks out keys and contacts locally. No 24/7 recording.',
     compare_title: 'How it compares',
     anti_persona: 'Only send screenshots to coworkers? <code>⌘⇧4</code> is enough.',
     compare_caption: 'Comparison of DoraZoom 1.5.0 and similar tools',
@@ -1680,13 +1681,14 @@ code, .mono { font-family: var(--font-mono); }
     r3_ai: '24/7 indexing',
     r3_zoom: 'On demand',
     trademark_note: 'Note: Third-party names and trademarks belong to their owners. DoraZoom is independent open source.',
-    editions_title: 'Get DoraZoom',
+    editions_title: 'Download DoraZoom',
+    ch1_label: 'DIRECT',
     ch1_t: 'Direct Download (macOS 14+)',
     ch1_d: 'Free MIT build, Apple notarized, Apple silicon & Intel.',
     ch1_btn: 'Download DMG · 1.5.0 · 6.9 MB',
-    ch2_d: 'Sandboxed build with zoom, red pen, text read, recording & redaction.',
+    ch2_d: 'Sandboxed build with zoom, annotation, text read, recording & redaction.',
     ch2_status: 'Coming soon',
-    more_summary: 'Appendix · Benchmarks, other builds & protocol',
+    more_summary: 'Benchmarks, other builds & protocol',
     m1_t: 'MCP configs & listening ports',
     m1_d: '5,200+ lines of MCP/HTTP removed. Zero Node.js dependency or daemon.',
     m2_t: 'Local timeline read latency',
@@ -1694,7 +1696,7 @@ code, .mono { font-family: var(--font-mono); }
     m3_t: 'Blinded 70-skill trigger test',
     m3_d: '100% hit on explicit/implicit prompts, zero false positives.',
     m4_v: '0 leaks',
-    m4_t: 'Display P3 physical blackout',
+    m4_t: 'Display P3 local blackout',
     m4_d: 'Fixed SF Mono 0→Ø bypass; 0 residual secrets on re-OCR, 0700 / 0600 perms.',
     asset_zip: 'ZIP Archive',
     asset_ext: 'Chrome Extension',
@@ -1882,8 +1884,8 @@ code, .mono { font-family: var(--font-mono); }
     sec2Status.textContent = redactOn ? tr('s2_safe', '0 明文') : tr('s2_exposed', '明文可见');
     sec2Status.classList.toggle('warn', !redactOn);
     target2.classList.toggle('exposed', !redactOn);
-    target2.textContent = redactOn ? tr('s2_bar_on', '本地物理涂黑') : demoSecret();
-    redactCap.textContent = redactOn ? tr('s2_cap_on', '已抹除') : tr('s2_cap_off', '未遮挡');
+    target2.textContent = redactOn ? tr('s2_bar_on', '本地涂黑') : demoSecret();
+    redactCap.textContent = redactOn ? tr('s2_cap_on', '已遮盖') : tr('s2_cap_off', '未遮挡');
     redactCap.classList.toggle('warn', !redactOn);
   }
 
@@ -1993,8 +1995,8 @@ code, .mono { font-family: var(--font-mono); }
     if (activeSection === 2) {
       if (redactOn) {
         msg = en
-          ? 'That block was <strong>physically blacked out locally</strong>. I will not guess hidden text.'
-          : '你圈中的区域已在本地<strong>物理涂黑</strong>，不会猜测隐藏内容。';
+          ? 'That block was <strong>blacked out locally</strong>. The AI cannot read or guess hidden text.'
+          : '你圈中的区域已在本地<strong>涂黑</strong>，AI 看不到明文，也不会猜测隐藏内容。';
         status = en ? 'VERIFIED · 0 RAW BYTES' : '已核验 · 0 字节明文';
       } else {
         msg = en

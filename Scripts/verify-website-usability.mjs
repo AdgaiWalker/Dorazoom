@@ -405,7 +405,7 @@ async function run() {
       for (const secret of ['sk_live', '138', '4c2e']) {
         assert(!onState.body.includes(secret), `Secret fragment "${secret}" leaked in redacted DOM`);
       }
-      assert(onState.reply.includes('物理涂黑') || onState.reply.includes('不会猜测'), `Missing refusal copy: ${onState.reply}`);
+      assert(onState.reply.includes('涂黑') && onState.reply.includes('不会猜测'), `Missing refusal copy: ${onState.reply}`);
 
       await cdp.eval(`document.getElementById('toggle-redact').click()`);
       const offState = await cdp.eval(`({
@@ -580,9 +580,25 @@ async function run() {
         const match = txt.match(emojiRe);
         assert(!match, `Emoji found in ${rel}: ${match?.[0]}`);
       }
+      const bannedMetaphors = ['器物', '文具', '校样', '红笔', '附录', 'instrument', 'loupe', 'proof sheet', 'proposal proof', 'red pen', 'appendix'];
+      for (const lang of ['zh', 'en']) {
+        await cdp.navigate(`${baseUrl}/?lang=${lang}`);
+        const checkMeta = await cdp.eval(`(() => {
+          const clone = document.body.cloneNode(true);
+          clone.querySelectorAll('details, [hidden], script, style').forEach((n) => n.remove());
+          const bodyText = (clone.textContent || '').replace(/\\s+/g, ' ').trim();
+          const title = document.title || '';
+          const desc = document.querySelector('meta[name="description"]')?.getAttribute('content') || '';
+          return (bodyText + ' ' + title + ' ' + desc).toLowerCase();
+        })()`);
+        for (const tok of bannedMetaphors) {
+          assert(!checkMeta.includes(tok.toLowerCase()), `Metaphor "${tok}" leaked in ${lang} copy/metadata`);
+        }
+      }
+      await cdp.navigate(`${baseUrl}/?lang=zh`);
       assert(badResponses.length === 0, `HTTP >= 400 responses: ${JSON.stringify(badResponses)}`);
       assert(consoleErrors.length === 0, `Console errors: ${JSON.stringify(consoleErrors)}`);
-      return `${m.btnCount} buttons, ${m.noSpace} visible chars (ZH), 0 jargon/emoji/404`;
+      return `${m.btnCount} buttons, ${m.noSpace} visible chars (ZH), 0 jargon/metaphor/emoji/404`;
     });
 
     // T12: Release metadata & legal brand guard
