@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN" data-page="support">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>DoraZoom 技术支持</title>
+  <meta name="description" content="DoraZoom 安装升级、本机 AI Skill 核验与问题反馈渠道。">
+  <link rel="icon" href="../assets/dorazoom-icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/dorazoom-icon.png">
+  <link rel="stylesheet" href="../styles.css?v=13">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="../">
+        <img src="../assets/dorazoom-icon.png" width="24" height="24" alt="">
+        <span>DoraZoom</span>
+      </a>
+      <nav class="topbar-nav" aria-label="页面导航" data-i18n-aria="nav_aria">
+        <a class="nav-link" href="../" data-i18n="nav_home">首页</a>
+        <a class="nav-link" href="../privacy/" data-i18n="nav_privacy">隐私</a>
+        <a class="nav-link" href="../terms/" data-i18n="nav_terms">条款</a>
+        <a class="nav-link" href="./" aria-current="page" data-i18n="nav_support">支持</a>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang-btn="zh" aria-pressed="true">中</button>
+          <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="false">EN</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="doc-wrap prose">
+    <p class="doc-meta ux-tabular" data-tabular data-i18n="meta">更新日期：2026-12-24 · v1.5.0</p>
+    <h1 data-i18n="h1">技术支持</h1>
+    <p class="lead" data-i18n-html="lead">请发邮件至 <a href="mailto:praxiswalker@outlook.com">praxiswalker@outlook.com</a> 或在 <a href="https://github.com/AdgaiWalker/Dorazoom/issues">GitHub Issues</a> 提交反馈（附 macOS 版本、DoraZoom 版本与复现步骤，请勿附带密码、密钥明文或未脱敏截图）。安全漏洞请通过 <a href="https://github.com/AdgaiWalker/Dorazoom/security">GitHub Security Advisories</a> 私密上报。</p>
+
+    <h2 data-i18n="s1_t">安装与版本升级</h2>
+    <ul class="ux-tabular" data-tabular>
+      <li data-i18n-html="l0"><strong>首次使用：</strong>安装后点击屏幕右上角菜单栏 DoraZoom 图标，即可直接区域截屏、屏幕圈画或修改顺手的快捷键。</li>
+      <li data-i18n-html="l1">Homebrew 安装或升级：<code>brew install --cask AdgaiWalker/tap/dorazoom</code></li>
+      <li data-i18n-html="l2">或从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0">GitHub Releases (v1.5.0)</a> 下载 DMG / ZIP 拖入「应用程序」，并核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 校验值</a>。</li>
+      <li data-i18n-html="l3"><strong>从 v1.4.0 及更早版本升级：</strong>请通过 DMG / ZIP 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 手动覆盖升级一次，之后应用内自动更新即恢复正常。</li>
+    </ul>
+
+    <h2 data-i18n="s2_t">核验本机 AI Skill 与时间线状态</h2>
+    <p class="ux-tabular" data-tabular data-i18n-html="s2_p1">打开 <strong>DoraZoom.app</strong> 一次即可静默向已安装的 9 款 AI 工具注册本地 Skill 与 <code>~/.local/bin/dorazoom</code> 软链。可在终端自检：</p>
+    <pre class="ux-tabular" data-tabular><code>dorazoom doctor
+dorazoom skills status
+dorazoom timeline --limit 5</code></pre>
+    <p data-i18n-html="s2_p2">开放时间线写入协议详见 <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/docs/PERSONAL_CONTEXT_PROTOCOL.md">PERSONAL_CONTEXT_PROTOCOL.md</a>。</p>
+
+    <h2 data-i18n="s3_t">核验与答疑</h2>
+    <p data-i18n-html="q1"><strong>如何确认 Claude Code / Cursor 已经接通 DoraZoom？</strong><br>运行 <code>dorazoom doctor</code> 或 <code>dorazoom skills status</code>，看到对应工具状态为 <code>created</code> / <code>up_to_date</code> 即表示已就绪。</p>
+    <p class="ux-tabular" data-tabular data-i18n-html="q2"><strong>截图、OCR 与时间线会上传云端吗？</strong><br>不会，默认全部在本机处理（零遥测、零监听端口）；仅主动按 <code>Command+Shift+L</code> 时才会生成 7 天自动销毁的分享短链。</p>
+  </main>
+
+  <hr class="hairline">
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span data-i18n="foot_copy">DoraZoom · 未然界域科技工作室</span>
+      <a class="text-link" href="../" data-i18n="foot_home">返回首页</a>
+    </div>
+  </footer>
+
+  <script src="../app.js?v=11" defer></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN" data-page="privacy">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>DoraZoom 隐私政策</title>
+  <meta name="description" content="DoraZoom 本地屏幕时间线、自动隐私脱敏、可选分享短链与系统权限说明。">
+  <link rel="icon" href="../assets/dorazoom-icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/dorazoom-icon.png">
+  <link rel="stylesheet" href="../styles.css?v=13">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="../">
+        <img src="../assets/dorazoom-icon.png" width="24" height="24" alt="">
+        <span>DoraZoom</span>
+      </a>
+      <nav class="topbar-nav" aria-label="页面导航" data-i18n-aria="nav_aria">
+        <a class="nav-link" href="../" data-i18n="nav_home">首页</a>
+        <a class="nav-link" href="./" aria-current="page" data-i18n="nav_privacy">隐私</a>
+        <a class="nav-link" href="../terms/" data-i18n="nav_terms">条款</a>
+        <a class="nav-link" href="../support/" data-i18n="nav_support">支持</a>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang-btn="zh" aria-pressed="true">中</button>
+          <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="false">EN</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="doc-wrap prose">
+    <p class="doc-meta ux-tabular" data-tabular data-i18n="meta">更新日期：2026-12-24 · v1.5.0</p>
+    <h1 data-i18n="h1">隐私政策</h1>
+    <p class="lead" data-i18n="lead">DoraZoom 是一款本地优先的 macOS 视觉上下文与标注工具。无需账号，无广告、无跨应用跟踪、无云端推理或第三方分析 SDK。</p>
+
+    <h2 data-i18n="s1_t">默认全本机处理</h2>
+    <p data-i18n="s1_p">截图、圈画标注、本机文字识别（Vision OCR）、敏感信息涂黑与屏幕录制均在你的 Mac 本机完成。未经你主动触发分享，不会向服务器上传任何画面或文字。</p>
+
+    <h2 data-i18n="s2_t">本地时间线、AI Skill 与读取留痕（独立直装版）</h2>
+    <p class="ux-tabular" data-tabular data-i18n-html="s2_p1">官网/GitHub 独立直装版默认开启本地交互时间线与 AI Skill 自动注册（零后台静默监控、零 MCP 服务、零常驻 HTTP 监听端口）。仅在你主动触发 <code>Control+6</code> 区域截图、<code>Control+2</code> 圈画或外部本地工具按开放协议以 POSIX <code>O_APPEND</code> 追加事件时，才向 <code>~/.personal-context/events.jsonl</code>（目录 <code>0700</code>、文件 <code>0600</code>）写入记录，并将自动涂黑敏感区域后的 PNG 存入 <code>~/.dorazoom/handoff/</code>（最多保留 20 张）。</p>
+    <p class="ux-tabular" data-tabular data-i18n-html="s2_p2">写前与读前均执行 6 类常见敏感信息脱敏（API Key、JWT、私钥、凭据赋值、邮箱、手机号）并屏蔽 8 类常见密码管理器（Display P3 Fail-Closed 兜底）。每次本地 CLI 读取（<code>dorazoom skill</code> / <code>latest</code> / <code>timeline</code>）均记入 <code>audit.jsonl</code>。你可随时在「设置 -&gt; 高级」关闭记录、清空本地数据或卸载托管 <code>SKILL.md</code> 与 <code>~/.local/bin/dorazoom</code> 软链。Mac App Store 沙盒版在编译期不含该模块。</p>
+
+    <h2 data-i18n="s3_t">可选的 7 天自动销毁分享链接</h2>
+    <p class="ux-tabular" data-tabular data-i18n-html="s3_p">仅当你主动按下 <code>Command+Shift+L</code> 生成分享链时，处理后的单张图片才会上传至 <code>s.dorazoom.iwalk.pro</code> 并生成默认 7 天后自动销毁的短链。服务端仅保存删除令牌的 SHA-256 哈希值，你可随时凭令牌撤销删除。</p>
+
+    <h2 data-i18n="s4_t">系统权限</h2>
+    <ul>
+      <li data-i18n-html="p1"><strong>屏幕录制</strong>：用于屏幕圈画、截图、缩放与录屏。</li>
+      <li data-i18n-html="p2"><strong>辅助功能 / 输入监控（可选）</strong>：用于全局快捷键监听与按键提示。</li>
+      <li data-i18n-html="p3"><strong>麦克风 / 摄像头（可选）</strong>：仅在主动开启配音或画中画录制时请求。</li>
+    </ul>
+
+    <h2 data-i18n="s5_t">联系我们</h2>
+    <p data-i18n-html="s5_p">如有隐私相关问题，请致信 <a href="mailto:praxiswalker@outlook.com">praxiswalker@outlook.com</a>。</p>
+  </main>
+
+  <hr class="hairline">
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span data-i18n="foot_copy">DoraZoom · 未然界域科技工作室</span>
+      <a class="text-link" href="../" data-i18n="foot_home">返回首页</a>
+    </div>
+  </footer>
+
+  <script src="../app.js?v=11" defer></script>
+</body>
+</html>
