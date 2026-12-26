@@ -4,7 +4,7 @@ import Foundation
 /// Product version metadata shared by the headless CLI and context library.
 public enum DoraZoomContextInfo {
     public static let productName = "DoraZoom"
-    public static let compiledVersion = "1.5.0"
+    public static let compiledVersion = "1.0.0"
 
     /// Honors `HOME` when explicitly overridden (for sandboxed CLI/test isolation),
     /// falling back to `FileManager.default.homeDirectoryForCurrentUser`.

@@ -91,7 +91,7 @@ Copy-ready list:
 | App name | 27| 30 | Pass |
 | Subtitle | 27| 30 | Pass |
 | Promotional text | 168| 170 | Pass |
-| Description | 1,292| 4,000 | Pass |
+| Description | 1,296| 4,000 | Pass |
 | Keywords | 93| 100 | Pass |
 | What's New | 212| 4,000 | Pass |
 

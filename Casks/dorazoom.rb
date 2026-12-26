@@ -1,11 +1,11 @@
 cask "dorazoom" do
-  version "1.5.0"
+  version "1.0.0"
   sha256 "551702922087164c74221ec2e33c314e97856686beb24232866c50dc0e312a7f"
 
   url "https://github.com/AdgaiWalker/Dorazoom/releases/download/v#{version}/DoraZoom-#{version}-macOS.dmg"
   name "DoraZoom"
   desc "Native macOS screen zoom, annotation, OCR screenshot, and recording tool"
-  homepage "https://github.com/AdgaiWalker/Dorazoom"
+  homepage "https://dorazoom.goodloop.si/"
 
   livecheck do
     url :url

@@ -5,15 +5,51 @@
     home: {
       zh: {
         title: 'DoraZoom — 你只管截，AI 自己顺着看',
-        desc: '不用来回贴图，不用从头解释。',
+        desc: '发给 AI 免贴图，发给人一条链，攒久了还能帮你复盘。',
         nav_aria: '站点导航',
         nav_support: '支持',
         h1: '你只管截，AI 自己顺着看。',
-        pain: '不用来回贴图，不用从头解释。',
+        pain: '发给 AI 免贴图，发给人一条链，攒久了还能帮你复盘。',
         cta_mac: '下载 Mac 版',
         mobile_gh: '在 GitHub 收藏',
         hero_meta_prefix: 'macOS 14+ · 打开即接通',
         hero_meta_suffix: '等 9 款本机 AI · 免费开源',
+        showcase_aria: '截完之后的三条去路',
+        tablist_aria: '截图流转时间轴',
+        tab_1s_time: '1 秒',
+        tab_1s_label: '发给人',
+        tab_5m_time: '5 分钟',
+        tab_5m_label: '给 AI',
+        tab_1m_time: '1 个月',
+        tab_1m_label: '复盘自己',
+        p1s_img_alt: 'DoraZoom 真实红箭头标注截图',
+        p1s_cap: '真实圈画截图 · 本机自动脱敏 6 类密钥与手机号',
+        p1s_step: '截完顺手一按，短链直接进剪贴板',
+        p1s_link_aria: '示例分享短链',
+        p1s_open: '点开即看',
+        p1s_foot: '不发原图文件 · 默认 7 天后自动销毁 · 随时凭令牌撤回',
+        p5m_prompt: '帮我识别最近的 5 张截图，顺着指出哪里要改',
+        p5m_hint: '零贴图 · 读 ~/.dorazoom/handoff/',
+        p5m_strip_aria: '最近自动串联的真实截图序列',
+        p5m_shot1_alt: 'DoraZoom 红框标出顶栏图标',
+        p5m_shot1: '01 · 红框标出顶栏入口',
+        p5m_shot2_alt: 'DoraZoom 红箭头指向插件运行次数',
+        p5m_shot2: '02 · 箭头指向插件计数',
+        p5m_shot3_alt: 'DoraZoom 红框标出函数最小值区间',
+        p5m_shot3: '03 · 框出函数最小值区',
+        p5m_more: '按时间接续 · 最多留 20 幕',
+        p5m_ans_head: 'AI 顺着读完最近 5 幕（已自动脱敏）',
+        p5m_ans_1: '<strong>01–02</strong> 已定位红框顶栏图标与 <code>$vibe-flow</code> 计数列，可直接统一间距与对齐。',
+        p5m_ans_2: '<strong>03</strong> 红框区间 <code>[-1, 1]</code> 内 <code>f(x) = |x-1| + |x+1|</code> 恒取最小值 <code>2</code>，直接选 <code>C</code>。',
+        p1m_prompt: '帮我看看近一个月我都干了什么',
+        p1m_hint: '读 ~/.personal-context/events.jsonl',
+        p1m_r1_topic: '界面方案与落地页交互打磨',
+        p1m_r1_meta: '24 次圈画 · Safari / Figma / Xcode',
+        p1m_r2_topic: '定位构建报错与接口回归问题',
+        p1m_r2_meta: '19 次截屏 · Terminal / Cursor',
+        p1m_r3_topic: '整理发版文档与线上复盘记录',
+        p1m_r3_meta: '14 次归档 · Notes / Claude Code',
+        p1m_foot: '仅主动截屏或圈画才本机落盘（0600 权限）· 屏蔽 8 类密码管理器 · 零云端上传 · 随时清空',
         foot_copy: 'DoraZoom · 未然界域科技工作室',
         foot_privacy: '隐私政策',
         foot_terms: '使用条款',
@@ -21,15 +57,51 @@
       },
       en: {
         title: 'DoraZoom — Just capture. Your AI follows along.',
-        desc: 'No pasting screenshots. No re-explaining.',
+        desc: 'No pasting to AI. One link to share. Weeks of context on demand.',
         nav_aria: 'Site navigation',
         nav_support: 'Support',
         h1: 'Just capture. Your AI follows along.',
-        pain: 'No pasting screenshots. No re-explaining.',
+        pain: 'No pasting to AI. One link to share. Weeks of context on demand.',
         cta_mac: 'Download for Mac',
         mobile_gh: 'Star on GitHub',
         hero_meta_prefix: 'macOS 14+ · Auto-connects',
         hero_meta_suffix: '& 9 local AI tools · Free & Open Source',
+        showcase_aria: 'Three ways every capture keeps working',
+        tablist_aria: 'Capture flow timeline',
+        tab_1s_time: '1 sec',
+        tab_1s_label: 'Share',
+        tab_5m_time: '5 min',
+        tab_5m_label: 'Ask AI',
+        tab_1m_time: '1 month',
+        tab_1m_label: 'Review',
+        p1s_img_alt: 'Real DoraZoom screenshot with a red arrow callout',
+        p1s_cap: 'Real marked capture · 6 secret classes redacted on-device',
+        p1s_step: 'One press copies a short link to your clipboard',
+        p1s_link_aria: 'Example share link',
+        p1s_open: 'Opens anywhere',
+        p1s_foot: 'No raw PNG attachments · Auto-expires in 7 days · Revoke anytime',
+        p5m_prompt: 'Read my last 5 screenshots and point out what to fix',
+        p5m_hint: 'Zero paste · reads ~/.dorazoom/handoff/',
+        p5m_strip_aria: 'Recent sequence of real DoraZoom captures',
+        p5m_shot1_alt: 'DoraZoom red box highlighting a top navbar icon',
+        p5m_shot1: '01 · Boxed nav icon',
+        p5m_shot2_alt: 'DoraZoom red arrow pointing to plugin run count',
+        p5m_shot2: '02 · Pointed to run count',
+        p5m_shot3_alt: 'DoraZoom red box around function minimum segment',
+        p5m_shot3: '03 · Boxed curve minimum',
+        p5m_more: 'In sequence · up to 20 kept',
+        p5m_ans_head: 'AI read the last 5 captures in order (auto-redacted)',
+        p5m_ans_1: '<strong>01–02</strong> Located the boxed navbar icon and <code>$vibe-flow</code> count column to align spacing together.',
+        p5m_ans_2: '<strong>03</strong> Inside the boxed interval <code>[-1, 1]</code>, <code>f(x) = |x-1| + |x+1|</code> stays at minimum <code>2</code> — pick <code>C</code>.',
+        p1m_prompt: 'Summarize what I worked on over the past month',
+        p1m_hint: 'reads ~/.personal-context/events.jsonl',
+        p1m_r1_topic: 'Product UI & landing page interaction polish',
+        p1m_r1_meta: '24 markups · Safari / Figma / Xcode',
+        p1m_r2_topic: 'Build failures & API regression debugging',
+        p1m_r2_meta: '19 captures · Terminal / Cursor',
+        p1m_r3_topic: 'Release notes & post-launch review',
+        p1m_r3_meta: '14 captures · Notes / Claude Code',
+        p1m_foot: 'Saved on explicit capture only (0600 local file) · 8 password managers blocked · Zero cloud upload · Clear anytime',
         foot_copy: 'DoraZoom · Weiran Field Studio',
         foot_privacy: 'Privacy',
         foot_terms: 'Terms',
@@ -42,7 +114,7 @@
         desc: 'DoraZoom 本地屏幕时间线、自动隐私脱敏、可选分享短链与系统权限说明。',
         nav_aria: '页面导航',
         nav_home: '首页', nav_privacy: '隐私', nav_terms: '条款', nav_support: '支持',
-        meta: '更新日期：2026-12-24 · v1.5.0',
+        meta: '更新日期：2026-12-26 · v1.0.0',
         h1: '隐私政策',
         lead: 'DoraZoom 是一款本地优先的 macOS 视觉上下文与标注工具。无需账号，无广告、无跨应用跟踪、无云端推理或第三方分析 SDK。',
         s1_t: '默认全本机处理',
@@ -66,7 +138,7 @@
         desc: 'Local visual timeline, on-device secret redaction, optional share links, and macOS permissions for DoraZoom.',
         nav_aria: 'Page navigation',
         nav_home: 'Home', nav_privacy: 'Privacy', nav_terms: 'Terms', nav_support: 'Support',
-        meta: 'Updated: 2026-12-24 · v1.5.0',
+        meta: 'Updated: 2026-12-26 · v1.0.0',
         h1: 'Privacy Policy',
         lead: 'DoraZoom is a local-first macOS visual context and annotation tool. No account required, no ads, no cross-app tracking, no cloud inference, and no third-party analytics SDKs.',
         s1_t: 'On-device processing by default',
@@ -92,7 +164,7 @@
         desc: 'DoraZoom 与未然界域科技工作室的使用条款与开源许可说明。',
         nav_aria: '页面导航',
         nav_home: '首页', nav_privacy: '隐私', nav_terms: '条款', nav_support: '支持',
-        meta: '更新日期：2026-12-24 · v1.5.0',
+        meta: '更新日期：2026-12-26 · v1.0.0',
         h1: '使用条款',
         lead: '下载或使用 DoraZoom 即表示你同意本条款。DoraZoom 由未然界域科技工作室维护，支持 macOS 14 及以上版本。',
         s1_t: '许可范围与商标说明',
@@ -111,7 +183,7 @@
         desc: 'Terms of Use and MIT license scope for DoraZoom by Weiran Field Studio.',
         nav_aria: 'Page navigation',
         nav_home: 'Home', nav_privacy: 'Privacy', nav_terms: 'Terms', nav_support: 'Support',
-        meta: 'Updated: 2026-12-24 · v1.5.0',
+        meta: 'Updated: 2026-12-26 · v1.0.0',
         h1: 'Terms of Use',
         lead: 'By downloading or using DoraZoom, you agree to these terms. DoraZoom is maintained by Weiran Field Studio for macOS 14 and later.',
         s1_t: 'License & trademarks',
@@ -132,14 +204,14 @@
         desc: 'DoraZoom 安装升级、本机 AI Skill 核验与问题反馈渠道。',
         nav_aria: '页面导航',
         nav_home: '首页', nav_privacy: '隐私', nav_terms: '条款', nav_support: '支持',
-        meta: '更新日期：2026-12-24 · v1.5.0',
+        meta: '更新日期：2026-12-26 · v1.0.0',
         h1: '技术支持',
         lead: '请发邮件至 <a href="mailto:praxiswalker@outlook.com">praxiswalker@outlook.com</a> 或在 <a href="https://github.com/AdgaiWalker/Dorazoom/issues">GitHub Issues</a> 提交反馈（附 macOS 版本、DoraZoom 版本与复现步骤，请勿附带密码、密钥明文或未脱敏截图）。安全漏洞请通过 <a href="https://github.com/AdgaiWalker/Dorazoom/security">GitHub Security Advisories</a> 私密上报。',
         s1_t: '安装与版本升级',
         l0: '<strong>首次使用：</strong>安装后点击屏幕右上角菜单栏 DoraZoom 图标，即可直接区域截屏、屏幕圈画或修改顺手的快捷键。',
         l1: 'Homebrew 安装或升级：<code>brew install --cask AdgaiWalker/tap/dorazoom</code>',
-        l2: '或从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0">GitHub Releases (v1.5.0)</a> 下载 DMG / ZIP 拖入「应用程序」，并核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 校验值</a>。',
-        l3: '<strong>从 v1.4.0 及更早版本升级：</strong>请通过 DMG / ZIP 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 手动覆盖升级一次，之后应用内自动更新即恢复正常。',
+        l2: '或从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.0.0">GitHub Releases (v1.0.0)</a> 下载 DMG / ZIP 拖入「应用程序」，并核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.0/SHA256SUMS.txt">SHA-256 校验值</a>。',
+        l3: '<strong>版本更新：</strong>直装版内置应用内自动更新（菜单栏「检查更新…」），亦可随时通过 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 升级。',
         s2_t: '核验本机 AI Skill 与时间线状态',
         s2_p1: '打开 <strong>DoraZoom.app</strong> 一次即可静默向已安装的 9 款 AI 工具注册本地 Skill 与 <code>~/.local/bin/dorazoom</code> 软链。可在终端自检：',
         s2_p2: '开放时间线写入协议详见 <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/docs/PERSONAL_CONTEXT_PROTOCOL.md">PERSONAL_CONTEXT_PROTOCOL.md</a>。',
@@ -154,14 +226,14 @@
         desc: 'Installation, upgrade notes, local AI Skill verification, and support channels for DoraZoom.',
         nav_aria: 'Page navigation',
         nav_home: 'Home', nav_privacy: 'Privacy', nav_terms: 'Terms', nav_support: 'Support',
-        meta: 'Updated: 2026-12-24 · v1.5.0',
+        meta: 'Updated: 2026-12-26 · v1.0.0',
         h1: 'Support',
         lead: 'Email <a href="mailto:praxiswalker@outlook.com">praxiswalker@outlook.com</a> or open an issue on <a href="https://github.com/AdgaiWalker/Dorazoom/issues">GitHub Issues</a> with your macOS version, DoraZoom version, and steps to reproduce (never include raw passwords, API keys, or unredacted screenshots). Report security vulnerabilities privately via <a href="https://github.com/AdgaiWalker/Dorazoom/security">GitHub Security Advisories</a>.',
         s1_t: 'Install & upgrade',
         l0: '<strong>First launch:</strong> Click the DoraZoom icon in the top-right macOS menu bar to snip a region, draw on screen, or customize shortcuts.',
         l1: 'Install or upgrade via Homebrew: <code>brew install --cask AdgaiWalker/tap/dorazoom</code>',
-        l2: 'Or download DMG / ZIP from <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0">GitHub Releases (v1.5.0)</a>, drag into Applications, and verify <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 checksums</a>.',
-        l3: '<strong>Upgrading from v1.4.0 or earlier:</strong> Install once via DMG / ZIP or <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> to restore in-app automatic updates.',
+        l2: 'Or download DMG / ZIP from <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.0.0">GitHub Releases (v1.0.0)</a>, drag into Applications, and verify <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.0/SHA256SUMS.txt">SHA-256 checksums</a>.',
+        l3: '<strong>Updates:</strong> Direct builds include in-app automatic updates (Check for Updates in the menu bar), or upgrade anytime via <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code>.',
         s2_t: 'Verify local AI Skill & timeline status',
         s2_p1: 'Launch <strong>DoraZoom.app</strong> once to silently link local Skills and <code>~/.local/bin/dorazoom</code> across 9 detected AI tools. Run a quick self-check in Terminal:',
         s2_p2: 'Open timeline protocol specification: <a href="https://github.com/AdgaiWalker/Dorazoom/blob/main/docs/PERSONAL_CONTEXT_PROTOCOL.md">PERSONAL_CONTEXT_PROTOCOL.md</a>.',
@@ -223,10 +295,98 @@
       }
     });
 
+    document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
+      const k = el.getAttribute('data-i18n-alt');
+      if (k && Object.prototype.hasOwnProperty.call(dict, k)) {
+        el.setAttribute('alt', dict[k]);
+      }
+    });
+
     document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
       const isMatch = btn.getAttribute('data-lang-btn') === currentLang;
       btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
     });
+  }
+
+  function initShowcaseTabs() {
+    const track = document.querySelector('.glass-track');
+    const tablist = document.querySelector('.glass-tablist[role="tablist"]');
+    if (!track || !tablist) return;
+
+    const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+    const panels = tabs
+      .map((tab) => document.getElementById(tab.getAttribute('data-panel') || ''))
+      .filter(Boolean);
+    if (!tabs.length || tabs.length !== panels.length) return;
+
+    function syncVideoPlayback(activePanel) {
+      panels.forEach((panel) => {
+        const video = panel.querySelector('video[data-slot-video]');
+        if (!video || !video.getAttribute('src')) return;
+        video.hidden = false;
+        if (panel === activePanel) {
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      });
+    }
+
+    function selectTab(nextTab, moveFocus) {
+      const idx = tabs.indexOf(nextTab);
+      if (idx < 0) return;
+
+      track.style.setProperty('--tab-index', String(idx));
+      track.setAttribute('data-tab-index', String(idx));
+
+      tabs.forEach((tab, i) => {
+        const selected = i === idx;
+        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+        tab.tabIndex = selected ? 0 : -1;
+      });
+
+      panels.forEach((panel, i) => {
+        const selected = i === idx;
+        if (selected) {
+          panel.removeAttribute('hidden');
+          panel.tabIndex = 0;
+        } else {
+          panel.setAttribute('hidden', 'until-found');
+          panel.removeAttribute('tabindex');
+        }
+      });
+
+      syncVideoPlayback(panels[idx]);
+
+      if (moveFocus) {
+        nextTab.focus();
+      }
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => selectTab(tab, false));
+      tab.addEventListener('keydown', (event) => {
+        const current = tabs.indexOf(tab);
+        let next = current;
+        if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
+        else if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = tabs.length - 1;
+        else return;
+
+        event.preventDefault();
+        selectTab(tabs[next], true);
+      });
+    });
+
+    panels.forEach((panel, i) => {
+      panel.addEventListener('beforematch', () => {
+        selectTab(tabs[i], false);
+      });
+    });
+
+    const initialTab = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || tabs[0];
+    syncVideoPlayback(panels[tabs.indexOf(initialTab)]);
   }
 
   document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
@@ -244,4 +404,5 @@
   });
 
   applyLang(detectInitialLang(), Boolean(new URL(window.location.href).searchParams.get('lang')));
+  initShowcaseTabs();
 })();

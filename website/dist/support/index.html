@@ -9,7 +9,7 @@
   <meta name="description" content="DoraZoom 安装升级、本机 AI Skill 核验与问题反馈渠道。">
   <link rel="icon" href="../assets/dorazoom-icon.png" type="image/png">
   <link rel="apple-touch-icon" href="../assets/dorazoom-icon.png">
-  <link rel="stylesheet" href="../styles.css?v=13">
+  <link rel="stylesheet" href="../styles.css?v=15">
 </head>
 <body>
   <header class="topbar">
@@ -23,7 +23,7 @@
         <a class="nav-link" href="../privacy/" data-i18n="nav_privacy">隐私</a>
         <a class="nav-link" href="../terms/" data-i18n="nav_terms">条款</a>
         <a class="nav-link" href="./" aria-current="page" data-i18n="nav_support">支持</a>
-        <div class="lang-switch" role="group" aria-label="Language">
+        <div class="lang-switch" role="group" aria-label="Language" data-ux-single-stroke>
           <button type="button" class="lang-btn" data-lang-btn="zh" aria-pressed="true">中</button>
           <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="false">EN</button>
         </div>
@@ -32,7 +32,7 @@
   </header>
 
   <main class="doc-wrap prose">
-    <p class="doc-meta ux-tabular" data-tabular data-i18n="meta">更新日期：2026-12-24 · v1.5.0</p>
+    <p class="doc-meta ux-tabular" data-tabular data-i18n="meta">更新日期：2026-12-26 · v1.0.0</p>
     <h1 data-i18n="h1">技术支持</h1>
     <p class="lead" data-i18n-html="lead">请发邮件至 <a href="mailto:praxiswalker@outlook.com">praxiswalker@outlook.com</a> 或在 <a href="https://github.com/AdgaiWalker/Dorazoom/issues">GitHub Issues</a> 提交反馈（附 macOS 版本、DoraZoom 版本与复现步骤，请勿附带密码、密钥明文或未脱敏截图）。安全漏洞请通过 <a href="https://github.com/AdgaiWalker/Dorazoom/security">GitHub Security Advisories</a> 私密上报。</p>
 
@@ -40,8 +40,8 @@
     <ul class="ux-tabular" data-tabular>
       <li data-i18n-html="l0"><strong>首次使用：</strong>安装后点击屏幕右上角菜单栏 DoraZoom 图标，即可直接区域截屏、屏幕圈画或修改顺手的快捷键。</li>
       <li data-i18n-html="l1">Homebrew 安装或升级：<code>brew install --cask AdgaiWalker/tap/dorazoom</code></li>
-      <li data-i18n-html="l2">或从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.5.0">GitHub Releases (v1.5.0)</a> 下载 DMG / ZIP 拖入「应用程序」，并核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 校验值</a>。</li>
-      <li data-i18n-html="l3"><strong>从 v1.4.0 及更早版本升级：</strong>请通过 DMG / ZIP 或 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 手动覆盖升级一次，之后应用内自动更新即恢复正常。</li>
+      <li data-i18n-html="l2">或从 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/tag/v1.0.0">GitHub Releases (v1.0.0)</a> 下载 DMG / ZIP 拖入「应用程序」，并核对 <a href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.0/SHA256SUMS.txt">SHA-256 校验值</a>。</li>
+      <li data-i18n-html="l3"><strong>版本更新：</strong>直装版内置应用内自动更新（菜单栏「检查更新…」），亦可随时通过 <code>brew upgrade --cask AdgaiWalker/tap/dorazoom</code> 升级。</li>
     </ul>
 
     <h2 data-i18n="s2_t">核验本机 AI Skill 与时间线状态</h2>
@@ -65,6 +65,6 @@ dorazoom timeline --limit 5</code></pre>
     </div>
   </footer>
 
-  <script src="../app.js?v=11" defer></script>
+  <script src="../app.js?v=13" defer></script>
 </body>
 </html>
