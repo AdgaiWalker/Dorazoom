@@ -390,7 +390,7 @@ function renderStatusHtml({ status, lang, title, heading, message }) {
     <span class="code">${status}</span>
     <h1>${escapeHtml(heading)}</h1>
     <p>${escapeHtml(message)}</p>
-    <a class="btn" href="https://dorazoom.iwalk.pro/#get-started">${escapeHtml(ctaLabel)}</a>
+    <a class="btn" href="https://dorazoom.goodloop.si/">${escapeHtml(ctaLabel)}</a>
   </main>
 </body>
 </html>`;
@@ -417,13 +417,13 @@ function renderViewerHtml({ id, origin, title, mimeType, lang, expiresAt }) {
 
   const downloadLabel = isZh ? "下载 PNG" : "Download PNG";
   const ctaTitle = isZh
-    ? "用 DoraZoom 3 秒做出高颜值聚焦标注图"
-    : "Create crisp spotlight & annotated captures in seconds with DoraZoom";
+    ? "这张图由 DoraZoom 1 秒圈完变链接"
+    : "Shared in 1 sec with DoraZoom";
   const ctaSubtitle = isZh
-    ? "原生 macOS 聚焦放大、隐私打码与一键分享。"
-    : "Native macOS spotlight zoom, fail-closed privacy blur, and instant sharing.";
-  const getStartedLabel = isZh ? "立即获取 DoraZoom" : "Get Started";
-  const playgroundLabel = isZh ? "在线体验 Playground" : "Try Playground";
+    ? "免费 Mac 截图工具：隐私自动打码、连截不用传图直接问 AI，7 天自动销毁。"
+    : "Free Mac screenshot tool: auto-redacts secrets, asks AI with zero pasting, auto-expires in 7 days.";
+  const getStartedLabel = isZh ? "免费下载 Mac 版" : "Download for Mac";
+  const playgroundLabel = isZh ? "看 30 秒演示" : "Watch 30s Demo";
   const expiresIso = Number.isFinite(expiresAt) ? new Date(expiresAt).toISOString() : "";
 
   const html = `<!doctype html>
@@ -566,7 +566,7 @@ function renderViewerHtml({ id, origin, title, mimeType, lang, expiresAt }) {
 <body>
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="https://dorazoom.iwalk.pro/#get-started">
+      <a class="brand" href="https://dorazoom.goodloop.si/">
         <span class="dot" aria-hidden="true"></span>
         <span>DoraZoom</span>
       </a>
@@ -585,8 +585,8 @@ function renderViewerHtml({ id, origin, title, mimeType, lang, expiresAt }) {
         <p>${escapeHtml(ctaSubtitle)}</p>
       </div>
       <div class="cta-links">
-        <a class="btn btn-primary" href="https://dorazoom.iwalk.pro/#get-started">${escapeHtml(getStartedLabel)}</a>
-        <a class="btn btn-secondary" href="https://dorazoom.iwalk.pro/#playground">${escapeHtml(playgroundLabel)}</a>
+        <a class="btn btn-primary" href="https://dorazoom.goodloop.si/">${escapeHtml(getStartedLabel)}</a>
+        <a class="btn btn-secondary" href="https://dorazoom.goodloop.si/#demo">${escapeHtml(playgroundLabel)}</a>
       </div>
     </aside>
   </main>

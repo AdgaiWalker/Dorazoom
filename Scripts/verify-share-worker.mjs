@@ -407,8 +407,8 @@ async function main() {
     assert.ok(html.includes('name="twitter:card" content="summary_large_image"'));
     assert.ok(html.includes("7 天后自动销毁 · 隐私优先"));
     assert.ok(html.includes("下载 PNG"));
-    assert.ok(html.includes("https://dorazoom.iwalk.pro/#get-started"));
-    assert.ok(html.includes("https://dorazoom.iwalk.pro/#playground"));
+    assert.ok(html.includes("https://dorazoom.goodloop.si/"));
+    assert.ok(html.includes("https://dorazoom.goodloop.si/#demo"));
   });
 
   await check("15. GET /s/:id renders English viewer with English expiry badge and Download PNG", async () => {

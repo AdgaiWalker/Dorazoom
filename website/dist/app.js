@@ -4,104 +4,62 @@
   const I18N = {
     home: {
       zh: {
-        title: 'DoraZoom — 你只管截，AI 自己顺着看',
-        desc: '发给 AI 免贴图，发给人一条链，攒久了还能帮你复盘。',
+        title: 'DoraZoom — 别再一张张发截图了',
+        desc: '免费 Mac 截图工具：圈完 1 秒变链接发朋友，连截不用传图直接问 AI，攒久了还能帮你复盘。',
         nav_aria: '站点导航',
         nav_support: '支持',
-        h1: '你只管截，AI 自己顺着看。',
-        pain: '发给 AI 免贴图，发给人一条链，攒久了还能帮你复盘。',
+        h1: '别再一张张发截图了。',
+        pain: '免费 Mac 截图工具：圈完 1 秒变链接发朋友，连截不用传图直接问 AI，攒久了还能帮你复盘。',
         cta_mac: '下载 Mac 版',
-        mobile_gh: '在 GitHub 收藏',
-        hero_meta_prefix: 'macOS 14+ · 打开即接通',
-        hero_meta_suffix: '等 9 款本机 AI · 免费开源',
+        cta_watch: '看 30 秒演示',
+        mobile_gh: 'GitHub 收藏',
+        hero_meta_prefix: '免费开源 · Apple 官方公证 · 只存本机不上传 · 兼容',
+        hero_meta_suffix: '等 9 款 AI',
         showcase_aria: '截完之后的三条去路',
-        tablist_aria: '截图流转时间轴',
-        tab_1s_time: '1 秒',
-        tab_1s_label: '发给人',
-        tab_5m_time: '5 分钟',
-        tab_5m_label: '给 AI',
-        tab_1m_time: '1 个月',
+        tablist_aria: '截图流转方式',
+        tab_1s_time: '1 秒变链接',
+        tab_1s_label: '发给朋友',
+        tab_5m_time: '不用传图',
+        tab_5m_label: '直接问 AI',
+        tab_1m_time: '自动记下来',
         tab_1m_label: '复盘自己',
-        p1s_img_alt: 'DoraZoom 真实红箭头标注截图',
-        p1s_cap: '真实圈画截图 · 本机自动脱敏 6 类密钥与手机号',
-        p1s_step: '截完顺手一按，短链直接进剪贴板',
-        p1s_link_aria: '示例分享短链',
-        p1s_open: '点开即看',
-        p1s_foot: '不发原图文件 · 默认 7 天后自动销毁 · 随时凭令牌撤回',
-        p5m_prompt: '帮我识别最近的 5 张截图，顺着指出哪里要改',
-        p5m_hint: '零贴图 · 读 ~/.dorazoom/handoff/',
-        p5m_strip_aria: '最近自动串联的真实截图序列',
-        p5m_shot1_alt: 'DoraZoom 红框标出顶栏图标',
-        p5m_shot1: '01 · 红框标出顶栏入口',
-        p5m_shot2_alt: 'DoraZoom 红箭头指向插件运行次数',
-        p5m_shot2: '02 · 箭头指向插件计数',
-        p5m_shot3_alt: 'DoraZoom 红框标出函数最小值区间',
-        p5m_shot3: '03 · 框出函数最小值区',
-        p5m_more: '按时间接续 · 最多留 20 幕',
-        p5m_ans_head: 'AI 顺着读完最近 5 幕（已自动脱敏）',
-        p5m_ans_1: '<strong>01–02</strong> 已定位红框顶栏图标与 <code>$vibe-flow</code> 计数列，可直接统一间距与对齐。',
-        p5m_ans_2: '<strong>03</strong> 红框区间 <code>[-1, 1]</code> 内 <code>f(x) = |x-1| + |x+1|</code> 恒取最小值 <code>2</code>，直接选 <code>C</code>。',
-        p1m_prompt: '帮我看看近一个月我都干了什么',
-        p1m_hint: '读 ~/.personal-context/events.jsonl',
-        p1m_r1_topic: '界面方案与落地页交互打磨',
-        p1m_r1_meta: '24 次圈画 · Safari / Figma / Xcode',
-        p1m_r2_topic: '定位构建报错与接口回归问题',
-        p1m_r2_meta: '19 次截屏 · Terminal / Cursor',
-        p1m_r3_topic: '整理发版文档与线上复盘记录',
-        p1m_r3_meta: '14 次归档 · Notes / Claude Code',
-        p1m_foot: '仅主动截屏或圈画才本机落盘（0600 权限）· 屏蔽 8 类密码管理器 · 零云端上传 · 随时清空',
+        p1s_cap: '圈出重点后本机自动给手机号与密码打码 · 按 ⌘⇧L 生成短链发微信或邮件 · 7 天后自动销毁',
+        p5m_cap: '比机票、选酒店、挑方案随便连截 · 打开 AI 直接开口问，它自己按顺序看懂你的全部截图',
+        p1m_cap: '平时随手截的灵感与账单都在电脑本地留底 · 月底问一句 AI 就能生成复盘 · 随时一键清空',
+        promo_title: 'DoraZoom · 30 秒完整演示',
+        promo_close_aria: '关闭视频',
+        promo_note: 'macOS 14+ · 免费开源 · 只存本机不上传',
         foot_copy: 'DoraZoom · 未然界域科技工作室',
         foot_privacy: '隐私政策',
         foot_terms: '使用条款',
         foot_support: '技术支持'
       },
       en: {
-        title: 'DoraZoom — Just capture. Your AI follows along.',
-        desc: 'No pasting to AI. One link to share. Weeks of context on demand.',
+        title: 'DoraZoom — Stop pasting screenshots one by one',
+        desc: 'Free Mac screenshot tool: share a link in 1 sec, ask AI with zero pasting, or review your month on-device.',
         nav_aria: 'Site navigation',
         nav_support: 'Support',
-        h1: 'Just capture. Your AI follows along.',
-        pain: 'No pasting to AI. One link to share. Weeks of context on demand.',
+        h1: 'Stop pasting screenshots one by one.',
+        pain: 'Free Mac screenshot tool: share a link in 1 sec, ask AI with zero pasting, or review your month on-device.',
         cta_mac: 'Download for Mac',
+        cta_watch: 'Watch 30s demo',
         mobile_gh: 'Star on GitHub',
-        hero_meta_prefix: 'macOS 14+ · Auto-connects',
-        hero_meta_suffix: '& 9 local AI tools · Free & Open Source',
+        hero_meta_prefix: 'Free & open source · Apple notarized · On-device only · Works with',
+        hero_meta_suffix: '& 9 AI tools',
         showcase_aria: 'Three ways every capture keeps working',
-        tablist_aria: 'Capture flow timeline',
-        tab_1s_time: '1 sec',
+        tablist_aria: 'Capture workflow views',
+        tab_1s_time: '1 sec link',
         tab_1s_label: 'Share',
-        tab_5m_time: '5 min',
+        tab_5m_time: 'Zero paste',
         tab_5m_label: 'Ask AI',
-        tab_1m_time: '1 month',
+        tab_1m_time: 'Auto saved',
         tab_1m_label: 'Review',
-        p1s_img_alt: 'Real DoraZoom screenshot with a red arrow callout',
-        p1s_cap: 'Real marked capture · 6 secret classes redacted on-device',
-        p1s_step: 'One press copies a short link to your clipboard',
-        p1s_link_aria: 'Example share link',
-        p1s_open: 'Opens anywhere',
-        p1s_foot: 'No raw PNG attachments · Auto-expires in 7 days · Revoke anytime',
-        p5m_prompt: 'Read my last 5 screenshots and point out what to fix',
-        p5m_hint: 'Zero paste · reads ~/.dorazoom/handoff/',
-        p5m_strip_aria: 'Recent sequence of real DoraZoom captures',
-        p5m_shot1_alt: 'DoraZoom red box highlighting a top navbar icon',
-        p5m_shot1: '01 · Boxed nav icon',
-        p5m_shot2_alt: 'DoraZoom red arrow pointing to plugin run count',
-        p5m_shot2: '02 · Pointed to run count',
-        p5m_shot3_alt: 'DoraZoom red box around function minimum segment',
-        p5m_shot3: '03 · Boxed curve minimum',
-        p5m_more: 'In sequence · up to 20 kept',
-        p5m_ans_head: 'AI read the last 5 captures in order (auto-redacted)',
-        p5m_ans_1: '<strong>01–02</strong> Located the boxed navbar icon and <code>$vibe-flow</code> count column to align spacing together.',
-        p5m_ans_2: '<strong>03</strong> Inside the boxed interval <code>[-1, 1]</code>, <code>f(x) = |x-1| + |x+1|</code> stays at minimum <code>2</code> — pick <code>C</code>.',
-        p1m_prompt: 'Summarize what I worked on over the past month',
-        p1m_hint: 'reads ~/.personal-context/events.jsonl',
-        p1m_r1_topic: 'Product UI & landing page interaction polish',
-        p1m_r1_meta: '24 markups · Safari / Figma / Xcode',
-        p1m_r2_topic: 'Build failures & API regression debugging',
-        p1m_r2_meta: '19 captures · Terminal / Cursor',
-        p1m_r3_topic: 'Release notes & post-launch review',
-        p1m_r3_meta: '14 captures · Notes / Claude Code',
-        p1m_foot: 'Saved on explicit capture only (0600 local file) · 8 password managers blocked · Zero cloud upload · Clear anytime',
+        p1s_cap: 'Auto-blacks out phone numbers & secrets on-device · Press ⌘⇧L for a clean link · Auto-expires in 7 days',
+        p5m_cap: 'Capture pages as you compare flights or options · Open AI and ask directly with zero pasting',
+        p1m_cap: 'Every capture stays saved privately on your Mac · Ask AI anytime for a monthly recap · Clear with one click',
+        promo_title: 'DoraZoom · 30s Walkthrough',
+        promo_close_aria: 'Close video',
+        promo_note: 'macOS 14+ · Free & open source · On-device only',
         foot_copy: 'DoraZoom · Weiran Field Studio',
         foot_privacy: 'Privacy',
         foot_terms: 'Terms',
@@ -247,6 +205,7 @@
   };
 
   const pageKey = document.documentElement.dataset.page || 'home';
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let currentLang = 'zh';
 
   function detectInitialLang() {
@@ -295,13 +254,6 @@
       }
     });
 
-    document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
-      const k = el.getAttribute('data-i18n-alt');
-      if (k && Object.prototype.hasOwnProperty.call(dict, k)) {
-        el.setAttribute('alt', dict[k]);
-      }
-    });
-
     document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
       const isMatch = btn.getAttribute('data-lang-btn') === currentLang;
       btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
@@ -323,8 +275,14 @@
       panels.forEach((panel) => {
         const video = panel.querySelector('video[data-slot-video]');
         if (!video || !video.getAttribute('src')) return;
-        video.hidden = false;
+        if (prefersReducedMotion) {
+          video.removeAttribute('autoplay');
+          video.setAttribute('controls', '');
+          video.pause();
+          return;
+        }
         if (panel === activePanel) {
+          video.currentTime = 0;
           video.play().catch(() => {});
         } else {
           video.pause();
@@ -389,6 +347,41 @@
     syncVideoPlayback(panels[tabs.indexOf(initialTab)]);
   }
 
+  function initPromoDialog() {
+    const trigger = document.getElementById('watch-promo-btn');
+    const dialog = document.getElementById('promo-dialog');
+    const video = document.getElementById('promo-video');
+    if (!trigger || !dialog || !video || typeof dialog.showModal !== 'function') return;
+
+    // Fallback light-dismiss for browsers without native <dialog closedby="any"> (e.g. Safari)
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (e) => {
+        pressedOutside = outside(e);
+      });
+      dialog.addEventListener('pointerup', (e) => {
+        if (pressedOutside && outside(e)) dialog.close();
+      });
+    }
+
+    trigger.addEventListener('click', () => {
+      if (!dialog.open) {
+        dialog.showModal();
+        video.currentTime = 0;
+        video.play().catch(() => {});
+      }
+    });
+
+    dialog.addEventListener('close', () => {
+      video.pause();
+      dialog.returnValue = '';
+    });
+  }
+
   document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.getAttribute('data-lang-btn');
@@ -405,4 +398,5 @@
 
   applyLang(detectInitialLang(), Boolean(new URL(window.location.href).searchParams.get('lang')));
   initShowcaseTabs();
+  initPromoDialog();
 })();
