@@ -60,7 +60,7 @@ private struct ShareAPIResponsePayload: Decodable {
 }
 
 struct ShareLinkUploader: Sendable {
-    static let defaultEndpoint = URL(string: "https://s.dorazoom.iwalk.pro/api/shares")!
+    static let defaultEndpoint = URL(string: "https://s.dorazoom.goodloop.si/api/shares")!
     static let defaultTimeout: TimeInterval = 20
 
     let endpoint: URL

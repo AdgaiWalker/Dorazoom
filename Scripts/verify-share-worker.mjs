@@ -10,7 +10,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-const ORIGIN = "https://s.dorazoom.iwalk.pro";
+const ORIGIN = "https://s.dorazoom.goodloop.si";
 
 // Minimal valid magic-byte payloads
 const SAMPLE_PNG = new Uint8Array([
@@ -581,8 +581,8 @@ async function main() {
     );
     assert.ok(
       Array.isArray(config.routes) &&
-        config.routes.some((r) => r.pattern === "s.dorazoom.iwalk.pro" && r.custom_domain === true),
-      "Missing s.dorazoom.iwalk.pro custom domain route"
+        config.routes.some((r) => r.pattern === "s.dorazoom.goodloop.si" && r.custom_domain === true),
+      "Missing s.dorazoom.goodloop.si custom domain route"
     );
   });
 

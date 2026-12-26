@@ -3,7 +3,7 @@
  * Ephemeral, stateless, pure async/await.
  */
 
-const SHARE_API_ENDPOINT = 'https://s.dorazoom.iwalk.pro/api/shares';
+const SHARE_API_ENDPOINT = 'https://s.dorazoom.goodloop.si/api/shares';
 const MCP_HANDOFF_ENDPOINT = 'http://127.0.0.1:47831/handoff';
 const MCP_HANDOFF_TIMEOUT_MS = 150;
 

@@ -134,8 +134,8 @@ final class ShareAndMCPHandoffTests: XCTestCase {
     // MARK: - ShareLinkUploader (Mock Transport Only)
 
     func testShareLinkUploaderSuccessParsesResponseAndSendsExpectedHeaders() async throws {
-        let expectedURL = "https://s.dorazoom.iwalk.pro/s/AbCdEfGhIjKlMnOpQrStUv"
-        let expectedImageURL = "https://s.dorazoom.iwalk.pro/i/AbCdEfGhIjKlMnOpQrStUv"
+        let expectedURL = "https://s.dorazoom.goodloop.si/s/AbCdEfGhIjKlMnOpQrStUv"
+        let expectedImageURL = "https://s.dorazoom.goodloop.si/i/AbCdEfGhIjKlMnOpQrStUv"
 
         final class RequestBox: @unchecked Sendable {
             var captured: URLRequest?
@@ -174,7 +174,7 @@ final class ShareAndMCPHandoffTests: XCTestCase {
 
         let req = try XCTUnwrap(box.captured)
         XCTAssertEqual(req.httpMethod, "POST")
-        XCTAssertEqual(req.url?.absoluteString, "https://s.dorazoom.iwalk.pro/api/shares")
+        XCTAssertEqual(req.url?.absoluteString, "https://s.dorazoom.goodloop.si/api/shares")
         XCTAssertEqual(req.value(forHTTPHeaderField: "Content-Type"), "image/png")
         XCTAssertEqual(req.value(forHTTPHeaderField: "X-DoraZoom-Source"), "macos")
         XCTAssertEqual(req.value(forHTTPHeaderField: "X-DoraZoom-Title"), "Bug #42")
@@ -183,7 +183,7 @@ final class ShareAndMCPHandoffTests: XCTestCase {
     }
 
     func testShareLinkUploaderDecodesNumericEpochMillisecondsExpiresAt() async throws {
-        let expectedURL = "https://s.dorazoom.iwalk.pro/s/NumericExpiry12345678"
+        let expectedURL = "https://s.dorazoom.goodloop.si/s/NumericExpiry12345678"
         let samplePNG = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
         let uploader = ShareLinkUploader { request in
@@ -192,7 +192,7 @@ final class ShareAndMCPHandoffTests: XCTestCase {
               "ok": true,
               "id": "NumericExpiry12345678",
               "url": "\(expectedURL)",
-              "imageUrl": "https://s.dorazoom.iwalk.pro/i/NumericExpiry12345678",
+              "imageUrl": "https://s.dorazoom.goodloop.si/i/NumericExpiry12345678",
               "expiresAt": 1797836800000,
               "deleteToken": "tok_num_12345"
             }

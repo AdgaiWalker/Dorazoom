@@ -24,6 +24,10 @@
   ],
   "routes": [
     {
+      "pattern": "s.dorazoom.goodloop.si",
+      "custom_domain": true
+    },
+    {
       "pattern": "s.dorazoom.iwalk.pro",
       "custom_domain": true
     }
