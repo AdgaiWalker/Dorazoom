@@ -130,7 +130,7 @@ check('service-worker.js uses async/await (no .then chains) and return true in o
   assert.ok(/return\s+true\s*;/.test(swSrc), 'return true missing in onMessage listener');
   assert.ok(/CAPTURE_VISIBLE_TAB/.test(swSrc), 'CAPTURE_VISIBLE_TAB handler missing');
   assert.ok(/DORAZOOM_UPLOAD_SHARE/.test(swSrc), 'DORAZOOM_UPLOAD_SHARE handler missing');
-  assert.ok(/https:\/\/s\.dorazoom\.iwalk\.pro\/api\/shares/.test(swSrc), 'Share API endpoint missing');
+  assert.ok(/https:\/\/s\.dorazoom\.goodloop\.si\/api\/shares/.test(swSrc), 'Share API endpoint missing');
   assert.ok(/DORAZOOM_MCP_HANDOFF/.test(swSrc), 'DORAZOOM_MCP_HANDOFF handler missing');
   assert.ok(/http:\/\/127\.0\.0\.1:47831\/handoff/.test(swSrc), 'Local MCP handoff endpoint missing');
   assert.ok(/AbortController/.test(swSrc), 'AbortController timeout guard missing for local MCP handoff');
