@@ -5,7 +5,7 @@
     home: {
       zh: {
         title: 'DoraZoom — 别再一张张发截图了',
-        desc: '免费 Mac 截图工具：圈完 1 秒变链接发朋友，连截不用传图直接问 AI，攒久了还能帮你复盘。',
+        desc: '专为 Vibe 时代打造的免费 Mac 截图工具：红笔一圈直接让 AI 改页面，密钥自动纯黑涂死 1 秒变短链，连截攒成本机上下文随时复盘。',
         nav_aria: '站点导航',
         nav_support: '支持',
         sound_aria: '切换互动音效',
@@ -16,7 +16,7 @@
         prop_marker_aria: '拿起红笔在下方试圈一下',
         prop_marker_tip: '拿红笔在下面画个圈',
         h1: '别再一张张发截图了。',
-        pain: '免费 Mac 截图工具：圈完 1 秒变链接发朋友，连截不用传图直接问 AI，攒久了还能帮你复盘。',
+        pain: '专为 Vibe 时代打造的免费 Mac 截图工具：红笔一圈直接让 AI 改页面，密钥自动纯黑涂死 1 秒变短链，连截攒成本机上下文随时复盘。',
         cta_mac: '下载 Mac 版',
         cta_watch: '看 30 秒有声片',
         hero_meta_prefix: '免费开源 · Apple 官方公证 · 只存本机不上传 · 兼容',
@@ -24,51 +24,50 @@
         showcase_aria: '截完之后的三条去路',
         tablist_aria: '截图流转方式',
         tab_1s_time: '现场试圈',
-        tab_1s_label: '1 秒变链接',
+        tab_1s_label: '防泄密 · 改页面',
         tab_5m_time: '不用传图',
-        tab_5m_label: '直接问 AI',
+        tab_5m_label: 'Vibe 连截问 AI',
         tab_1m_time: '自动记下来',
-        tab_1m_label: '复盘自己',
-        toy_scenes_aria: '切换体验场景',
-        scene_hotel: '民宿确认单',
-        scene_code: '报错控制台',
-        scene_flight: '东京比价',
+        tab_1m_label: '时间线复盘',
+        toy_scenes_aria: '切换 Vibe 体验场景',
+        scene_ui: '圈改网页 UI',
+        scene_bug: '甩报错进群',
+        scene_ref: '连截喂参考',
         combo_prefix: '已连截',
         toy_reset: '重画',
         toy_watch_clip: '看录屏',
         toy_back_play: '回到红笔互动试圈',
-        s_hotel_kicker: '周末东京行程 · 民宿入住确认单',
-        s_hotel_title: '新宿西口轻奢公寓（步行 5 分钟到地铁）',
-        s_hotel_r1_k: '入住时间',
-        s_hotel_r1_v: '15:00 后自助进门，可提前寄存行李',
-        s_hotel_r2_k: '预留手机号',
-        s_hotel_r3_k: '入户门锁密码',
-        s_hotel_r4_k: '房间 Wi-Fi',
-        s_flight_kicker: '10/02 东京 3 日行 · 机酒备选',
-        s_flight_title: '羽田直飞 09:20 -> 13:30 · 对比新宿 vs 银座酒店',
-        s_flight_r1_k: '候选对比',
-        s_flight_r1_v: '新宿西口 ¥1,180/晚（直达镰仓）vs 银座 ¥1,600/晚',
-        s_flight_r2_k: '出票邮箱',
-        s_flight_r3_k: '常旅客卡号',
-        s_flight_r4_k: '紧急联系人',
-        secret_masked: '本机已涂黑',
+        s_ui_kicker: 'localhost:3000 · Landing Page 预览',
+        s_ui_tag: 'Hero 排版微调',
+        s_ui_title: '按钮间距太挤，移动端 390px 右侧溢出 18px',
+        s_ui_r1_k: '需要改动',
+        s_ui_r1_v: '拉开主按钮间距，砍掉卡片外层灰框',
+        s_bug_r1_k: '报错堆栈',
+        s_ref_kicker: 'Chrome · 参考站拆解（第 3 幕）',
+        s_ref_tag: '动效与排版灵感',
+        s_ref_title: '液态玻璃胶囊顶栏 + 3D 指针视差 + 160ms 阻尼滑块',
+        s_ref_r1_k: '拆解重点',
+        s_ref_r1_v: '按这套轻快留白与胶囊手感，重构产品首屏',
+        s_ref_r2_k: '登录邮箱',
+        s_ref_r4_k: '预发地址',
+        secret_masked: '纯黑涂死 · 不可还原',
         draw_hint: '按住画个红圈，或点一下试试',
         draw_canvas_aria: '红笔互动试圈画布',
-        toy_idle_prompt: '在上面的窗口里随便画个红圈（或直接点一下），看敏感信息瞬间自动涂黑、1 秒吐短链并直连 AI',
-        toy_redacted_badge: '已本机打码 3 处',
+        toy_idle_prompt: '在上面的窗口里随便画个红圈（或点一下），看 API Key 瞬间纯黑涂死、1 秒吐短链并免传图直连 AI',
+        toy_redacted_badge: '已纯黑涂死 3 处密钥',
         toy_copy: '复制短链',
         toy_copied: '已复制',
-        toy_ttl: '7 天自动销毁 · 随时可撤回',
-        ai_reply_hotel: '已免传图读入你刚圈的入住单，手机号、门锁与 Wi-Fi 已本机涂黑。15:00 落地羽田坐电车到新宿刚好办入住，要我接着排 3 天路线吗？',
-        ai_reply_code: '已直接读入报错堆栈，API Key、数据库密码与 JWT 已本机涂黑！refresh.ts 第 48 行在空 session 上读了 token，加一行空值兜底即可修复。',
-        ai_reply_flight: '已免传图读入机酒比价，邮箱与会员卡号已自动打码。推荐选新宿西口：每晚省 ¥420，且第二天去镰仓直达免换乘！',
-        ai_reply_combo: '三连截已自动串成时间线！AI 已经把你的民宿、报错和比价前因后果全部看懂——下载 Mac 版，在真实屏幕随便圈。',
+        toy_ttl: '告别可还原马赛克 · 7 天自动销毁',
+        ai_reply_ui: '已免贴图读入你刚圈的页面区域，.env 密钥已本机纯黑涂死！已定位到按钮间距偏小与 390px 溢出，直接帮你改好 styles.css 并热更新。',
+        ai_reply_bug: '已直接读入报错堆栈，3 处密钥已本机纯黑涂死（告别可还原马赛克）！refresh.ts 第 48 行在空 session 上读了 token，加一行空值兜底即可修复。',
+        ai_reply_ref: '已按顺序接上你刚连截的 3 张参考站细节！账号与内测地址已本地打码，马上按这套液态玻璃和阻尼参数重构你的首屏组件。',
+        ai_reply_combo: '三连截已自动串成 Vibe 时间线！AI 已经看懂你的页面修改、报错堆栈和参考灵感——下载 Mac 版，在真实屏幕随便圈。',
         vid_pause: '暂停',
         vid_play: '播放',
-        p1s_cap: '圈出重点后本机自动给手机号与密码打码 · 按 ⌘⇧L 生成短链发微信或邮件 · 7 天后自动销毁',
-        p5m_cap: '比机票、选酒店、挑方案随便连截 · 打开 AI 直接开口问，它自己按顺序看懂你的全部截图',
-        p1m_cap: '平时随手截的灵感与账单都在电脑本地留底 · 月底问一句 AI 就能生成复盘 · 随时一键清空',
-        promo_title: 'DoraZoom · 30 秒有声演示大片',
+        p1s_cap: '告别能被 AI 还原的马赛克 · 红笔一圈本机自动纯黑涂死密钥与手机号 · 按 ⌘⇧L 1 秒变 7 天短链甩进群',
+        p5m_cap: '改页面、查报错、拆参考站随便连截 · 打开 AI 直接喊「把我刚圈的改了」，它自己按顺序全看懂',
+        p1m_cap: '平时折腾项目随手截的画面都在电脑本地留底 · 写周报或复盘问一句 AI 按时间线捋出来 · 随时一键清空',
+        promo_title: 'DoraZoom · 30 秒 Vibe 有声演示大片',
         promo_audio_badge: '含中文配音与音效',
         promo_close_aria: '关闭视频',
         promo_note: 'macOS 14+ · 免费开源 · 只存本机不上传',
@@ -79,7 +78,7 @@
       },
       en: {
         title: 'DoraZoom — Stop pasting screenshots one by one',
-        desc: 'Free Mac screenshot tool: share a link in 1 sec, ask AI with zero pasting, or review your month on-device.',
+        desc: 'Free Mac screenshot tool built for Vibe builders: circle to fix UI with AI, auto-blackout API keys into 1-sec links, and build your local timeline.',
         nav_aria: 'Site navigation',
         nav_support: 'Support',
         sound_aria: 'Toggle interactive sound effects',
@@ -90,7 +89,7 @@
         prop_marker_aria: 'Grab the red marker and circle below',
         prop_marker_tip: 'Circle something below',
         h1: 'Stop pasting screenshots one by one.',
-        pain: 'Free Mac screenshot tool: share a link in 1 sec, ask AI with zero pasting, or review your month on-device.',
+        pain: 'Free Mac screenshot tool built for Vibe builders: circle UI to fix with AI, auto-blackout API keys into 1-sec links, and review your local timeline.',
         cta_mac: 'Download for Mac',
         cta_watch: 'Watch 30s film',
         hero_meta_prefix: 'Free & open source · Apple notarized · On-device only · Works with',
@@ -98,51 +97,50 @@
         showcase_aria: 'Three ways every capture keeps working',
         tablist_aria: 'Capture workflow views',
         tab_1s_time: 'Try circling',
-        tab_1s_label: '1 sec link',
+        tab_1s_label: 'Redact & fix UI',
         tab_5m_time: 'Zero paste',
-        tab_5m_label: 'Ask AI',
+        tab_5m_label: 'Vibe with AI',
         tab_1m_time: 'Auto saved',
-        tab_1m_label: 'Review',
-        toy_scenes_aria: 'Switch interactive demo scene',
-        scene_hotel: 'Hotel booking',
-        scene_code: 'Terminal error',
-        scene_flight: 'Flight compare',
+        tab_1m_label: 'Timeline recap',
+        toy_scenes_aria: 'Switch interactive Vibe demo scene',
+        scene_ui: 'Circle UI fix',
+        scene_bug: 'Share error',
+        scene_ref: 'Feed design refs',
         combo_prefix: 'Captured',
         toy_reset: 'Clear',
         toy_watch_clip: 'Watch clip',
         toy_back_play: 'Back to interactive draw',
-        s_hotel_kicker: 'Tokyo Weekend · Check-in Confirmation',
-        s_hotel_title: 'Shinjuku West Boutique Loft (5 min to station)',
-        s_hotel_r1_k: 'Check-in',
-        s_hotel_r1_v: 'Self check-in after 15:00, early bag drop OK',
-        s_hotel_r2_k: 'Phone',
-        s_hotel_r3_k: 'Door PIN',
-        s_hotel_r4_k: 'Room Wi-Fi',
-        s_flight_kicker: 'Tokyo 3-Day Trip · Flight & Stay Compare',
-        s_flight_title: 'Haneda Direct 09:20 -> 13:30 · Shinjuku vs Ginza',
-        s_flight_r1_k: 'Options',
-        s_flight_r1_v: 'Shinjuku ¥1,180/nt (direct to Kamakura) vs Ginza ¥1,600/nt',
-        s_flight_r2_k: 'Booking Email',
-        s_flight_r3_k: 'Loyalty ID',
-        s_flight_r4_k: 'Emergency Phone',
-        secret_masked: 'Redacted locally',
+        s_ui_kicker: 'localhost:3000 · Landing Page Preview',
+        s_ui_tag: 'Hero Spacing Polish',
+        s_ui_title: 'Tight CTA buttons & 18px horizontal overflow at 390px',
+        s_ui_r1_k: 'Fix target',
+        s_ui_r1_v: 'Widen button gap and drop outer gray card wrapper',
+        s_bug_r1_k: 'Stack trace',
+        s_ref_kicker: 'Chrome · Reference Breakdown (Shot 3)',
+        s_ref_tag: 'Motion & Layout Spec',
+        s_ref_title: 'Liquid-glass pill bar + 3D parallax + 160ms spring glide',
+        s_ref_r1_k: 'Takeaway',
+        s_ref_r1_v: 'Rebuild hero with airy whitespace and liquid-glass pill',
+        s_ref_r2_k: 'Account Email',
+        s_ref_r4_k: 'Staging URL',
+        secret_masked: 'Solid black · Unrecoverable',
         draw_hint: 'Draw a red circle here, or just click',
         draw_canvas_aria: 'Interactive red marker canvas',
-        toy_idle_prompt: 'Drag a red circle anywhere above (or click once) to watch secrets black out, a 1-sec link appear, and AI reply with zero pasting.',
-        toy_redacted_badge: '3 secrets redacted',
+        toy_idle_prompt: 'Drag a red circle above (or click once) to watch API keys slam solid black, a 1-sec link appear, and AI fix it with zero pasting.',
+        toy_redacted_badge: '3 secrets blacked out',
         toy_copy: 'Copy link',
         toy_copied: 'Copied',
-        toy_ttl: 'Expires in 7 days · Revoke anytime',
-        ai_reply_hotel: 'Read your circled confirmation with zero uploads; phone, PIN, and Wi-Fi stayed redacted on-device. Landing at 13:30 lines up cleanly with 15:00 check-in — want a 3-day plan?',
-        ai_reply_code: 'Read the error stack directly while your API key, DB password, and JWT stayed blacked out! refresh.ts:48 reads token on an undefined session — add a null guard.',
-        ai_reply_flight: 'Compared your circled options with email and loyalty ID redacted. Pick Shinjuku West: saves ¥420/night with direct access to Kamakura.',
-        ai_reply_combo: '3-capture timeline linked! AI now understands the full sequence across scenes — download for Mac to circle anything on your real screen.',
+        toy_ttl: 'AI-proof solid black · Expires in 7d',
+        ai_reply_ui: 'Read your circled localhost preview with zero uploads while .env keys stayed blacked out! Found the tight CTA gap and 390px overflow — patching styles.css now.',
+        ai_reply_bug: 'Read the error stack directly with all 3 secrets blacked out (no crackable mosaic)! refresh.ts:48 reads token on an undefined session — adding a null guard.',
+        ai_reply_ref: 'Linked your 3 design reference captures in sequence with private email & staging URL redacted! Rebuilding your hero with liquid glass and 160ms damping.',
+        ai_reply_combo: '3-capture Vibe timeline linked! AI now understands your UI polish, stack trace, and design refs — download for Mac to circle anything on screen.',
         vid_pause: 'Pause',
         vid_play: 'Play',
-        p1s_cap: 'Auto-blacks out phone numbers & secrets on-device · Press ⌘⇧L for a clean link · Auto-expires in 7 days',
-        p5m_cap: 'Capture pages as you compare flights or options · Open AI and ask directly with zero pasting',
-        p1m_cap: 'Every capture stays saved privately on your Mac · Ask AI anytime for a monthly recap · Clear with one click',
-        promo_title: 'DoraZoom · 30s Film with Sound',
+        p1s_cap: 'Ditch AI-crackable mosaics · Solid-black secret redaction on-device · Press ⌘⇧L for a 7-day link',
+        p5m_cap: 'Capture UI tweaks, stack traces, and design refs · Open AI and say "fix what I circled" with zero pasting',
+        p1m_cap: 'Every build capture stays saved locally on your Mac · Ask AI anytime for a timeline recap · Clear in one click',
+        promo_title: 'DoraZoom · 30s Vibe Film with Sound',
         promo_audio_badge: 'Voiceover + Foley',
         promo_close_aria: 'Close video',
         promo_note: 'macOS 14+ · Free & open source · On-device only',
@@ -524,7 +522,7 @@
   }
 
   /* =========================================================================
-     Playable Red-Marker "Circle-to-Magic" Toy Canvas
+     Playable Red-Marker "Circle-to-Magic" Toy Canvas (100% Vibe Scenarios)
      ========================================================================= */
   function initPlayableCanvas() {
     const stage = document.getElementById('toy-stage');
@@ -553,9 +551,9 @@
 
     const sceneBtns = Array.from(stage.querySelectorAll('.toy-scene-btn'));
     const mockDocs = Array.from(stage.querySelectorAll('[data-mock-scene]'));
-    const SHORT_IDS = { hotel: '9k2a', code: '4x8m', flight: '7p3q' };
+    const SHORT_IDS = { ui: 'v1be', bug: 'err4', ref: 'ref9' };
 
-    let activeScene = 'hotel';
+    let activeScene = 'ui';
     let isDrawing = false;
     let points = [];
     let allStrokes = [];
@@ -661,13 +659,13 @@
       if (!hasTriggeredCurrent) return;
       const count = Math.min(3, Math.max(capturedScenes.size, totalCaptures));
       if (count >= 3) {
-        aiChip.textContent = currentLang === 'en' ? 'AI · 3-Capture Timeline' : 'AI · 三连截已串连';
+        aiChip.textContent = currentLang === 'en' ? 'AI · 3-Capture Vibe Timeline' : 'AI · 三连截已串连';
         aiText.textContent = t('ai_reply_combo');
       } else {
-        aiChip.textContent = currentLang === 'en' ? `AI · Capture 0${count} · 0 pastes` : `AI · 第 0${count} 幕 · 0 张贴图`;
+        aiChip.textContent = currentLang === 'en' ? `AI · Shot 0${count} · 0 pastes` : `AI · 第 0${count} 幕 · 0 张贴图`;
         aiText.textContent = t(`ai_reply_${activeScene}`);
       }
-      shortUrlEl.textContent = `https://s.dorazoom.goodloop.si/s/${SHORT_IDS[activeScene] || '9k2a'}`;
+      shortUrlEl.textContent = `https://s.dorazoom.goodloop.si/s/${SHORT_IDS[activeScene] || 'v1be'}`;
     }
 
     function triggerCaptureMagic(cx, cy) {
@@ -759,7 +757,6 @@
       }
 
       if (totalLen < 22) {
-        // Friendly click-to-circle so casual clickers get the exact magic too!
         const rect = arena.getBoundingClientRect();
         const cx = Math.min(Math.max(endPt.x, 110), rect.width - 110);
         const cy = Math.min(Math.max(endPt.y, 60), rect.height - 50);
@@ -783,7 +780,6 @@
       redraw();
     });
 
-    // Subtle 3D tilt on card while hovering (paused during drawing!)
     if (window.matchMedia && window.matchMedia('(pointer: fine)').matches && card) {
       arena.addEventListener('pointermove', (event) => {
         if (isDrawing || prefersReducedMotion || isStageSkipped) return;
@@ -841,7 +837,7 @@
 
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
-        const url = shortUrlEl.textContent || 'https://s.dorazoom.goodloop.si/s/9k2a';
+        const url = shortUrlEl.textContent || 'https://s.dorazoom.goodloop.si/s/v1be';
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(url).catch(() => {});
         }
@@ -890,7 +886,7 @@
   }
 
   /* =========================================================================
-     Liquid-Glass 3-Stop Tabs + WCAG 2.2.2 Video Pause Controls + Lazy Fallback
+     Liquid-Glass 3-Stop Tabs + WCAG 2.2.2 Video Pause Controls
      ========================================================================= */
   function initShowcaseTabs() {
     const track = document.querySelector('.glass-track');
