@@ -4,8 +4,8 @@
   const I18N = {
     home: {
       zh: {
-        title: 'DoraZoom — 别再一张张发截图了',
-        desc: '专为 Vibe 时代打造的免费 Mac 截图工具：红笔一圈直接让 AI 改页面，密钥自动纯黑涂死 1 秒变短链，连截攒成本机上下文随时复盘。',
+        title: 'DoraZoom — 专为意图时代打造的 Mac 截图工具',
+        desc: '专为意图时代（AI 时代）打造的免费 Mac 截图工具：随手截收集本机原始数据，红笔一圈标出意图免贴图喂给 AI，自动纯黑脱敏 1 秒分享，随时复盘自己。',
         nav_aria: '站点导航',
         nav_support: '支持',
         sound_aria: '切换互动音效',
@@ -15,70 +15,80 @@
         prop_loupe_tip: '点我看 30 秒有声片',
         prop_marker_aria: '拿起红笔在下方试圈一下',
         prop_marker_tip: '拿红笔在下面画个圈',
-        h1: '别再一张张发截图了。',
-        pain: '专为 Vibe 时代打造的免费 Mac 截图工具：红笔一圈直接让 AI 改页面，密钥自动纯黑涂死 1 秒变短链，连截攒成本机上下文随时复盘。',
+        h1: '你只管截，AI 懂你的意图。',
+        pain: '专为意图时代（AI 时代）打造的免费 Mac 截图工具：随手截即收集本机原始数据，红笔一圈免贴图喂给 AI，自动纯黑脱敏 1 秒分享，随时复盘自己。',
         cta_mac: '下载 Mac 版',
         cta_watch: '看 30 秒有声片',
-        hero_meta_prefix: '免费开源 · Apple 官方公证 · 只存本机不上传 · 兼容',
+        hero_meta_prefix: '免费开源 · Apple 官方公证 · 原始数据只存本机 · 兼容',
         hero_meta_suffix: '等 9 款 AI',
-        showcase_aria: '截完之后的三条去路',
+        showcase_aria: '原始视觉数据的三条去路',
         tablist_aria: '截图流转方式',
         tab_1s_time: '现场试圈',
-        tab_1s_label: '防泄密 · 改页面',
-        tab_5m_time: '不用传图',
-        tab_5m_label: 'Vibe 连截问 AI',
-        tab_1m_time: '自动记下来',
+        tab_1s_label: '标意图 · 防泄密',
+        tab_5m_time: '免传图喂 AI',
+        tab_5m_label: '原始画面直连',
+        tab_1m_time: '本机原始库',
         tab_1m_label: '时间线复盘',
-        toy_scenes_aria: '切换 Vibe 体验场景',
-        scene_ui: '圈改网页 UI',
-        scene_bug: '甩报错进群',
-        scene_ref: '连截喂参考',
-        combo_prefix: '已连截',
+        toy_scenes_aria: '切换体验场景',
+        scene_intent: '红笔标意图',
+        scene_share: '脱敏发协作',
+        scene_memory: '攒原始数据',
+        combo_prefix: '已采集',
         toy_reset: '重画',
         toy_watch_clip: '看录屏',
         toy_back_play: '回到红笔互动试圈',
-        s_ui_kicker: 'localhost:3000 · Landing Page 预览',
-        s_ui_tag: 'Hero 排版微调',
-        s_ui_title: '按钮间距太挤，移动端 390px 右侧溢出 18px',
-        s_ui_r1_k: '需要改动',
-        s_ui_r1_v: '拉开主按钮间距，砍掉卡片外层灰框',
-        s_bug_r1_k: '报错堆栈',
-        s_ref_kicker: 'Chrome · 参考站拆解（第 3 幕）',
-        s_ref_tag: '动效与排版灵感',
-        s_ref_title: '液态玻璃胶囊顶栏 + 3D 指针视差 + 160ms 阻尼滑块',
-        s_ref_r1_k: '拆解重点',
-        s_ref_r1_v: '按这套轻快留白与胶囊手感，重构产品首屏',
-        s_ref_r2_k: '登录邮箱',
-        s_ref_r4_k: '预发地址',
+        s_int_kicker: '方案与页面初稿 · 屏幕原始画面',
+        s_int_tag: '直接指给 AI 看',
+        s_int_title: '不用打半屏字解释位置，画个红圈就是指令',
+        s_int_r1_k: '圈出意图',
+        s_int_r1_v: '把核心结论提上首屏，砍掉多余解释文字',
+        s_int_r2_k: '预留手机号',
+        s_int_r3_k: '内部邮箱',
+        s_shr_kicker: '数据看板与账号页 · 发微信群 / 发同事',
+        s_shr_tag: '防马赛克还原',
+        s_shr_title: '本周转化提升 18.4%，但注册页流失偏高',
+        s_shr_r1_k: '讨论重点',
+        s_shr_r1_v: '注册第二步跳出率 42%，需要今天查明原因',
+        s_shr_r2_k: '管理员手机',
+        s_shr_r3_k: '访问密钥',
+        s_shr_r4_k: '账号凭证',
+        s_mem_kicker: '跨应用原始记录 · 自动按时间线归档本机',
+        s_mem_tag: '永久归你自己',
+        s_mem_title: '平时随手截的灵感、资料与想法，不再吃灰',
+        s_mem_r1_k: '采集内容',
+        s_mem_r1_v: '上午看的 3 篇行业拆解 + 刚才圈出的 2 页参考',
+        s_mem_r2_k: '登录账号',
+        s_mem_r3_k: '私有链接',
+        s_mem_r4_k: '会话令牌',
         secret_masked: '纯黑涂死 · 不可还原',
         draw_hint: '按住画个红圈，或点一下试试',
         draw_canvas_aria: '红笔互动试圈画布',
-        toy_idle_prompt: '在上面的窗口里随便画个红圈（或点一下），看 API Key 瞬间纯黑涂死、1 秒吐短链并免传图直连 AI',
-        toy_redacted_badge: '已纯黑涂死 3 处密钥',
+        toy_idle_prompt: '在上面的窗口里随便画个红圈（或点一下），看原始画面自动纯黑脱敏、1 秒变短链并免传图直连 AI',
+        toy_redacted_badge: '已纯黑涂死 3 处隐私',
         toy_copy: '复制短链',
         toy_copied: '已复制',
         toy_ttl: '告别可还原马赛克 · 7 天自动销毁',
-        ai_reply_ui: '已免贴图读入你刚圈的页面区域，.env 密钥已本机纯黑涂死！已定位到按钮间距偏小与 390px 溢出，直接帮你改好 styles.css 并热更新。',
-        ai_reply_bug: '已直接读入报错堆栈，3 处密钥已本机纯黑涂死（告别可还原马赛克）！refresh.ts 第 48 行在空 session 上读了 token，加一行空值兜底即可修复。',
-        ai_reply_ref: '已按顺序接上你刚连截的 3 张参考站细节！账号与内测地址已本地打码，马上按这套液态玻璃和阻尼参数重构你的首屏组件。',
-        ai_reply_combo: '三连截已自动串成 Vibe 时间线！AI 已经看懂你的页面修改、报错堆栈和参考灵感——下载 Mac 版，在真实屏幕随便圈。',
+        ai_reply_intent: '已免传图读入你刚圈出的位置和意图，手机号、邮箱与密钥已在本机纯黑涂死！马上把核心结论提上首屏并精简冗余文字。',
+        ai_reply_share: '已自动纯黑涂死 3 处敏感信息（告别可被 AI 还原的马赛克），1 秒生成 7 天短链！同时已帮你定位：注册第二步表单项过多是主要流失点。',
+        ai_reply_memory: '已把这幕原始画面静默记入你的本机时间线！账号与内部链接已本地打码，随时一句话就能让我顺着最近截图整理方案或写复盘。',
+        ai_reply_combo: '三幕原始数据已自动串成你的本机时间线！AI 工具会一直换，但你攒下的原始上下文永远归你——下载 Mac 版，随时随手截。',
         vid_pause: '暂停',
         vid_play: '播放',
-        p1s_cap: '告别能被 AI 还原的马赛克 · 红笔一圈本机自动纯黑涂死密钥与手机号 · 按 ⌘⇧L 1 秒变 7 天短链甩进群',
-        p5m_cap: '改页面、查报错、拆参考站随便连截 · 打开 AI 直接喊「把我刚圈的改了」，它自己按顺序全看懂',
-        p1m_cap: '平时折腾项目随手截的画面都在电脑本地留底 · 写周报或复盘问一句 AI 按时间线捋出来 · 随时一键清空',
-        promo_title: 'DoraZoom · 30 秒 Vibe 有声演示大片',
+        p1s_cap: '告别能被 AI 还原的马赛克 · 红笔一圈本机自动纯黑涂死隐私与密钥 · 按 ⌘⇧L 1 秒变 7 天短链',
+        p5m_cap: '看资料、改方案、拆设计随便连截 · 原始画面与红圈意图自动接通 9 款 AI，打开直接问无需传图',
+        p1m_cap: '平时随手截的原始画面全留在本机时间线 · 换任何 AI 都能随时接上做周报与复盘 · 一键清空不留痕',
+        promo_title: 'DoraZoom · 30 秒意图时代有声演示',
         promo_audio_badge: '含中文配音与音效',
         promo_close_aria: '关闭视频',
-        promo_note: 'macOS 14+ · 免费开源 · 只存本机不上传',
+        promo_note: 'macOS 14+ · 免费开源 · 原始数据只存本机',
         foot_copy: 'DoraZoom · 未然界域科技工作室',
         foot_privacy: '隐私政策',
         foot_terms: '使用条款',
         foot_support: '技术支持'
       },
       en: {
-        title: 'DoraZoom — Stop pasting screenshots one by one',
-        desc: 'Free Mac screenshot tool built for Vibe builders: circle to fix UI with AI, auto-blackout API keys into 1-sec links, and build your local timeline.',
+        title: 'DoraZoom — Mac screenshot tool built for the Intent Era',
+        desc: 'Free Mac screenshot tool built for the Intent & AI Era: capture raw visual context on-device, circle your intent for AI with zero pasting, and auto-blackout secrets into 1-sec links.',
         nav_aria: 'Site navigation',
         nav_support: 'Support',
         sound_aria: 'Toggle interactive sound effects',
@@ -88,62 +98,72 @@
         prop_loupe_tip: 'Watch 30s film with sound',
         prop_marker_aria: 'Grab the red marker and circle below',
         prop_marker_tip: 'Circle something below',
-        h1: 'Stop pasting screenshots one by one.',
-        pain: 'Free Mac screenshot tool built for Vibe builders: circle UI to fix with AI, auto-blackout API keys into 1-sec links, and review your local timeline.',
+        h1: 'Just capture. AI gets your intent.',
+        pain: 'Free Mac screenshot tool built for the Intent & AI Era: capture raw visual data locally, circle intent for AI with zero pasting, redact to solid black in 1 sec, and review anytime.',
         cta_mac: 'Download for Mac',
         cta_watch: 'Watch 30s film',
-        hero_meta_prefix: 'Free & open source · Apple notarized · On-device only · Works with',
+        hero_meta_prefix: 'Free & open source · Apple notarized · Raw data stays on-device · Works with',
         hero_meta_suffix: '& 9 AI tools',
-        showcase_aria: 'Three ways every capture keeps working',
+        showcase_aria: 'Three ways your raw visual data works for you',
         tablist_aria: 'Capture workflow views',
         tab_1s_time: 'Try circling',
-        tab_1s_label: 'Redact & fix UI',
+        tab_1s_label: 'Intent & redact',
         tab_5m_time: 'Zero paste',
-        tab_5m_label: 'Vibe with AI',
-        tab_1m_time: 'Auto saved',
+        tab_5m_label: 'Feed AI raw data',
+        tab_1m_time: 'Local archive',
         tab_1m_label: 'Timeline recap',
-        toy_scenes_aria: 'Switch interactive Vibe demo scene',
-        scene_ui: 'Circle UI fix',
-        scene_bug: 'Share error',
-        scene_ref: 'Feed design refs',
+        toy_scenes_aria: 'Switch interactive demo scene',
+        scene_intent: 'Circle intent',
+        scene_share: 'Safe share',
+        scene_memory: 'Collect raw data',
         combo_prefix: 'Captured',
         toy_reset: 'Clear',
         toy_watch_clip: 'Watch clip',
         toy_back_play: 'Back to interactive draw',
-        s_ui_kicker: 'localhost:3000 · Landing Page Preview',
-        s_ui_tag: 'Hero Spacing Polish',
-        s_ui_title: 'Tight CTA buttons & 18px horizontal overflow at 390px',
-        s_ui_r1_k: 'Fix target',
-        s_ui_r1_v: 'Widen button gap and drop outer gray card wrapper',
-        s_bug_r1_k: 'Stack trace',
-        s_ref_kicker: 'Chrome · Reference Breakdown (Shot 3)',
-        s_ref_tag: 'Motion & Layout Spec',
-        s_ref_title: 'Liquid-glass pill bar + 3D parallax + 160ms spring glide',
-        s_ref_r1_k: 'Takeaway',
-        s_ref_r1_v: 'Rebuild hero with airy whitespace and liquid-glass pill',
-        s_ref_r2_k: 'Account Email',
-        s_ref_r4_k: 'Staging URL',
+        s_int_kicker: 'Draft Deck & Page · Raw Screen Capture',
+        s_int_tag: 'Show AI directly',
+        s_int_title: 'Stop typing half a page to explain — a red circle is the prompt',
+        s_int_r1_k: 'Intent',
+        s_int_r1_v: 'Move key metrics above the fold and trim extra copy',
+        s_int_r2_k: 'Phone',
+        s_int_r3_k: 'Internal Email',
+        s_shr_kicker: 'Metrics & Account · Share with Team',
+        s_shr_tag: 'AI-proof blackout',
+        s_shr_title: 'Conversion rose 18.4% this week, but step-2 signup drops off',
+        s_shr_r1_k: 'Focus',
+        s_shr_r1_v: '42% drop-off on signup step 2 — investigate today',
+        s_shr_r2_k: 'Admin Phone',
+        s_shr_r3_k: 'API Key',
+        s_shr_r4_k: 'Session JWT',
+        s_mem_kicker: 'Cross-App Raw Context · Saved Locally by Time',
+        s_mem_tag: 'Owned by you',
+        s_mem_title: 'Every reference, article, and screen idea stays searchable locally',
+        s_mem_r1_k: 'Collected',
+        s_mem_r1_v: '3 morning research notes + 2 circled layout references',
+        s_mem_r2_k: 'Account',
+        s_mem_r3_k: 'Private URL',
+        s_mem_r4_k: 'Session Cookie',
         secret_masked: 'Solid black · Unrecoverable',
         draw_hint: 'Draw a red circle here, or just click',
         draw_canvas_aria: 'Interactive red marker canvas',
-        toy_idle_prompt: 'Drag a red circle above (or click once) to watch API keys slam solid black, a 1-sec link appear, and AI fix it with zero pasting.',
+        toy_idle_prompt: 'Drag a red circle above (or click once) to watch secrets slam solid black, a 1-sec link pop out, and AI read your intent with zero pasting.',
         toy_redacted_badge: '3 secrets blacked out',
         toy_copy: 'Copy link',
         toy_copied: 'Copied',
         toy_ttl: 'AI-proof solid black · Expires in 7d',
-        ai_reply_ui: 'Read your circled localhost preview with zero uploads while .env keys stayed blacked out! Found the tight CTA gap and 390px overflow — patching styles.css now.',
-        ai_reply_bug: 'Read the error stack directly with all 3 secrets blacked out (no crackable mosaic)! refresh.ts:48 reads token on an undefined session — adding a null guard.',
-        ai_reply_ref: 'Linked your 3 design reference captures in sequence with private email & staging URL redacted! Rebuilding your hero with liquid glass and 160ms damping.',
-        ai_reply_combo: '3-capture Vibe timeline linked! AI now understands your UI polish, stack trace, and design refs — download for Mac to circle anything on screen.',
+        ai_reply_intent: 'Read your circled intent directly with zero uploads while phone, email, and key stayed solid black! Moving the key metrics above the fold and trimming copy now.',
+        ai_reply_share: 'Blacked out 3 secrets on-device (no crackable mosaic) and minted a 7-day link! Also spotted why step-2 signup drops off: too many required fields.',
+        ai_reply_memory: 'Saved this raw frame to your local timeline with private account info redacted! Ask any AI anytime to synthesize your recent captures into a plan or recap.',
+        ai_reply_combo: '3 raw captures linked into your local timeline! AI tools keep changing, but your raw visual context stays yours — download for Mac.',
         vid_pause: 'Pause',
         vid_play: 'Play',
         p1s_cap: 'Ditch AI-crackable mosaics · Solid-black secret redaction on-device · Press ⌘⇧L for a 7-day link',
-        p5m_cap: 'Capture UI tweaks, stack traces, and design refs · Open AI and say "fix what I circled" with zero pasting',
-        p1m_cap: 'Every build capture stays saved locally on your Mac · Ask AI anytime for a timeline recap · Clear in one click',
-        promo_title: 'DoraZoom · 30s Vibe Film with Sound',
+        p5m_cap: 'Capture docs, pages, and inspiration effortlessly · Raw frames & circled intent sync to 9 local AI tools with zero pasting',
+        p1m_cap: 'Every capture builds your private raw visual timeline on Mac · Switch any AI and recap anytime · Clear with one click',
+        promo_title: 'DoraZoom · 30s Intent-Era Film',
         promo_audio_badge: 'Voiceover + Foley',
         promo_close_aria: 'Close video',
-        promo_note: 'macOS 14+ · Free & open source · On-device only',
+        promo_note: 'macOS 14+ · Free & open source · Raw data stays on-device',
         foot_copy: 'DoraZoom · Weiran Field Studio',
         foot_privacy: 'Privacy',
         foot_terms: 'Terms',
@@ -298,19 +318,12 @@
 
   const t = (key) => (I18N[pageKey] && I18N[pageKey][currentLang] && I18N[pageKey][currentLang][key]) || '';
 
-  /* =========================================================================
-     Zero-Latency Tactile Web Audio Foley Synthesizer (Initialized on Gesture)
-     ========================================================================= */
   function getAudioCtx() {
     if (!soundEnabled) return null;
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
-    if (!audioCtx) {
-      audioCtx = new Ctx();
-    }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
-    }
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     return audioCtx;
   }
 
@@ -322,9 +335,7 @@
     const gain = ctx.createGain();
     osc.type = type || 'sine';
     osc.frequency.setValueAtTime(freq, now);
-    if (endFreq && endFreq !== freq) {
-      osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
-    }
+    if (endFreq && endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
@@ -360,15 +371,9 @@
   }
 
   const SFX = {
-    tab() {
-      playTone(520, 740, 0.08, 0.045, 'triangle');
-    },
-    boop() {
-      playTone(392, 660, 0.14, 0.06, 'sine');
-    },
-    stroke() {
-      playNoiseBurst(0.045, 2200, 0.018);
-    },
+    tab() { playTone(520, 740, 0.08, 0.045, 'triangle'); },
+    boop() { playTone(392, 660, 0.14, 0.06, 'sine'); },
+    stroke() { playNoiseBurst(0.045, 2200, 0.018); },
     shutter() {
       playNoiseBurst(0.06, 3100, 0.08);
       playTone(170, 68, 0.09, 0.09, 'triangle');
@@ -385,9 +390,6 @@
     }
   };
 
-  /* =========================================================================
-     Language & Topbar Sound Toggle
-     ========================================================================= */
   function detectInitialLang() {
     const param = new URL(window.location.href).searchParams.get('lang');
     if (param === 'zh' || param === 'en') return param;
@@ -403,9 +405,7 @@
     currentLang = lang === 'en' ? 'en' : 'zh';
     document.documentElement.lang = currentLang === 'en' ? 'en' : 'zh-CN';
     if (persist) {
-      try {
-        window.localStorage.setItem('dorazoom-language', currentLang);
-      } catch (_) {}
+      try { window.localStorage.setItem('dorazoom-language', currentLang); } catch (_) {}
     }
 
     const dict = (I18N[pageKey] && I18N[pageKey][currentLang]) || {};
@@ -415,28 +415,18 @@
 
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const k = el.getAttribute('data-i18n');
-      if (k && Object.prototype.hasOwnProperty.call(dict, k)) {
-        el.textContent = dict[k];
-      }
+      if (k && Object.prototype.hasOwnProperty.call(dict, k)) el.textContent = dict[k];
     });
-
     document.querySelectorAll('[data-i18n-html]').forEach((el) => {
       const k = el.getAttribute('data-i18n-html');
-      if (k && Object.prototype.hasOwnProperty.call(dict, k)) {
-        el.innerHTML = dict[k];
-      }
+      if (k && Object.prototype.hasOwnProperty.call(dict, k)) el.innerHTML = dict[k];
     });
-
     document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
       const k = el.getAttribute('data-i18n-aria');
-      if (k && Object.prototype.hasOwnProperty.call(dict, k)) {
-        el.setAttribute('aria-label', dict[k]);
-      }
+      if (k && Object.prototype.hasOwnProperty.call(dict, k)) el.setAttribute('aria-label', dict[k]);
     });
-
     document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
-      const isMatch = btn.getAttribute('data-lang-btn') === currentLang;
-      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-lang-btn') === currentLang ? 'true' : 'false');
     });
 
     syncSoundToggleLabel();
@@ -461,13 +451,9 @@
     });
   }
 
-  /* =========================================================================
-     Hero 3D Floating Tactile Props (Pointer Parallax + Click-to-Bounce)
-     ========================================================================= */
   function initHero3DProps() {
     const props = Array.from(document.querySelectorAll('.hero-prop'));
     if (!props.length) return;
-
     let rafId = 0;
     let pointerX = 0;
     let pointerY = 0;
@@ -495,7 +481,6 @@
 
     const loupeBtn = document.getElementById('prop-loupe-btn');
     const markerBtn = document.getElementById('prop-marker-btn');
-
     if (loupeBtn) {
       loupeBtn.addEventListener('click', () => {
         loupeBtn.classList.add('is-bouncing');
@@ -505,7 +490,6 @@
         if (watchBtn) watchBtn.click();
       });
     }
-
     if (markerBtn) {
       markerBtn.addEventListener('click', () => {
         markerBtn.classList.add('is-bouncing');
@@ -514,16 +498,11 @@
         const tab1s = document.getElementById('tab-1s');
         if (tab1s) tab1s.click();
         const arena = document.getElementById('toy-arena');
-        if (arena) {
-          arena.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'center' });
-        }
+        if (arena) arena.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'center' });
       });
     }
   }
 
-  /* =========================================================================
-     Playable Red-Marker "Circle-to-Magic" Toy Canvas (100% Vibe Scenarios)
-     ========================================================================= */
   function initPlayableCanvas() {
     const stage = document.getElementById('toy-stage');
     const arena = document.getElementById('toy-arena');
@@ -551,9 +530,9 @@
 
     const sceneBtns = Array.from(stage.querySelectorAll('.toy-scene-btn'));
     const mockDocs = Array.from(stage.querySelectorAll('[data-mock-scene]'));
-    const SHORT_IDS = { ui: 'v1be', bug: 'err4', ref: 'ref9' };
+    const SHORT_IDS = { intent: 'i1nt', share: 's2fe', memory: 'm3em' };
 
-    let activeScene = 'ui';
+    let activeScene = 'intent';
     let isDrawing = false;
     let points = [];
     let allStrokes = [];
@@ -601,7 +580,6 @@
       ctx.clearRect(0, 0, rect.width, rect.height);
       allStrokes.forEach(drawStrokePath);
       if (points.length > 1) drawStrokePath(points);
-
       if (particles.length) {
         particles.forEach((p) => {
           ctx.save();
@@ -622,8 +600,7 @@
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
         const speed = 2.2 + Math.random() * 4.4;
         particles.push({
-          x: cx,
-          y: cy,
+          x: cx, y: cy,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 1.4,
           r: 2 + Math.random() * 2.4,
@@ -648,24 +625,20 @@
         return p.life > 0;
       });
       redraw();
-      if (particles.length) {
-        particleRaf = window.requestAnimationFrame(stepParticles);
-      } else {
-        particleRaf = 0;
-      }
+      particleRaf = particles.length ? window.requestAnimationFrame(stepParticles) : 0;
     }
 
     function updateReplyText() {
       if (!hasTriggeredCurrent) return;
       const count = Math.min(3, Math.max(capturedScenes.size, totalCaptures));
       if (count >= 3) {
-        aiChip.textContent = currentLang === 'en' ? 'AI · 3-Capture Vibe Timeline' : 'AI · 三连截已串连';
+        aiChip.textContent = currentLang === 'en' ? 'AI · 3-Capture Raw Timeline' : 'AI · 本机原始时间线已串连';
         aiText.textContent = t('ai_reply_combo');
       } else {
-        aiChip.textContent = currentLang === 'en' ? `AI · Shot 0${count} · 0 pastes` : `AI · 第 0${count} 幕 · 0 张贴图`;
+        aiChip.textContent = currentLang === 'en' ? `AI · Raw Frame 0${count} · 0 pastes` : `AI · 原始画面 0${count} · 0 贴图`;
         aiText.textContent = t(`ai_reply_${activeScene}`);
       }
-      shortUrlEl.textContent = `https://s.dorazoom.goodloop.si/s/${SHORT_IDS[activeScene] || 'v1be'}`;
+      shortUrlEl.textContent = `https://s.dorazoom.goodloop.si/s/${SHORT_IDS[activeScene] || 'i1nt'}`;
     }
 
     function triggerCaptureMagic(cx, cy) {
@@ -717,10 +690,7 @@
 
     function getLocalPoint(event) {
       const rect = arena.getBoundingClientRect();
-      return {
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top
-      };
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     }
 
     canvas.addEventListener('pointerdown', (event) => {
@@ -750,12 +720,10 @@
       if (!isDrawing) return;
       isDrawing = false;
       const endPt = getLocalPoint(event);
-
       let totalLen = 0;
       for (let i = 1; i < points.length; i++) {
         totalLen += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
       }
-
       if (totalLen < 22) {
         const rect = arena.getBoundingClientRect();
         const cx = Math.min(Math.max(endPt.x, 110), rect.width - 110);
@@ -788,9 +756,7 @@
         const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
         card.style.transform = `perspective(1000px) rotateX(${(-ny * 2.4).toFixed(2)}deg) rotateY(${(nx * 3.0).toFixed(2)}deg)`;
       });
-      arena.addEventListener('pointerleave', () => {
-        card.style.transform = '';
-      });
+      arena.addEventListener('pointerleave', () => { card.style.transform = ''; });
     }
 
     function switchScene(sceneKey) {
@@ -837,15 +803,13 @@
 
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
-        const url = shortUrlEl.textContent || 'https://s.dorazoom.goodloop.si/s/v1be';
+        const url = shortUrlEl.textContent || 'https://s.dorazoom.goodloop.si/s/i1nt';
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(url).catch(() => {});
         }
         SFX.copy();
         copyBtn.textContent = t('toy_copied');
-        setTimeout(() => {
-          copyBtn.textContent = t('toy_copy');
-        }, 1600);
+        setTimeout(() => { copyBtn.textContent = t('toy_copy'); }, 1600);
       });
     }
 
@@ -878,32 +842,24 @@
       });
     }
 
-    if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(() => resizeCanvas()).observe(arena);
-    }
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => resizeCanvas()).observe(arena);
     window.addEventListener('resize', resizeCanvas, { passive: true });
     resizeCanvas();
   }
 
-  /* =========================================================================
-     Liquid-Glass 3-Stop Tabs + WCAG 2.2.2 Video Pause Controls
-     ========================================================================= */
   function initShowcaseTabs() {
     const track = document.querySelector('.glass-track');
     const tablist = document.querySelector('.glass-tablist[role="tablist"]');
     if (!track || !tablist) return;
 
     const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
-    const panels = tabs
-      .map((tab) => document.getElementById(tab.getAttribute('data-panel') || ''))
-      .filter(Boolean);
+    const panels = tabs.map((tab) => document.getElementById(tab.getAttribute('data-panel') || '')).filter(Boolean);
     if (!tabs.length || tabs.length !== panels.length) return;
 
     function updateToggleLabel(video) {
       const slot = video.getAttribute('data-slot-video');
       const btn = document.querySelector(`[data-video-toggle="${slot}"]`);
-      if (!btn) return;
-      btn.textContent = video.paused ? t('vid_play') : t('vid_pause');
+      if (btn) btn.textContent = video.paused ? t('vid_play') : t('vid_pause');
     }
 
     function syncVideoPlayback(activePanel) {
@@ -911,12 +867,7 @@
         const video = panel.querySelector('video[data-slot-video]');
         if (!video) return;
         const hiddenView = video.closest('[hidden]');
-        if (prefersReducedMotion || hiddenView || panel !== activePanel) {
-          video.pause();
-          updateToggleLabel(video);
-          return;
-        }
-        if (video.dataset.userPaused === 'true') {
+        if (prefersReducedMotion || hiddenView || panel !== activePanel || video.dataset.userPaused === 'true') {
           video.pause();
           updateToggleLabel(video);
           return;
@@ -929,16 +880,13 @@
     function selectTab(nextTab, moveFocus, silent) {
       const idx = tabs.indexOf(nextTab);
       if (idx < 0) return;
-
       track.style.setProperty('--tab-index', String(idx));
       track.setAttribute('data-tab-index', String(idx));
-
       tabs.forEach((tab, i) => {
         const selected = i === idx;
         tab.setAttribute('aria-selected', selected ? 'true' : 'false');
         tab.tabIndex = selected ? 0 : -1;
       });
-
       panels.forEach((panel, i) => {
         const selected = i === idx;
         if (selected) {
@@ -949,7 +897,6 @@
           panel.removeAttribute('tabindex');
         }
       });
-
       syncVideoPlayback(panels[idx]);
       if (!silent) SFX.tab();
       if (moveFocus) nextTab.focus();
@@ -965,7 +912,6 @@
         else if (event.key === 'Home') next = 0;
         else if (event.key === 'End') next = tabs.length - 1;
         else return;
-
         event.preventDefault();
         selectTab(tabs[next], true, false);
       });
@@ -1012,9 +958,6 @@
     syncVideoPlayback(panels[tabs.indexOf(initialTab)]);
   }
 
-  /* =========================================================================
-     Native <dialog closedby="any"> for 30s Sound-On Cinema Film
-     ========================================================================= */
   function initPromoDialog() {
     const trigger = document.getElementById('watch-promo-btn');
     const dialog = document.getElementById('promo-dialog');
@@ -1027,12 +970,8 @@
         return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
       };
       let pressedOutside = false;
-      dialog.addEventListener('pointerdown', (e) => {
-        pressedOutside = outside(e);
-      });
-      dialog.addEventListener('pointerup', (e) => {
-        if (pressedOutside && outside(e)) dialog.close();
-      });
+      dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+      dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) dialog.close(); });
     }
 
     trigger.addEventListener('click', () => {
