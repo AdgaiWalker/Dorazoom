@@ -18,7 +18,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./assets/dorazoom-icon.png" type="image/png">
   <link rel="apple-touch-icon" href="./assets/dorazoom-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=16">
+  <link rel="stylesheet" href="./styles.css?v=17">
 </head>
 <body class="home-shell">
   <header class="topbar">
@@ -30,6 +30,17 @@
       <nav class="topbar-nav" aria-label="站点导航" data-i18n-aria="nav_aria">
         <a class="nav-link" href="./support/" data-i18n="nav_support">支持</a>
         <a class="nav-link" href="https://github.com/AdgaiWalker/Dorazoom">GitHub</a>
+        <button type="button" id="sound-toggle" class="sound-pill ux-btn-squish" aria-pressed="true" aria-label="切换互动音效" data-i18n-aria="sound_aria">
+          <svg class="sound-icon sound-icon-on" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5V6.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M11 5.6a3.5 3.5 0 0 1 0 4.8M12.9 3.8a6 6 0 0 1 0 8.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+          </svg>
+          <svg class="sound-icon sound-icon-off" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5V6.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M10.8 6 14 9.2M14 6l-3.2 3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <span class="sound-label" data-i18n="sound_on">音效</span>
+        </button>
         <div class="lang-switch" role="group" aria-label="Language" data-ux-single-stroke>
           <button type="button" class="lang-btn" data-lang-btn="zh" aria-pressed="true">中</button>
           <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="false">EN</button>
@@ -40,42 +51,54 @@
 
   <main class="home-main">
     <section class="hero wrap" id="get-started" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <h1 id="hero-title" data-slot="S1-H1" data-i18n="h1">别再一张张发截图了。</h1>
-        <p class="hero-pain" data-slot="S1-PAIN" data-i18n="pain">免费 Mac 截图工具：圈完 1 秒变链接发朋友，连截不用传图直接问 AI，攒久了还能帮你复盘。</p>
+      <div class="hero-stage-shell">
+        <button type="button" class="hero-prop hero-prop-left" id="prop-loupe-btn" aria-label="打开 30 秒有声演示大片" data-i18n-aria="prop_loupe_aria" data-parallax-depth="16">
+          <img src="./assets/prop-loupe.webp" width="168" height="198" alt="" decoding="async">
+          <span class="prop-bubble" data-i18n="prop_loupe_tip">点我看 30 秒有声片</span>
+        </button>
 
-        <div class="cta-row" data-slot="S1-CTA">
-          <a id="primary-cta" class="btn-primary ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.0/DoraZoom-1.0.0-macOS.dmg" data-i18n="cta_mac">下载 Mac 版</a>
-          <button type="button" id="watch-promo-btn" class="btn-secondary ux-btn-squish" aria-haspopup="dialog" aria-controls="promo-dialog">
-            <svg class="play-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M4.5 3.25 12.75 8 4.5 12.75V3.25Z" fill="currentColor"/>
-            </svg>
-            <span data-i18n="cta_watch">看 30 秒演示</span>
-          </button>
-          <template id="slot-app-store" data-slot="S3-APPSTORE-RESERVED"></template>
+        <div class="hero-copy">
+          <h1 id="hero-title" data-slot="S1-H1" data-i18n="h1">别再一张张发截图了。</h1>
+          <p class="hero-pain" data-slot="S1-PAIN" data-i18n="pain">免费 Mac 截图工具：圈完 1 秒变链接发朋友，连截不用传图直接问 AI，攒久了还能帮你复盘。</p>
+
+          <div class="cta-row" data-slot="S1-CTA">
+            <a id="primary-cta" class="btn-primary ux-btn-squish" href="https://github.com/AdgaiWalker/Dorazoom/releases/download/v1.0.0/DoraZoom-1.0.0-macOS.dmg" data-i18n="cta_mac">下载 Mac 版</a>
+            <button type="button" id="watch-promo-btn" class="btn-secondary ux-btn-squish" aria-haspopup="dialog" aria-controls="promo-dialog">
+              <span class="eq-bars" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </span>
+              <span data-i18n="cta_watch">看 30 秒有声片</span>
+            </button>
+            <template id="slot-app-store" data-slot="S3-APPSTORE-RESERVED"></template>
+          </div>
+
+          <p class="hero-meta ux-tabular" data-tabular data-slot="S1-META">
+            <span data-i18n="hero_meta_prefix">免费开源 · Apple 官方公证 · 只存本机不上传 · 兼容</span>
+            <span class="ai-icon-strip" aria-label="Claude Code, Cursor, Antigravity">
+              <img class="ai-app-icon" src="./assets/icon-claude.png" width="18" height="18" alt="Claude Code" title="Claude Code">
+              <img class="ai-app-icon" src="./assets/icon-cursor.png" width="18" height="18" alt="Cursor" title="Cursor">
+              <img class="ai-app-icon" src="./assets/icon-antigravity.png" width="18" height="18" alt="Antigravity" title="Antigravity">
+            </span>
+            <span data-i18n="hero_meta_suffix">等 9 款 AI</span>
+          </p>
         </div>
 
-        <p class="hero-meta ux-tabular" data-tabular data-slot="S1-META">
-          <span data-i18n="hero_meta_prefix">免费开源 · Apple 官方公证 · 只存本机不上传 · 兼容</span>
-          <span class="ai-icon-strip" aria-label="Claude Code, Cursor, Antigravity">
-            <img class="ai-app-icon" src="./assets/icon-claude.png" width="18" height="18" alt="Claude Code" title="Claude Code">
-            <img class="ai-app-icon" src="./assets/icon-cursor.png" width="18" height="18" alt="Cursor" title="Cursor">
-            <img class="ai-app-icon" src="./assets/icon-antigravity.png" width="18" height="18" alt="Antigravity" title="Antigravity">
-          </span>
-          <span data-i18n="hero_meta_suffix">等 9 款 AI</span>
-        </p>
+        <button type="button" class="hero-prop hero-prop-right" id="prop-marker-btn" aria-label="拿起红笔在下方试圈一下" data-i18n-aria="prop_marker_aria" data-parallax-depth="22">
+          <img src="./assets/prop-marker.webp" width="160" height="210" alt="" decoding="async">
+          <span class="prop-bubble" data-i18n="prop_marker_tip">拿红笔在下面画个圈</span>
+        </button>
       </div>
     </section>
 
     <section class="showcase wrap" id="demo" aria-label="截完之后的三条去路" data-i18n-aria="showcase_aria" data-slot="S2-TIMELINE-SHOWCASE">
-      <div class="glass-track" data-tab-index="1" data-ux-single-stroke>
+      <div class="glass-track" data-tab-index="0" data-ux-single-stroke>
         <span class="glass-thumb" aria-hidden="true"></span>
         <div class="glass-tablist" role="tablist" aria-label="截图流转方式" data-i18n-aria="tablist_aria">
-          <button type="button" role="tab" class="glass-tab" id="tab-1s" data-panel="panel-1s" data-index="0" aria-selected="false" tabindex="-1">
-            <span class="tab-time ux-tabular" data-tabular data-i18n="tab_1s_time">1 秒变链接</span>
-            <span class="tab-label" data-i18n="tab_1s_label">发给朋友</span>
+          <button type="button" role="tab" class="glass-tab" id="tab-1s" data-panel="panel-1s" data-index="0" aria-selected="true" tabindex="0">
+            <span class="tab-time ux-tabular" data-tabular data-i18n="tab_1s_time">现场试圈</span>
+            <span class="tab-label" data-i18n="tab_1s_label">1 秒变链接</span>
           </button>
-          <button type="button" role="tab" class="glass-tab" id="tab-5m" data-panel="panel-5m" data-index="1" aria-selected="true" tabindex="0">
+          <button type="button" role="tab" class="glass-tab" id="tab-5m" data-panel="panel-5m" data-index="1" aria-selected="false" tabindex="-1">
             <span class="tab-time ux-tabular" data-tabular data-i18n="tab_5m_time">不用传图</span>
             <span class="tab-label" data-i18n="tab_5m_label">直接问 AI</span>
           </button>
@@ -88,21 +111,196 @@
 
       <div class="showcase-frame">
         <div class="showcase-panels">
-          <!-- Panel 0: 1 秒变链接 · 发给朋友 -->
-          <div class="showcase-panel" role="tabpanel" id="panel-1s" aria-labelledby="tab-1s" hidden="until-found">
+          <!-- Panel 0 (Default): Live Playable Red-Marker Playground + Optional Video Switch -->
+          <div class="showcase-panel" role="tabpanel" id="panel-1s" aria-labelledby="tab-1s" tabindex="0">
             <div class="panel-inner">
-              <div class="video-stage">
-                <video class="slot-video" data-slot-video="1s" src="./assets/demo-1s.mp4" poster="./assets/poster-1s.png" width="1280" height="720" muted loop playsinline preload="metadata"></video>
+              <div class="toy-stage" id="toy-stage" data-mode="play" data-redacted="false">
+                <div class="toy-play-view" id="toy-play-view">
+                  <div class="toy-window-bar">
+                    <div class="toy-dots" aria-hidden="true">
+                      <span></span><span></span><span></span>
+                    </div>
+                    <div class="toy-scene-pills" role="group" aria-label="切换体验场景" data-i18n-aria="toy_scenes_aria" data-ux-single-stroke>
+                      <button type="button" class="toy-scene-btn" data-scene="hotel" aria-pressed="true" data-i18n="scene_hotel">民宿确认单</button>
+                      <button type="button" class="toy-scene-btn" data-scene="code" aria-pressed="false" data-i18n="scene_code">报错控制台</button>
+                      <button type="button" class="toy-scene-btn" data-scene="flight" aria-pressed="false" data-i18n="scene_flight">东京比价</button>
+                    </div>
+                    <div class="toy-bar-actions">
+                      <span class="toy-combo-pill ux-tabular" id="toy-combo-pill" data-tabular>
+                        <span data-i18n="combo_prefix">已连截</span>
+                        <strong id="toy-combo-count">0/3</strong>
+                      </span>
+                      <button type="button" class="toy-mini-btn" id="toy-reset-btn" hidden data-i18n="toy_reset">重画</button>
+                      <button type="button" class="toy-mini-btn" id="toy-mode-btn" data-i18n="toy_watch_clip">看录屏</button>
+                    </div>
+                  </div>
+
+                  <div class="toy-canvas-arena" id="toy-arena">
+                    <div class="toy-screen-card" id="toy-screen-card">
+                      <!-- Rendered cleanly from static DOM so SEO + i18n + instant paint = 0 CLS -->
+                      <div class="mock-doc" data-mock-scene="hotel">
+                        <div class="mock-head">
+                          <span class="mock-kicker" data-i18n="s_hotel_kicker">周末东京行程 · 民宿入住确认单</span>
+                          <span class="mock-tag ux-tabular" data-tabular>10/02 - 10/05</span>
+                        </div>
+                        <h2 class="mock-title" data-i18n="s_hotel_title">新宿西口轻奢公寓（步行 5 分钟到地铁）</h2>
+                        <div class="mock-rows">
+                          <div class="mock-row mock-row-focus">
+                            <span class="mock-label" data-i18n="s_hotel_r1_k">入住时间</span>
+                            <span class="mock-val ux-tabular" data-tabular data-i18n="s_hotel_r1_v">15:00 后自助进门，可提前寄存行李</span>
+                          </div>
+                          <div class="mock-row">
+                            <span class="mock-label" data-i18n="s_hotel_r2_k">预留手机号</span>
+                            <span class="mock-secret ux-tabular" data-tabular data-secret="true">
+                              <span class="secret-raw">138-9024-8829</span>
+                              <span class="secret-mask" data-i18n="secret_masked">本机已涂黑</span>
+                            </span>
+                          </div>
+                          <div class="mock-row">
+                            <span class="mock-label" data-i18n="s_hotel_r3_k">入户门锁密码</span>
+                            <span class="mock-secret ux-tabular" data-tabular data-secret="true">
+                              <span class="secret-raw">849201#</span>
+                              <span class="secret-mask" data-i18n="secret_masked">本机已涂黑</span>
+                            </span>
+                          </div>
+                          <div class="mock-row">
+                            <span class="mock-label" data-i18n="s_hotel_r4_k">房间 Wi-Fi</span>
+                            <span class="mock-secret ux-tabular" data-tabular data-secret="true">
+                              <span class="secret-raw">tokyo2026!</span>
+                              <span class="secret-mask" data-i18n="secret_masked">本机已涂黑</span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="mock-doc" data-mock-scene="code" hidden>
+                        <div class="mock-head">
+                          <span class="mock-kicker">Terminal · deploy-prod.sh</span>
+                          <span class="mock-tag mock-tag-err ux-tabular" data-tabular>exit code 1</span>
+                        </div>
+                        <h2 class="mock-title mock-mono">TypeError: Cannot read properties of undefined (reading 'token')</h2>
+                        <div class="mock-rows">
+                          <div class="mock-row mock-row-focus">
+                            <span class="mock-label">Stack</span>
+                            <span class="mock-val mock-mono ux-tabular" data-tabular>src/auth/refresh.ts:48:19 -> retrySession()</span>
+                          </div>
+                          <div class="mock-row">
+                            <span class="mock-label">OPENAI_API_KEY</span>
+                            <span class="mock-secret mock-mono" data-secret="true">
+                              <span class="secret-raw">sk-live-9f8a2c7e41d0b83e</span>
+                              <span class="secret-mask" data-i18n="secret_masked">本机已涂黑</span>
+                            </span>
+                          </div>
+                          <div class="mock-row">
+                            <span class="mock-label">DATABASE_URL</span>
+                            <span class="mock-secret mock-mono" data-secret="true">
+                              <span class="secret-raw">postgres://admin:p@ss9481@db</span>
+                              <span class="secret-mask" data-i18n="secret_masked">本机已涂黑</span>
+                            </span>
+                          </div>
+                          <div class="mock-row">
+                            <span class="mock-label">SESSION_TOKEN</span>
+                            <span class="mock-secret mock-mono" data-secret="true">
+                              <span class="secret-raw">eyJhbGciOiJIUzI1NiIsInR5cCI</span>
+                              <span class="secret-mask" data-i18n="secret_masked">本机已涂黑</span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="mock-doc" data-mock-scene="flight" hidden>
+                        <div class="mock-head">
+                          <span class="mock-kicker" data-i18n="s_flight_kicker">10/02 东京 3 日行 · 机酒备选</span>
+                          <span class="mock-tag ux-tabular" data-tabular>¥1,480 + ¥1,180</span>
+                        </div>
+                        <h2 class="mock-title" data-i18n="s_flight_title">羽田直飞 09:20 -> 13:30 · 对比新宿 vs 银座酒店</h2>
+                        <div class="mock-rows">
+                          <div class="mock-row mock-row-focus">
+                            <span class="mock-label" data-i18n="s_flight_r1_k">候选对比</span>
+                            <span class="mock-val ux-tabular" data-tabular data-i18n="s_flight_r1_v">新宿西口 ¥1,180/晚（直达镰仓）vs 银座 ¥1,600/晚</span>
+                          </div>
+                          <div class="mock-row">
+                            <span class="mock-label" data-i18n="s_flight_r2_k">出票邮箱</span>
+                            <span class="mock-secret" data-secret="true">
+                              <span class="secret-raw">walker@private.dev</span>
+                              <span class="secret-mask" data-i18n="secret_masked">本机已涂黑</span>
+                            </span>
+                          </div>
+                          <div class="mock-row">
+                            <span class="mock-label" data-i18n="s_flight_r3_k">常旅客卡号</span>
+                            <span class="mock-secret ux-tabular" data-tabular data-secret="true">
+                              <span class="secret-raw">ANA-8821-4019-77</span>
+                              <span class="secret-mask" data-i18n="secret_masked">本机已涂黑</span>
+                            </span>
+                          </div>
+                          <div class="mock-row">
+                            <span class="mock-label" data-i18n="s_flight_r4_k">紧急联系人</span>
+                            <span class="mock-secret ux-tabular" data-tabular data-secret="true">
+                              <span class="secret-raw">139-0108-6642</span>
+                              <span class="secret-mask" data-i18n="secret_masked">本机已涂黑</span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="draw-guide" id="draw-guide" aria-hidden="true">
+                        <svg class="draw-guide-ring" viewBox="0 0 260 66" fill="none">
+                          <path d="M18 35C16 14 78 6 142 9C208 12 248 22 246 37C244 53 184 61 118 58C52 55 12 49 20 31" stroke="#E11D48" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 6"/>
+                        </svg>
+                        <span class="draw-guide-badge" data-i18n="draw_hint">按住画个红圈，或点一下试试</span>
+                      </div>
+                    </div>
+
+                    <canvas class="draw-canvas" id="draw-canvas" aria-label="红笔互动试圈画布" data-i18n-aria="draw_canvas_aria"></canvas>
+                    <div class="shutter-flash" id="shutter-flash" aria-hidden="true"></div>
+                  </div>
+
+                  <!-- Live Magic Outcome Strip (Fixed Min-Height -> 0 CLS) -->
+                  <div class="toy-result-strip" id="toy-result-strip" data-active="false" aria-live="polite">
+                    <div class="toy-result-idle" id="toy-result-idle">
+                      <span class="toy-pulse-dot" aria-hidden="true"></span>
+                      <span data-i18n="toy_idle_prompt">在上面的窗口里随便画个红圈（或直接点一下），看敏感信息瞬间自动涂黑、1 秒吐短链并直连 AI</span>
+                    </div>
+
+                    <div class="toy-result-live" id="toy-result-live" hidden>
+                      <div class="toy-outcome-row">
+                        <div class="toy-link-box" data-ux-single-stroke>
+                          <span class="toy-shield-badge ux-tabular" data-tabular data-i18n="toy_redacted_badge">已本机打码 3 处</span>
+                          <code class="toy-short-url ux-tabular" id="toy-short-url" data-tabular>https://s.dorazoom.goodloop.si/s/9k2a</code>
+                          <button type="button" class="toy-copy-btn ux-btn-squish" id="toy-copy-btn" data-i18n="toy_copy">复制短链</button>
+                        </div>
+                        <span class="toy-ttl-note ux-tabular" data-tabular data-i18n="toy_ttl">7 天自动销毁 · 随时可撤回</span>
+                      </div>
+
+                      <div class="toy-ai-reply">
+                        <span class="toy-ai-chip ux-tabular" id="toy-ai-chip" data-tabular>AI · 0 张传图</span>
+                        <p class="toy-ai-text" id="toy-ai-text"></p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Optional Real Screen Recording View inside Panel 0 -->
+                <div class="toy-video-view" id="toy-video-view" hidden>
+                  <div class="video-stage">
+                    <video class="slot-video" data-slot-video="1s" src="./assets/demo-1s.mp4" poster="./assets/poster-1s.png" width="1280" height="720" loading="lazy" muted loop playsinline preload="none"></video>
+                    <button type="button" class="video-ctrl-btn ux-btn-squish" data-video-toggle="1s" data-i18n="vid_pause">暂停</button>
+                  </div>
+                  <div class="toy-video-bar">
+                    <button type="button" class="toy-mini-btn" id="toy-back-play-btn" data-i18n="toy_back_play">回到红笔互动试圈</button>
+                  </div>
+                </div>
               </div>
               <p class="panel-caption ux-tabular" data-tabular data-i18n="p1s_cap">圈出重点后本机自动给手机号与密码打码 · 按 ⌘⇧L 生成短链发微信或邮件 · 7 天后自动销毁</p>
             </div>
           </div>
 
-          <!-- Panel 1 (Default): 不用传图 · 直接问 AI -->
-          <div class="showcase-panel" role="tabpanel" id="panel-5m" aria-labelledby="tab-5m" tabindex="0">
+          <!-- Panel 1: 不用传图 · 直接问 AI -->
+          <div class="showcase-panel" role="tabpanel" id="panel-5m" aria-labelledby="tab-5m" hidden="until-found">
             <div class="panel-inner">
               <div class="video-stage">
-                <video class="slot-video" data-slot-video="5m" src="./assets/demo-5m.mp4" poster="./assets/poster-5m.png" width="1280" height="720" autoplay muted loop playsinline preload="auto"></video>
+                <video class="slot-video" data-slot-video="5m" src="./assets/demo-5m.mp4" poster="./assets/poster-5m.png" width="1280" height="720" loading="lazy" muted loop playsinline preload="metadata"></video>
+                <button type="button" class="video-ctrl-btn ux-btn-squish" data-video-toggle="5m" data-i18n="vid_pause">暂停</button>
               </div>
               <p class="panel-caption ux-tabular" data-tabular data-i18n="p5m_cap">比机票、选酒店、挑方案随便连截 · 打开 AI 直接开口问，它自己按顺序看懂你的全部截图</p>
             </div>
@@ -112,7 +310,8 @@
           <div class="showcase-panel" role="tabpanel" id="panel-1m" aria-labelledby="tab-1m" hidden="until-found">
             <div class="panel-inner">
               <div class="video-stage">
-                <video class="slot-video" data-slot-video="1m" src="./assets/demo-1m.mp4" poster="./assets/poster-1m.png" width="1280" height="720" muted loop playsinline preload="metadata"></video>
+                <video class="slot-video" data-slot-video="1m" src="./assets/demo-1m.mp4" poster="./assets/poster-1m.png" width="1280" height="720" loading="lazy" muted loop playsinline preload="none"></video>
+                <button type="button" class="video-ctrl-btn ux-btn-squish" data-video-toggle="1m" data-i18n="vid_pause">暂停</button>
               </div>
               <p class="panel-caption ux-tabular" data-tabular data-i18n="p1m_cap">平时随手截的灵感与账单都在电脑本地留底 · 月底问一句 AI 就能生成复盘 · 随时一键清空</p>
             </div>
@@ -136,7 +335,10 @@
   <dialog id="promo-dialog" class="promo-dialog" closedby="any" aria-labelledby="promo-dialog-title">
     <div class="promo-dialog-shell">
       <div class="promo-dialog-header">
-        <h1 id="promo-dialog-title" class="promo-dialog-title" data-i18n="promo_title">DoraZoom · 30 秒完整演示</h1>
+        <div class="promo-title-group">
+          <h1 id="promo-dialog-title" class="promo-dialog-title" data-i18n="promo_title">DoraZoom · 30 秒有声演示大片</h1>
+          <span class="promo-audio-pill" data-i18n="promo_audio_badge">含中文配音与音效</span>
+        </div>
         <form method="dialog">
           <button type="submit" class="promo-close-btn ux-btn-squish" autofocus aria-label="关闭视频" data-i18n-aria="promo_close_aria">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -146,7 +348,9 @@
         </form>
       </div>
       <div class="promo-video-wrap">
-        <video id="promo-video" class="promo-video" src="./assets/dorazoom-promo-30s.mp4" poster="./assets/poster-5m.png" width="1280" height="720" controls playsinline preload="none"></video>
+        <video id="promo-video" class="promo-video" src="./assets/dorazoom-promo-30s.mp4?v=2" poster="./assets/poster-promo-3d.webp" width="1280" height="720" controls playsinline preload="none">
+          <track kind="captions" src="./assets/dorazoom-promo-30s.vtt" srclang="zh" label="中文字幕" default>
+        </video>
       </div>
       <div class="promo-dialog-footer">
         <span class="promo-dialog-note" data-i18n="promo_note">macOS 14+ · 免费开源 · 只存本机不上传</span>
@@ -155,6 +359,6 @@
     </div>
   </dialog>
 
-  <script src="./app.js?v=15" defer></script>
+  <script src="./app.js?v=16" defer></script>
 </body>
 </html>

@@ -8,25 +8,68 @@
         desc: '免费 Mac 截图工具：圈完 1 秒变链接发朋友，连截不用传图直接问 AI，攒久了还能帮你复盘。',
         nav_aria: '站点导航',
         nav_support: '支持',
+        sound_aria: '切换互动音效',
+        sound_on: '音效',
+        sound_off: '静音',
+        prop_loupe_aria: '打开 30 秒有声演示大片',
+        prop_loupe_tip: '点我看 30 秒有声片',
+        prop_marker_aria: '拿起红笔在下方试圈一下',
+        prop_marker_tip: '拿红笔在下面画个圈',
         h1: '别再一张张发截图了。',
         pain: '免费 Mac 截图工具：圈完 1 秒变链接发朋友，连截不用传图直接问 AI，攒久了还能帮你复盘。',
         cta_mac: '下载 Mac 版',
-        cta_watch: '看 30 秒演示',
-        mobile_gh: 'GitHub 收藏',
+        cta_watch: '看 30 秒有声片',
         hero_meta_prefix: '免费开源 · Apple 官方公证 · 只存本机不上传 · 兼容',
         hero_meta_suffix: '等 9 款 AI',
         showcase_aria: '截完之后的三条去路',
         tablist_aria: '截图流转方式',
-        tab_1s_time: '1 秒变链接',
-        tab_1s_label: '发给朋友',
+        tab_1s_time: '现场试圈',
+        tab_1s_label: '1 秒变链接',
         tab_5m_time: '不用传图',
         tab_5m_label: '直接问 AI',
         tab_1m_time: '自动记下来',
         tab_1m_label: '复盘自己',
+        toy_scenes_aria: '切换体验场景',
+        scene_hotel: '民宿确认单',
+        scene_code: '报错控制台',
+        scene_flight: '东京比价',
+        combo_prefix: '已连截',
+        toy_reset: '重画',
+        toy_watch_clip: '看录屏',
+        toy_back_play: '回到红笔互动试圈',
+        s_hotel_kicker: '周末东京行程 · 民宿入住确认单',
+        s_hotel_title: '新宿西口轻奢公寓（步行 5 分钟到地铁）',
+        s_hotel_r1_k: '入住时间',
+        s_hotel_r1_v: '15:00 后自助进门，可提前寄存行李',
+        s_hotel_r2_k: '预留手机号',
+        s_hotel_r3_k: '入户门锁密码',
+        s_hotel_r4_k: '房间 Wi-Fi',
+        s_flight_kicker: '10/02 东京 3 日行 · 机酒备选',
+        s_flight_title: '羽田直飞 09:20 -> 13:30 · 对比新宿 vs 银座酒店',
+        s_flight_r1_k: '候选对比',
+        s_flight_r1_v: '新宿西口 ¥1,180/晚（直达镰仓）vs 银座 ¥1,600/晚',
+        s_flight_r2_k: '出票邮箱',
+        s_flight_r3_k: '常旅客卡号',
+        s_flight_r4_k: '紧急联系人',
+        secret_masked: '本机已涂黑',
+        draw_hint: '按住画个红圈，或点一下试试',
+        draw_canvas_aria: '红笔互动试圈画布',
+        toy_idle_prompt: '在上面的窗口里随便画个红圈（或直接点一下），看敏感信息瞬间自动涂黑、1 秒吐短链并直连 AI',
+        toy_redacted_badge: '已本机打码 3 处',
+        toy_copy: '复制短链',
+        toy_copied: '已复制',
+        toy_ttl: '7 天自动销毁 · 随时可撤回',
+        ai_reply_hotel: '已免传图读入你刚圈的入住单，手机号、门锁与 Wi-Fi 已本机涂黑。15:00 落地羽田坐电车到新宿刚好办入住，要我接着排 3 天路线吗？',
+        ai_reply_code: '已直接读入报错堆栈，API Key、数据库密码与 JWT 已本机涂黑！refresh.ts 第 48 行在空 session 上读了 token，加一行空值兜底即可修复。',
+        ai_reply_flight: '已免传图读入机酒比价，邮箱与会员卡号已自动打码。推荐选新宿西口：每晚省 ¥420，且第二天去镰仓直达免换乘！',
+        ai_reply_combo: '三连截已自动串成时间线！AI 已经把你的民宿、报错和比价前因后果全部看懂——下载 Mac 版，在真实屏幕随便圈。',
+        vid_pause: '暂停',
+        vid_play: '播放',
         p1s_cap: '圈出重点后本机自动给手机号与密码打码 · 按 ⌘⇧L 生成短链发微信或邮件 · 7 天后自动销毁',
         p5m_cap: '比机票、选酒店、挑方案随便连截 · 打开 AI 直接开口问，它自己按顺序看懂你的全部截图',
         p1m_cap: '平时随手截的灵感与账单都在电脑本地留底 · 月底问一句 AI 就能生成复盘 · 随时一键清空',
-        promo_title: 'DoraZoom · 30 秒完整演示',
+        promo_title: 'DoraZoom · 30 秒有声演示大片',
+        promo_audio_badge: '含中文配音与音效',
         promo_close_aria: '关闭视频',
         promo_note: 'macOS 14+ · 免费开源 · 只存本机不上传',
         foot_copy: 'DoraZoom · 未然界域科技工作室',
@@ -39,25 +82,68 @@
         desc: 'Free Mac screenshot tool: share a link in 1 sec, ask AI with zero pasting, or review your month on-device.',
         nav_aria: 'Site navigation',
         nav_support: 'Support',
+        sound_aria: 'Toggle interactive sound effects',
+        sound_on: 'Sound',
+        sound_off: 'Muted',
+        prop_loupe_aria: 'Play the 30-second narrated demo',
+        prop_loupe_tip: 'Watch 30s film with sound',
+        prop_marker_aria: 'Grab the red marker and circle below',
+        prop_marker_tip: 'Circle something below',
         h1: 'Stop pasting screenshots one by one.',
         pain: 'Free Mac screenshot tool: share a link in 1 sec, ask AI with zero pasting, or review your month on-device.',
         cta_mac: 'Download for Mac',
-        cta_watch: 'Watch 30s demo',
-        mobile_gh: 'Star on GitHub',
+        cta_watch: 'Watch 30s film',
         hero_meta_prefix: 'Free & open source · Apple notarized · On-device only · Works with',
         hero_meta_suffix: '& 9 AI tools',
         showcase_aria: 'Three ways every capture keeps working',
         tablist_aria: 'Capture workflow views',
-        tab_1s_time: '1 sec link',
-        tab_1s_label: 'Share',
+        tab_1s_time: 'Try circling',
+        tab_1s_label: '1 sec link',
         tab_5m_time: 'Zero paste',
         tab_5m_label: 'Ask AI',
         tab_1m_time: 'Auto saved',
         tab_1m_label: 'Review',
+        toy_scenes_aria: 'Switch interactive demo scene',
+        scene_hotel: 'Hotel booking',
+        scene_code: 'Terminal error',
+        scene_flight: 'Flight compare',
+        combo_prefix: 'Captured',
+        toy_reset: 'Clear',
+        toy_watch_clip: 'Watch clip',
+        toy_back_play: 'Back to interactive draw',
+        s_hotel_kicker: 'Tokyo Weekend · Check-in Confirmation',
+        s_hotel_title: 'Shinjuku West Boutique Loft (5 min to station)',
+        s_hotel_r1_k: 'Check-in',
+        s_hotel_r1_v: 'Self check-in after 15:00, early bag drop OK',
+        s_hotel_r2_k: 'Phone',
+        s_hotel_r3_k: 'Door PIN',
+        s_hotel_r4_k: 'Room Wi-Fi',
+        s_flight_kicker: 'Tokyo 3-Day Trip · Flight & Stay Compare',
+        s_flight_title: 'Haneda Direct 09:20 -> 13:30 · Shinjuku vs Ginza',
+        s_flight_r1_k: 'Options',
+        s_flight_r1_v: 'Shinjuku ¥1,180/nt (direct to Kamakura) vs Ginza ¥1,600/nt',
+        s_flight_r2_k: 'Booking Email',
+        s_flight_r3_k: 'Loyalty ID',
+        s_flight_r4_k: 'Emergency Phone',
+        secret_masked: 'Redacted locally',
+        draw_hint: 'Draw a red circle here, or just click',
+        draw_canvas_aria: 'Interactive red marker canvas',
+        toy_idle_prompt: 'Drag a red circle anywhere above (or click once) to watch secrets black out, a 1-sec link appear, and AI reply with zero pasting.',
+        toy_redacted_badge: '3 secrets redacted',
+        toy_copy: 'Copy link',
+        toy_copied: 'Copied',
+        toy_ttl: 'Expires in 7 days · Revoke anytime',
+        ai_reply_hotel: 'Read your circled confirmation with zero uploads; phone, PIN, and Wi-Fi stayed redacted on-device. Landing at 13:30 lines up cleanly with 15:00 check-in — want a 3-day plan?',
+        ai_reply_code: 'Read the error stack directly while your API key, DB password, and JWT stayed blacked out! refresh.ts:48 reads token on an undefined session — add a null guard.',
+        ai_reply_flight: 'Compared your circled options with email and loyalty ID redacted. Pick Shinjuku West: saves ¥420/night with direct access to Kamakura.',
+        ai_reply_combo: '3-capture timeline linked! AI now understands the full sequence across scenes — download for Mac to circle anything on your real screen.',
+        vid_pause: 'Pause',
+        vid_play: 'Play',
         p1s_cap: 'Auto-blacks out phone numbers & secrets on-device · Press ⌘⇧L for a clean link · Auto-expires in 7 days',
         p5m_cap: 'Capture pages as you compare flights or options · Open AI and ask directly with zero pasting',
         p1m_cap: 'Every capture stays saved privately on your Mac · Ask AI anytime for a monthly recap · Clear with one click',
-        promo_title: 'DoraZoom · 30s Walkthrough',
+        promo_title: 'DoraZoom · 30s Film with Sound',
+        promo_audio_badge: 'Voiceover + Foley',
         promo_close_aria: 'Close video',
         promo_note: 'macOS 14+ · Free & open source · On-device only',
         foot_copy: 'DoraZoom · Weiran Field Studio',
@@ -205,9 +291,105 @@
   };
 
   const pageKey = document.documentElement.dataset.page || 'home';
-  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotionQuery = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  let prefersReducedMotion = Boolean(reducedMotionQuery && reducedMotionQuery.matches);
   let currentLang = 'zh';
+  let soundEnabled = true;
+  let audioCtx = null;
+  let isStageSkipped = false;
 
+  const t = (key) => (I18N[pageKey] && I18N[pageKey][currentLang] && I18N[pageKey][currentLang][key]) || '';
+
+  /* =========================================================================
+     Zero-Latency Tactile Web Audio Foley Synthesizer (Initialized on Gesture)
+     ========================================================================= */
+  function getAudioCtx() {
+    if (!soundEnabled) return null;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) {
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, endFreq, dur, gainPeak, type) {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq && endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  function playNoiseBurst(dur, filterFreq, gainPeak) {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = filterFreq;
+    filter.Q.value = 1.4;
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(gainPeak, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+  }
+
+  const SFX = {
+    tab() {
+      playTone(520, 740, 0.08, 0.045, 'triangle');
+    },
+    boop() {
+      playTone(392, 660, 0.14, 0.06, 'sine');
+    },
+    stroke() {
+      playNoiseBurst(0.045, 2200, 0.018);
+    },
+    shutter() {
+      playNoiseBurst(0.06, 3100, 0.08);
+      playTone(170, 68, 0.09, 0.09, 'triangle');
+      setTimeout(() => playTone(660, 880, 0.14, 0.05, 'sine'), 80);
+    },
+    copy() {
+      playTone(587.33, 880, 0.12, 0.055, 'sine');
+      setTimeout(() => playTone(880, 1174.66, 0.14, 0.045, 'sine'), 65);
+    },
+    combo() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        setTimeout(() => playTone(f, f * 1.01, 0.24, 0.06, 'sine'), idx * 75);
+      });
+    }
+  };
+
+  /* =========================================================================
+     Language & Topbar Sound Toggle
+     ========================================================================= */
   function detectInitialLang() {
     const param = new URL(window.location.href).searchParams.get('lang');
     if (param === 'zh' || param === 'en') return param;
@@ -258,8 +440,458 @@
       const isMatch = btn.getAttribute('data-lang-btn') === currentLang;
       btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
     });
+
+    syncSoundToggleLabel();
+    document.dispatchEvent(new CustomEvent('dorazoom:langchange'));
   }
 
+  function syncSoundToggleLabel() {
+    const btn = document.getElementById('sound-toggle');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+    const lbl = btn.querySelector('.sound-label');
+    if (lbl) lbl.textContent = t(soundEnabled ? 'sound_on' : 'sound_off');
+  }
+
+  function initSoundToggle() {
+    const btn = document.getElementById('sound-toggle');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      syncSoundToggleLabel();
+      if (soundEnabled) SFX.tab();
+    });
+  }
+
+  /* =========================================================================
+     Hero 3D Floating Tactile Props (Pointer Parallax + Click-to-Bounce)
+     ========================================================================= */
+  function initHero3DProps() {
+    const props = Array.from(document.querySelectorAll('.hero-prop'));
+    if (!props.length) return;
+
+    let rafId = 0;
+    let pointerX = 0;
+    let pointerY = 0;
+
+    function applyParallax() {
+      rafId = 0;
+      if (prefersReducedMotion) return;
+      props.forEach((el) => {
+        const depth = Number(el.getAttribute('data-parallax-depth') || 16);
+        el.style.setProperty('--px', `${(pointerX * depth).toFixed(1)}px`);
+        el.style.setProperty('--py', `${(pointerY * depth * 0.7).toFixed(1)}px`);
+        el.style.setProperty('--rx', `${(-pointerY * 10).toFixed(1)}deg`);
+        el.style.setProperty('--ry', `${(pointerX * 12).toFixed(1)}deg`);
+      });
+    }
+
+    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+      window.addEventListener('pointermove', (event) => {
+        if (prefersReducedMotion || window.scrollY > 520) return;
+        pointerX = (event.clientX / window.innerWidth - 0.5) * 2;
+        pointerY = (event.clientY / window.innerHeight - 0.5) * 2;
+        if (!rafId) rafId = window.requestAnimationFrame(applyParallax);
+      }, { passive: true });
+    }
+
+    const loupeBtn = document.getElementById('prop-loupe-btn');
+    const markerBtn = document.getElementById('prop-marker-btn');
+
+    if (loupeBtn) {
+      loupeBtn.addEventListener('click', () => {
+        loupeBtn.classList.add('is-bouncing');
+        setTimeout(() => loupeBtn.classList.remove('is-bouncing'), 220);
+        SFX.boop();
+        const watchBtn = document.getElementById('watch-promo-btn');
+        if (watchBtn) watchBtn.click();
+      });
+    }
+
+    if (markerBtn) {
+      markerBtn.addEventListener('click', () => {
+        markerBtn.classList.add('is-bouncing');
+        setTimeout(() => markerBtn.classList.remove('is-bouncing'), 220);
+        SFX.boop();
+        const tab1s = document.getElementById('tab-1s');
+        if (tab1s) tab1s.click();
+        const arena = document.getElementById('toy-arena');
+        if (arena) {
+          arena.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'center' });
+        }
+      });
+    }
+  }
+
+  /* =========================================================================
+     Playable Red-Marker "Circle-to-Magic" Toy Canvas
+     ========================================================================= */
+  function initPlayableCanvas() {
+    const stage = document.getElementById('toy-stage');
+    const arena = document.getElementById('toy-arena');
+    const card = document.getElementById('toy-screen-card');
+    const canvas = document.getElementById('draw-canvas');
+    const guide = document.getElementById('draw-guide');
+    const flash = document.getElementById('shutter-flash');
+    const idleStrip = document.getElementById('toy-result-idle');
+    const liveStrip = document.getElementById('toy-result-live');
+    const shortUrlEl = document.getElementById('toy-short-url');
+    const copyBtn = document.getElementById('toy-copy-btn');
+    const aiChip = document.getElementById('toy-ai-chip');
+    const aiText = document.getElementById('toy-ai-text');
+    const comboPill = document.getElementById('toy-combo-pill');
+    const comboCountEl = document.getElementById('toy-combo-count');
+    const resetBtn = document.getElementById('toy-reset-btn');
+    const modeBtn = document.getElementById('toy-mode-btn');
+    const backPlayBtn = document.getElementById('toy-back-play-btn');
+    const playView = document.getElementById('toy-play-view');
+    const videoView = document.getElementById('toy-video-view');
+
+    if (!stage || !arena || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const sceneBtns = Array.from(stage.querySelectorAll('.toy-scene-btn'));
+    const mockDocs = Array.from(stage.querySelectorAll('[data-mock-scene]'));
+    const SHORT_IDS = { hotel: '9k2a', code: '4x8m', flight: '7p3q' };
+
+    let activeScene = 'hotel';
+    let isDrawing = false;
+    let points = [];
+    let allStrokes = [];
+    let capturedScenes = new Set();
+    let totalCaptures = 0;
+    let lastStrokeSound = 0;
+    let particles = [];
+    let particleRaf = 0;
+    let hasTriggeredCurrent = false;
+
+    function resizeCanvas() {
+      const rect = arena.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redraw();
+    }
+
+    function drawStrokePath(pts) {
+      if (pts.length < 2) return;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#E11D48';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = 'rgba(225, 29, 72, 0.28)';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+        const my = (pts[i].y + pts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function redraw() {
+      const rect = arena.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      allStrokes.forEach(drawStrokePath);
+      if (points.length > 1) drawStrokePath(points);
+
+      if (particles.length) {
+        particles.forEach((p) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+    }
+
+    function spawnSparks(cx, cy, count) {
+      if (prefersReducedMotion || isStageSkipped) return;
+      const palette = ['#E11D48', '#2563EB', '#111827', '#F43F5E'];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const speed = 2.2 + Math.random() * 4.4;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.4,
+          r: 2 + Math.random() * 2.4,
+          life: 1,
+          color: palette[i % palette.length]
+        });
+      }
+      if (!particleRaf) stepParticles();
+    }
+
+    function stepParticles() {
+      if (isStageSkipped) {
+        particles = [];
+        particleRaf = 0;
+        return;
+      }
+      particles = particles.filter((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.14;
+        p.life -= 0.032;
+        return p.life > 0;
+      });
+      redraw();
+      if (particles.length) {
+        particleRaf = window.requestAnimationFrame(stepParticles);
+      } else {
+        particleRaf = 0;
+      }
+    }
+
+    function updateReplyText() {
+      if (!hasTriggeredCurrent) return;
+      const count = Math.min(3, Math.max(capturedScenes.size, totalCaptures));
+      if (count >= 3) {
+        aiChip.textContent = currentLang === 'en' ? 'AI · 3-Capture Timeline' : 'AI · 三连截已串连';
+        aiText.textContent = t('ai_reply_combo');
+      } else {
+        aiChip.textContent = currentLang === 'en' ? `AI · Capture 0${count} · 0 pastes` : `AI · 第 0${count} 幕 · 0 张贴图`;
+        aiText.textContent = t(`ai_reply_${activeScene}`);
+      }
+      shortUrlEl.textContent = `https://s.dorazoom.goodloop.si/s/${SHORT_IDS[activeScene] || '9k2a'}`;
+    }
+
+    function triggerCaptureMagic(cx, cy) {
+      hasTriggeredCurrent = true;
+      capturedScenes.add(activeScene);
+      totalCaptures += 1;
+
+      const shownCount = Math.min(3, Math.max(capturedScenes.size, totalCaptures));
+      comboCountEl.textContent = `${shownCount}/3`;
+      comboPill.classList.toggle('is-complete', shownCount >= 3);
+
+      stage.setAttribute('data-redacted', 'true');
+      guide.classList.add('is-hidden');
+      resetBtn.hidden = false;
+      idleStrip.hidden = true;
+      liveStrip.hidden = false;
+      updateReplyText();
+
+      if (!prefersReducedMotion && flash) {
+        flash.classList.remove('is-flashing');
+        void flash.offsetWidth;
+        flash.classList.add('is-flashing');
+      }
+
+      if (shownCount === 3 && totalCaptures === 3) {
+        SFX.combo();
+        spawnSparks(cx, cy, 26);
+      } else {
+        SFX.shutter();
+        spawnSparks(cx, cy, 10);
+      }
+    }
+
+    function autoCircleAt(cx, cy) {
+      const rx = 86;
+      const ry = 28;
+      const steps = 28;
+      const loop = [];
+      for (let i = 0; i <= steps; i++) {
+        const theta = (i / steps) * Math.PI * 2.08 - 0.4;
+        loop.push({
+          x: cx + Math.cos(theta) * rx + Math.sin(theta * 3) * 2.5,
+          y: cy + Math.sin(theta) * ry + Math.cos(theta * 2) * 1.8
+        });
+      }
+      allStrokes.push(loop);
+      redraw();
+    }
+
+    function getLocalPoint(event) {
+      const rect = arena.getBoundingClientRect();
+      return {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      canvas.setPointerCapture(event.pointerId);
+      isDrawing = true;
+      points = [getLocalPoint(event)];
+      guide.classList.add('is-hidden');
+      if (card) card.style.transform = 'none';
+    });
+
+    canvas.addEventListener('pointermove', (event) => {
+      if (!isDrawing) return;
+      const pt = getLocalPoint(event);
+      const prev = points[points.length - 1];
+      if (prev && Math.hypot(pt.x - prev.x, pt.y - prev.y) < 3) return;
+      points.push(pt);
+      redraw();
+      const now = performance.now();
+      if (now - lastStrokeSound > 75) {
+        lastStrokeSound = now;
+        SFX.stroke();
+      }
+    });
+
+    function finishStroke(event) {
+      if (!isDrawing) return;
+      isDrawing = false;
+      const endPt = getLocalPoint(event);
+
+      let totalLen = 0;
+      for (let i = 1; i < points.length; i++) {
+        totalLen += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+      }
+
+      if (totalLen < 22) {
+        // Friendly click-to-circle so casual clickers get the exact magic too!
+        const rect = arena.getBoundingClientRect();
+        const cx = Math.min(Math.max(endPt.x, 110), rect.width - 110);
+        const cy = Math.min(Math.max(endPt.y, 60), rect.height - 50);
+        points = [];
+        autoCircleAt(cx, cy);
+        triggerCaptureMagic(cx, cy);
+      } else {
+        allStrokes.push(points.slice());
+        const cx = points.reduce((s, p) => s + p.x, 0) / points.length;
+        const cy = points.reduce((s, p) => s + p.y, 0) / points.length;
+        points = [];
+        redraw();
+        triggerCaptureMagic(cx, cy);
+      }
+    }
+
+    canvas.addEventListener('pointerup', finishStroke);
+    canvas.addEventListener('pointercancel', () => {
+      isDrawing = false;
+      points = [];
+      redraw();
+    });
+
+    // Subtle 3D tilt on card while hovering (paused during drawing!)
+    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches && card) {
+      arena.addEventListener('pointermove', (event) => {
+        if (isDrawing || prefersReducedMotion || isStageSkipped) return;
+        const rect = arena.getBoundingClientRect();
+        const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+        card.style.transform = `perspective(1000px) rotateX(${(-ny * 2.4).toFixed(2)}deg) rotateY(${(nx * 3.0).toFixed(2)}deg)`;
+      });
+      arena.addEventListener('pointerleave', () => {
+        card.style.transform = '';
+      });
+    }
+
+    function switchScene(sceneKey) {
+      activeScene = sceneKey;
+      sceneBtns.forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.getAttribute('data-scene') === sceneKey ? 'true' : 'false');
+      });
+      mockDocs.forEach((doc) => {
+        doc.hidden = doc.getAttribute('data-mock-scene') !== sceneKey;
+      });
+      allStrokes = [];
+      points = [];
+      hasTriggeredCurrent = false;
+      stage.setAttribute('data-redacted', 'false');
+      guide.classList.remove('is-hidden');
+      idleStrip.hidden = false;
+      liveStrip.hidden = true;
+      resetBtn.hidden = true;
+      redraw();
+      SFX.tab();
+    }
+
+    sceneBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('data-scene');
+        if (next && next !== activeScene) switchScene(next);
+      });
+    });
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        allStrokes = [];
+        points = [];
+        hasTriggeredCurrent = false;
+        stage.setAttribute('data-redacted', 'false');
+        guide.classList.remove('is-hidden');
+        idleStrip.hidden = false;
+        liveStrip.hidden = true;
+        resetBtn.hidden = true;
+        redraw();
+        SFX.tab();
+      });
+    }
+
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        const url = shortUrlEl.textContent || 'https://s.dorazoom.goodloop.si/s/9k2a';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).catch(() => {});
+        }
+        SFX.copy();
+        copyBtn.textContent = t('toy_copied');
+        setTimeout(() => {
+          copyBtn.textContent = t('toy_copy');
+        }, 1600);
+      });
+    }
+
+    function setToyViewMode(mode) {
+      const showVideo = mode === 'video';
+      playView.hidden = showVideo;
+      videoView.hidden = !showVideo;
+      const vid = videoView.querySelector('video');
+      if (vid) {
+        if (showVideo && !prefersReducedMotion) {
+          vid.currentTime = 0;
+          vid.play().catch(() => {});
+        } else {
+          vid.pause();
+        }
+      }
+      if (!showVideo) window.requestAnimationFrame(resizeCanvas);
+      SFX.tab();
+    }
+
+    if (modeBtn) modeBtn.addEventListener('click', () => setToyViewMode('video'));
+    if (backPlayBtn) backPlayBtn.addEventListener('click', () => setToyViewMode('play'));
+
+    document.addEventListener('dorazoom:langchange', updateReplyText);
+
+    const frame = document.querySelector('.showcase-frame');
+    if (frame) {
+      frame.addEventListener('contentvisibilityautostatechange', (event) => {
+        isStageSkipped = Boolean(event.skipped);
+      });
+    }
+
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => resizeCanvas()).observe(arena);
+    }
+    window.addEventListener('resize', resizeCanvas, { passive: true });
+    resizeCanvas();
+  }
+
+  /* =========================================================================
+     Liquid-Glass 3-Stop Tabs + WCAG 2.2.2 Video Pause Controls + Lazy Fallback
+     ========================================================================= */
   function initShowcaseTabs() {
     const track = document.querySelector('.glass-track');
     const tablist = document.querySelector('.glass-tablist[role="tablist"]');
@@ -271,26 +903,34 @@
       .filter(Boolean);
     if (!tabs.length || tabs.length !== panels.length) return;
 
+    function updateToggleLabel(video) {
+      const slot = video.getAttribute('data-slot-video');
+      const btn = document.querySelector(`[data-video-toggle="${slot}"]`);
+      if (!btn) return;
+      btn.textContent = video.paused ? t('vid_play') : t('vid_pause');
+    }
+
     function syncVideoPlayback(activePanel) {
       panels.forEach((panel) => {
         const video = panel.querySelector('video[data-slot-video]');
-        if (!video || !video.getAttribute('src')) return;
-        if (prefersReducedMotion) {
-          video.removeAttribute('autoplay');
-          video.setAttribute('controls', '');
+        if (!video) return;
+        const hiddenView = video.closest('[hidden]');
+        if (prefersReducedMotion || hiddenView || panel !== activePanel) {
           video.pause();
+          updateToggleLabel(video);
           return;
         }
-        if (panel === activePanel) {
-          video.currentTime = 0;
-          video.play().catch(() => {});
-        } else {
+        if (video.dataset.userPaused === 'true') {
           video.pause();
+          updateToggleLabel(video);
+          return;
         }
+        video.currentTime = 0;
+        video.play().then(() => updateToggleLabel(video)).catch(() => updateToggleLabel(video));
       });
     }
 
-    function selectTab(nextTab, moveFocus) {
+    function selectTab(nextTab, moveFocus, silent) {
       const idx = tabs.indexOf(nextTab);
       if (idx < 0) return;
 
@@ -315,14 +955,12 @@
       });
 
       syncVideoPlayback(panels[idx]);
-
-      if (moveFocus) {
-        nextTab.focus();
-      }
+      if (!silent) SFX.tab();
+      if (moveFocus) nextTab.focus();
     }
 
     tabs.forEach((tab) => {
-      tab.addEventListener('click', () => selectTab(tab, false));
+      tab.addEventListener('click', () => selectTab(tab, false, false));
       tab.addEventListener('keydown', (event) => {
         const current = tabs.indexOf(tab);
         let next = current;
@@ -333,27 +971,60 @@
         else return;
 
         event.preventDefault();
-        selectTab(tabs[next], true);
+        selectTab(tabs[next], true, false);
       });
     });
 
     panels.forEach((panel, i) => {
-      panel.addEventListener('beforematch', () => {
-        selectTab(tabs[i], false);
+      panel.addEventListener('beforematch', () => selectTab(tabs[i], false, true));
+    });
+
+    document.querySelectorAll('[data-video-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slot = btn.getAttribute('data-video-toggle');
+        const video = document.querySelector(`video[data-slot-video="${slot}"]`);
+        if (!video) return;
+        if (video.paused) {
+          video.dataset.userPaused = 'false';
+          video.play().then(() => updateToggleLabel(video)).catch(() => {});
+        } else {
+          video.dataset.userPaused = 'true';
+          video.pause();
+          updateToggleLabel(video);
+        }
+        SFX.tab();
       });
     });
+
+    document.addEventListener('dorazoom:langchange', () => {
+      document.querySelectorAll('video[data-slot-video]').forEach(updateToggleLabel);
+    });
+
+    if (reducedMotionQuery && typeof reducedMotionQuery.addEventListener === 'function') {
+      reducedMotionQuery.addEventListener('change', (event) => {
+        prefersReducedMotion = event.matches;
+        if (prefersReducedMotion) {
+          document.querySelectorAll('video[data-slot-video]').forEach((v) => {
+            v.pause();
+            updateToggleLabel(v);
+          });
+        }
+      });
+    }
 
     const initialTab = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || tabs[0];
     syncVideoPlayback(panels[tabs.indexOf(initialTab)]);
   }
 
+  /* =========================================================================
+     Native <dialog closedby="any"> for 30s Sound-On Cinema Film
+     ========================================================================= */
   function initPromoDialog() {
     const trigger = document.getElementById('watch-promo-btn');
     const dialog = document.getElementById('promo-dialog');
     const video = document.getElementById('promo-video');
     if (!trigger || !dialog || !video || typeof dialog.showModal !== 'function') return;
 
-    // Fallback light-dismiss for browsers without native <dialog closedby="any"> (e.g. Safari)
     if (!('closedBy' in HTMLDialogElement.prototype)) {
       const outside = (e) => {
         const r = dialog.getBoundingClientRect();
@@ -371,6 +1042,8 @@
     trigger.addEventListener('click', () => {
       if (!dialog.open) {
         dialog.showModal();
+        video.muted = false;
+        video.volume = 1;
         video.currentTime = 0;
         video.play().catch(() => {});
       }
@@ -387,6 +1060,7 @@
       const next = btn.getAttribute('data-lang-btn');
       if (next === 'zh' || next === 'en') {
         applyLang(next, true);
+        SFX.tab();
         try {
           const url = new URL(window.location.href);
           url.searchParams.set('lang', next);
@@ -397,6 +1071,9 @@
   });
 
   applyLang(detectInitialLang(), Boolean(new URL(window.location.href).searchParams.get('lang')));
+  initSoundToggle();
+  initHero3DProps();
+  initPlayableCanvas();
   initShowcaseTabs();
   initPromoDialog();
 })();
